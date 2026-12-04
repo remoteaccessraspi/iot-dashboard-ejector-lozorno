@@ -100,3 +100,19 @@ def excerpts(question, limit=3, max_chars=9000):
         "Svorky tejto inštalácie ber z tabuľky Zapojenie, nie prepočtom z všeobecného manuálu.\n\n"
         + "\n\n".join(chosen)
     )
+
+
+def wiring_section():
+
+    """Jedna tabuľka svoriek z pravidla.md, pre Setup-Agent aj Assistant."""
+
+    text = (ROOT / "docs/agent/pravidla.md").read_text(encoding="utf-8")
+    start = text.find("## Zapojenie")
+
+    if start < 0:
+        return ""
+
+    rest = text[start + len("## Zapojenie"):]
+    nxt = rest.find("\n## ")
+    body = rest if nxt < 0 else rest[:nxt]
+    return "## Zapojenie" + body.rstrip() + "\n"

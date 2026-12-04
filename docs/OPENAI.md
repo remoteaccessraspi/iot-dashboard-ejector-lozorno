@@ -120,5 +120,3 @@ a regulácia idú ďalej.
 - Použiť ChatGPT session / Cursor token ako `openai.api_key`.
 - Čakať, že Plus predplatné doplní Platform kredit.
 - Dávať kľúč na HMI alebo do YAML, ktoré ide na GitHub. `config/secrets.yaml` v gite nie je. `config/common.yaml` a `config/devices/` áno.
-
-Existujúci problém: `pdf-translate/.env.example` obsahuje reálny kľúč. Pred pushom ho vymeň za prázdne `OPENAI_API_KEY=` a kľúč v Platform rotuj, ak mohol uniknúť.

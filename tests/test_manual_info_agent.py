@@ -56,6 +56,15 @@ class ManualInfoAgentTest(unittest.TestCase):
         )
         return result, client
 
+    def test_wiring_table_reaches_the_assistant(self):
+
+        _, client = self._ask({"reply": "x"}, text="na ktoru svorku je t_gen_in")
+        sent = client.sent["messages"][0]["content"]
+
+        self.assertIn("| t3 | t_gen_in | 7 | 8 | 9 |", sent)
+        self.assertIn("| i7, p7 | p_evap_prim | 13 | 14 |", sent)
+        self.assertNotIn("Setup-Agent ju nemení", sent)
+
     def test_reply_only_no_proposal_fields(self):
 
         result, client = self._ask({"reply": "Systém štartuje po držaní teplôt."})

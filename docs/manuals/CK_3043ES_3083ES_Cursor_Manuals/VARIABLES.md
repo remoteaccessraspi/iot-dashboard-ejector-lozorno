@@ -13,19 +13,20 @@ The names below are **our integration convention**, not register names specified
 
 Example YAML **application-level configuration**, not device registers:
 
+This plant uses Modbus RTU on the shared RS485 bus. Ethernet is not used. `modbus.method` in `config/common.yaml` is not read; the client is always RTU. The slave and registers are in `config/devices/ck_3083es_8ch.yaml`.
+
 ```yaml
-rtd_module:
-  enabled: true
-  model: CK-3083ES
-  protocol: tcp   # tcp | rtu
-  host: 192.168.1.30
-  port: 502       # standard Modbus TCP port; confirm on device
-  unit_id: 1
-  poll_interval_s: 5
-  first_register: 2
-  channel_count: 8
-  scale_c_per_count: 0.1
-  timeout_s: 2
+modbus:
+  method: rtu
+  slaves:
+    "CK-3083ES_8CH": 2
+  registers:
+    "CK-3083ES_8CH":
+      function: holding_registers
+      address: 2
+      count: 8
+      scale: 0.1
+      signed: true
 ```
 
 ## Decoder

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from iot_core.core.config import load_openai_secrets
 from iot_core.setup.keys import KEYS, ROOT
-from iot_core.setup.manuals import excerpts as manual_excerpts
+from iot_core.setup.manuals import excerpts as manual_excerpts, wiring_section
 from iot_core.setup.program import program_sheet
 from iot_core.setup.system_doc import excerpts as system_excerpts
 
@@ -81,7 +81,13 @@ def _state_message(values, drive):
 def build_messages(text, history, values, drive):
 
     messages = [
-        {"role": "system", "content": MANUAL_PATH.read_text(encoding="utf-8") + FORMAT},
+        {
+            "role": "system",
+            "content": MANUAL_PATH.read_text(encoding="utf-8").rstrip()
+            + "\n\n"
+            + wiring_section()
+            + FORMAT,
+        },
         {"role": "system", "content": _state_message(values, drive)},
     ]
     manuals = manual_excerpts(text)

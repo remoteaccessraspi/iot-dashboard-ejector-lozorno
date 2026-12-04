@@ -112,6 +112,22 @@ class LoopLowTest(unittest.TestCase):
         self.assertAlmostEqual(currents[1], 4.0)
         self.assertAlmostEqual(currents[3], 20.0)
 
+    def test_modbus_exception_fails_this_device_only(self):
+
+        device = Ck7082e8chDevice(
+            slave_id=3,
+            reg_cfg={"function": "holding_registers", "address": 96, "count": 8, "scale": 0.001},
+            conversion_cfg={"channels": {}},
+        )
+
+        class _Boom:
+
+            def read_holding_registers(self, *args, **kwargs):
+
+                raise OSError("serial timeout")
+
+        self.assertIs(device.execute(_Boom(), _Conn(), None), False)
+
 
 class DbPortTest(unittest.TestCase):
 

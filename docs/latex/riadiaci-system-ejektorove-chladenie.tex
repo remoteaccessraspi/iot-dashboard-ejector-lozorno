@@ -153,7 +153,7 @@ Systém má tri logické vrstvy:
         dashboard, archivácia, watchdog a inštanciou MariaDB v~RAM.
   \item \textbf{Operátor a okolie} -- kiosk (Chromium), vzdialený
         prehliadač, SMTP pre alarmové e-maily, voliteľne OpenAI API
-        pre kartu Setup-Agent.
+        pre karty Setup-Agent a Assistant.
 \end{enumerate}
 
 \diagramfigure{01-architektura.pdf}{%
@@ -225,7 +225,7 @@ z~nadradeného projektu.
   \end{tabular}
 \end{table}
 
-###{Prúdové slučky a konverzia (CK-7082E)}
+\subsection{Prúdové slučky a konverzia (CK-7082E)}
 
 Modul meria prúdy 4--20~mA. Master ich v~cykle konvertuje na fyzikálne
 veličiny (lineárna interpolácia medzi hodnotami pri 4 a 20~mA). Samostatná
@@ -332,9 +332,10 @@ Zjednodušený beh:
         \begin{itemize}
           \item \texttt{device.execute()} pre každé zariadenie v~poradí
                 teplota $\rightarrow$ slučky $\rightarrow$ GD20 $\rightarrow$ EM2RS;
+                príkaz z~HMI (RUN, STOP, ventil) sa spracuje vo vnútri
+                \texttt{execute()}, skôr než alarm;
           \item aktualizácia stavu spojenia;
-          \item \texttt{AlarmBook.observe()} -- limity, auto STOP/štart, mail;
-          \item spracovanie príkazov z~tabuľky riadenia (HMI).
+          \item \texttt{AlarmBook.observe()} -- limity, auto STOP/štart, mail.
         \end{itemize}
 \end{enumerate}
 
@@ -491,7 +492,8 @@ nasadení ich nikto nezapisuje a \textbf{nesynchronizujú} sa.
   \item \texttt{alarm\_event} -- história: \texttt{code}, \texttt{source},
         \texttt{device\_id}, \texttt{class} (ALARM/WARNING),
         \texttt{message}, \texttt{inhibit\_run},
-        \texttt{release\_policy} (NONE / ACK / ACK\_AND\_HOLD\_RUN),
+        \texttt{release\_policy} (kód zapisuje NONE alebo ACK;
+        ACK\_AND\_HOLD\_RUN v enum je nepoužitá),
         \texttt{ack\_ts}, \texttt{cleared\_ts}.
   \item \texttt{alarm\_state} -- jeden otvorený záznam na
         (\texttt{code}, \texttt{source}, \texttt{device\_id}); latched,
@@ -1023,7 +1025,8 @@ Hlavná karta zobrazuje teploty evaporátora (\texttt{t\_evap\_in},
 \begin{itemize}[leftmargin=*]
   \item \textbf{RUN} -- zaradí príkaz štartu meniča. Mimo servisu je
         tlačidlo vypnuté, kým nie sú teploty READY, alebo je otvorené
-        externé S4 (\texttt{EXT STOP}), alebo blokuje alarm.
+        externé S4 (\texttt{EXT STOP}).
+        Blokujúci alarm tlačidlo nechá zapnuté; klik príkaz neuloží a karta ukáže chybu.
   \item Počas behu sa tlačidlo zmení na \textbf{STOP}.
   \item V~servise (pozri obr.~\ref{fig:hmi-main-svc}) je nápis
         \textbf{RUN in service mode} -- servisný beh ignoruje
@@ -1125,7 +1128,7 @@ opisu systému; \textbf{nezapisuje} YAML, nereštartuje služby a neposiela
 Modbus príkazy. Zmeny parametrov patria na kartu Setup-Agent v~servise.
 
 \hmifigure{hmi-09-manual-info.png}{%
-  Karta Assistant: chat poradne, Usage a OpenAI náklady.%
+  Karta Assistant: chat poradne a počet otázok.%
 }{fig:hmi-manual-info}
 
 \diagramfigure{10-manual-info.pdf}{%
@@ -1139,7 +1142,7 @@ Modbus príkazy. Zmeny parametrov patria na kartu Setup-Agent v~servise.
         (\texttt{var/manual-info-usage.json});
   \item rovnaký OpenAI project kľúč ako Setup-Agent
         (\texttt{openai.api\_key} v~secrets);
-  \item panel Usage / Costs -- rovnaké OpenAI billing údaje ako Setup-Agent;
+  \item panel Usage -- počet otázok dnes; sumy Costs API sú len na Setup-Agent;
   \item agent môže dostať aktuálne whitelist hodnoty (len na vysvetlenie)
         a stav, či menič beží.
 \end{itemize}
@@ -1320,8 +1323,7 @@ setpoint GD20 z~HMI idú cez API kariet, nie cez Setup-Agent.
 Dôležité vlastnosti procesu:
 
 \begin{itemize}[leftmargin=*]
-  \item nič sa nezapisuje, kým operátor nestlačí \textbf{Prijať}
-        (Accept);
+  \item nič sa nezapisuje, kým operátor nestlačí \textbf{Accept};
   \item hodnota mimo soft rozsahu vyžaduje druhé potvrdenie;
   \item zápis mení len príslušný riadok, zachová komentáre, overí, že
         sa nezmenili iné kľúče, a súbor nahradí atomicky;
@@ -1717,7 +1719,8 @@ AI2 (\texttt{p\_gen\_prim\_from\_frq}) je spätná väzba PID v~meniči.
     \texttt{valve.pressure\_interlock} & NEAKTÍVNE (plán poistky) \\
     \texttt{valve.p7\_trim} & dorovnanie p7 zdvihom: $k$, max.\ otvorenie,
       pásma INVT, settle tabuľka \\
-    \texttt{motion.default\_speed\_rpm} & rýchlosť pohybu \\
+    \texttt{motion.default\_speed\_rpm} & len časový limit pohybu;
+      otáčky Path0 berie \texttt{startup\_check} \\
     \texttt{modbus.registers} / \texttt{commands}
       & mapa adries Path0, poloha, alarmy; povely start/homing/stop \\
     \bottomrule

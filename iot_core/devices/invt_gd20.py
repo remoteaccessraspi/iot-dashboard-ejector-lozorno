@@ -92,6 +92,11 @@ def gd20_run_hours(seconds):
     return round(whole / 3600, 1)
 
 
+def _command_key(row):
+
+    return (row[1], str(row[0]).strip(), row[2] if len(row) > 2 else None)
+
+
 def gd20_is_running(status_code, running_values=(1, 2)):
 
     if status_code is None:
@@ -357,9 +362,9 @@ class InvtGd20Device(BaseDevice):
         self.pressure = device_cfg["pressure"]
         self.history_interval_s = float(device_cfg["polling"]["history_interval_s"])
         self._last_history_mono = None
-        # Pri štarte sa existujúci gd20_run neposiela. Zapíše sa až povel, ktorý príde potom.
+        # Pri štarte sa existujúci RUN neposiela. Čakajúci STOP áno, mohol prísť pred prvým cyklom.
         self._command_seen = False
-        self._command_ts = None
+        self._command_key = None
         # Setpoint sa posiela, kým sa 0x3008 nezhoduje s gd20_setpoint_kpa.
         self._setpoint_seen = False
         self._setpoint_ts = None
@@ -708,10 +713,11 @@ class InvtGd20Device(BaseDevice):
         if not self._command_seen:
             self._command_seen = True
             if row is None or str(row[0]).strip() != "0":
-                self._command_ts = row[1] if row else None
+                self._command_key = _command_key(row) if row else None
                 return
 
-        if row is None or row[1] == self._command_ts:
+        # updated_ts má len sekundy. RUN a STOP v tej istej sekunde rozlíši hodnota a zdroj.
+        if row is None or _command_key(row) == self._command_key:
             return
 
         value = str(row[0]).strip()
@@ -722,14 +728,14 @@ class InvtGd20Device(BaseDevice):
         if value == "1":
             if external_stop:
                 print("GD20 RUN blocked by external stop")
-                self._command_ts = row[1]
+                self._command_key = _command_key(row)
                 return
             # Servisný beh obchádza alarm aj teploty. S4 ostáva, menič ho zastaví sám.
             service_run = source == RUN_SOURCE and self._service_session_open(db_conn)
             if not service_run:
                 if run_blocked:
                     print("GD20 RUN blocked by alarm")
-                    self._command_ts = row[1]
+                    self._command_key = _command_key(row)
                     return
                 try:
                     temperatures_ready = start_allowed(db_conn, load_config())
@@ -738,7 +744,7 @@ class InvtGd20Device(BaseDevice):
                     temperatures_ready = False
                 if not temperatures_ready:
                     print("GD20 RUN blocked by temperatures")
-                    self._command_ts = row[1]
+                    self._command_key = _command_key(row)
                     return
             raw = int(values["run_forward"])
             label = "RUN"
@@ -747,7 +753,7 @@ class InvtGd20Device(BaseDevice):
             label = "STOP"
         else:
             print("GD20 command ignored:", value)
-            self._command_ts = row[1]
+            self._command_key = _command_key(row)
             return
 
         time.sleep(0.03)
@@ -767,7 +773,7 @@ class InvtGd20Device(BaseDevice):
             print("GD20 command write error:", rr)
             return
 
-        self._command_ts = row[1]
+        self._command_key = _command_key(row)
         print(f"GD20 command {label} -> 0x{int(control['address']):04X} = 0x{raw:04X}")
 
     def _apply_pending_setpoint(self, client, db_conn, actual_kpa, running=None):
@@ -927,16 +933,16 @@ class InvtGd20Device(BaseDevice):
             values["motor_speed_rpm"],
             values["ai2_kpa"] if values["ai2_read_ok"] else None,
         ]
-        # Neprečítané AI2 je prázdne, nie stará hodnota s novým updated_ts.
+        # Neprečítané AI2, porucha a S4 sú prázdne, nie stará hodnota s novým updated_ts.
         columns.append("ai2_kpa")
-
-        if values["fault_read_ok"]:
-            columns.append("fault_code")
-            params.append(values["fault_code"])
+        columns.append("fault_code")
+        params.append(values["fault_code"] if values["fault_read_ok"] else None)
+        columns.append("external_stop")
 
         if values["di_read_ok"] and values["external_stop"] is not None:
-            columns.append("external_stop")
             params.append(1 if values["external_stop"] else 0)
+        else:
+            params.append(None)
 
         if values["status_read_ok"]:
             columns.extend(("status_code", "running"))

@@ -97,7 +97,7 @@ def build():
         P("Teploty, tlaky, alarmy a warningy", s["h1"]),
         P("Krátky popis toho, kde sa nastavujú hranice a ako na ne systém reaguje. Cyklus čítania je 5 s.", s["lead"]),
         P("Kde sa čo nastavuje", s["h2"]),
-        P("Čísla sú v YAML. Po ich zmene treba reštartovať služby príkazom <b>sudo ./restart_all.sh</b>. Heslo databázy a pošta sa čítajú pri použití, tie reštart nepotrebujú.", s["body"]),
+        P("Čísla sú v YAML. Po ich zmene treba reštartovať služby príkazom <b>./restart_all.sh</b>. Skript sám volá sudo. Heslo databázy a pošta sa čítajú pri použití, tie reštart nepotrebujú.", s["body"]),
         table(
             ["Čo", "Súbor a kľúč", "Teraz"],
             [
@@ -192,8 +192,8 @@ def build():
             [usable * 0.24, usable * 0.36, usable * 0.40],
         ),
         Spacer(1, 3),
-        P("Po každom STOP odíde expanzný ventil na parkovacích 50 %. Do automatického dolaďovania sa vráti, až keď menič znova beží a regulácia sedí pri žiadanom tlaku.", s["body"]),
-        P("0 % znamená, že expanzný ventil je úplne zatvorený. Prah automatického STOP je valve.closed_stop_percent, teraz 0 %. Keď počas behu skutočné otvorenie klesne na túto hodnotu alebo pod ňu, menič dostane STOP. Hodnota „na“ tento stop vypne. Žiadaná poloha ani následné parkovanie na 50 % tento stop nespúšťajú a ani ho nezrušia. Opätovný štart čaká, kým t_cond_in prekročí 29 °C a potom spolu s t_gen_in znova vydrží štartovaciu podmienku 2 minúty. Kým je t_evap_in na nízkej strane alebo vzorka chýba, ani tento štart neprejde. Ručný STOP, S4, porucha meniča a kavitácia ho zrušia. Blokujúci alarm ho len pozdrží: po Ack a odznení príčiny menič nabehne sám. Servisný beh pri zatvorenom ventile nezastavuje.", s["body"]),
+        P("Po STOP, poruche meniča alebo výpadku komunikácie (alarms.comm_fail_cycles cyklov bez odpovede, teraz 3, asi 15 s) odíde expanzný ventil na parkovacích 50 %. Do automatického dolaďovania sa vráti, až keď menič znova beží a regulácia sedí pri žiadanom tlaku.", s["body"]),
+        P("0 % znamená, že expanzný ventil je úplne zatvorený. Prah automatického STOP je valve.closed_stop_percent, teraz 0 %. Keď počas behu skutočné otvorenie klesne na túto hodnotu alebo pod ňu, menič dostane STOP. Hodnota „na“ tento stop vypne. Žiadaná poloha ani následné parkovanie na 50 % tento stop nespúšťajú a ani ho nezrušia. Opätovný štart čaká, kým t_cond_in prekročí stop hranu kondenzátora bez stability (stred ready_max plus hysteréza, teraz 29 °C). Stabilná hrana sa pri tejto obnove nepoužíva. Potom spolu s t_gen_in znova vydrží štartovaciu podmienku 2 minúty. Kým je t_evap_in na nízkej strane alebo vzorka chýba, ani tento štart neprejde. Ručný STOP, S4, porucha meniča a kavitácia ho zrušia. Blokujúci alarm ho len pozdrží: po Ack a odznení príčiny menič nabehne sám. Servisný beh pri zatvorenom ventile nezastavuje.", s["body"]),
         P("Alarmové maily", s["h2"]),
         P("Červený alarm odíde raz, v okamihu vzniku. Žltý warning mail nespúšťa. Ten istý alarm, kým trvá, sa znova neposiela. Keď sa warning zmení na alarm, mail odíde.", s["body"]),
         P("Predmet je ALARM, meno stroja a kód. V texte je zdroj, zariadenie, správa, detail, čas a či alarm blokuje chod. Na správu sa neodpovedá.", s["body"]),

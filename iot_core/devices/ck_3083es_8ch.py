@@ -1,32 +1,9 @@
 from iot_core.devices.base_device import BaseDevice
+from iot_core.modbus.compat import call_with_fallback
 
 
 # CK-3083ES_8CH, 8× PT100.
 MODEL = "CK-3083ES_8CH"
-
-
-def _call_with_fallback(fn, address: int, count: int, unit_id: int):
-
-    tries = [
-        ((), {"address": address, "count": count, "device_id": unit_id}),
-        ((), {"address": address, "count": count, "unit": unit_id}),
-        ((), {"address": address, "count": count, "slave": unit_id}),
-        ((address, count, unit_id), {}),
-        ((address, count), {"unit": unit_id}),
-        ((address, count), {"slave": unit_id}),
-    ]
-
-    last = None
-
-    for args, kwargs in tries:
-        try:
-            if args:
-                return fn(*args, **kwargs)
-            return fn(**kwargs)
-        except TypeError as e:
-            last = e
-
-    raise last
 
 
 class Ck3083es8chDevice(BaseDevice):
@@ -43,7 +20,7 @@ class Ck3083es8chDevice(BaseDevice):
     def execute(self, client, db_conn, ts):
 
         try:
-            rr = _call_with_fallback(
+            rr = call_with_fallback(
                 getattr(client, f"read_{self.reg_cfg['function']}"),
                 address=self.reg_cfg["address"],
                 count=self.reg_cfg["count"],

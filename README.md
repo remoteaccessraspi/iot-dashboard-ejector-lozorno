@@ -111,8 +111,10 @@ That script imports `reportlab` and the DejaVu fonts in
 ## Config notes
 
 Some keys in device YAML are comments for later work, marked NEAKTÍVNE. Python
-does not read them: `invt_gd20.pid_defaults`, `invt_gd20.pressure.feedback_input`,
-`invt_gd20.commands.pid_feedback_command`, `em2rs_556.valve.pressure_interlock`,
+does not read them: `modbus.method`, `em2rs_556.polling.interval_s`,
+`invt_gd20.pid_defaults`, `invt_gd20.pressure.feedback_input`,
+`invt_gd20.monitoring.ai1`, `invt_gd20.commands.pid_feedback_command`,
+`em2rs_556.valve.pressure_interlock`,
 `valve.full_travel_revolutions`, `valve.homing_limit_switches`,
 `valve.homing_method`, `valve.homing_pulses_continue_at_end`,
 `valve.reference_method`, the reference-only EM2RS registers named in the
@@ -250,8 +252,8 @@ asks in Slovak how the system works. An OpenAI model (`manual_info_agent` in
 description. It never writes YAML, never restarts services, and never sends
 Modbus. Parameter changes belong on Setup-Agent in service mode. The daily
 question count is separate from Setup-Agent (`var/manual-info-usage.json`).
-Usage and OpenAI costs on the card use the same billing settings as
-Setup-Agent. Spec:
+The card shows that count. OpenAI costs stay on Setup-Agent in service mode.
+Spec:
 `docs/agent/manual_info.md`.
 
 ## Setup-Agent card

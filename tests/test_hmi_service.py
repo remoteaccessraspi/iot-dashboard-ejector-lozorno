@@ -1,9 +1,11 @@
 import asyncio
 import json
 import os
+import re
 import tempfile
 import time
 import unittest
+import warnings
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
@@ -347,15 +349,18 @@ class HmiRouteTests(unittest.TestCase):
         self.assertIn(">Assistant</div>", manual.text)
         self.assertIn("Advisory only", manual.text)
         self.assertIn('id="manualInfoForm"', manual.text)
-        self.assertIn('id="manualInfoCosts"', manual.text)
+        self.assertNotIn('id="manualInfoCosts"', manual.text)
         self.assertNotIn('href="/setup/apply"', manual.text)
         self.assertNotIn("Accept", manual.text)
 
         status = self.client.get("/api/manual-info/status")
         self.assertEqual(status.status_code, 200)
-        self.assertIn("costs", status.json())
+        self.assertNotIn("costs", status.json())
+        self.assertNotIn("project_id", status.text)
+        self.assertNotIn("today_usd", status.text)
         self.assertNotIn("admin_key", status.text)
         self.assertNotIn("api_key", status.text)
+        self.assertIn("usage", status.json())
 
     def test_service_pages_redirect_until_login(self):
 
@@ -417,6 +422,20 @@ class HmiRouteTests(unittest.TestCase):
 
         self.assertEqual(self.client.post("/api/hmi/logout").status_code, 200)
         self.store.assert_any_call(False)
+
+    def test_logout_without_a_session_keeps_the_service_flag(self):
+
+        self.store.reset_mock()
+
+        response = self.client.post("/api/hmi/logout")
+
+        self.assertEqual(response.status_code, 200)
+        self.store.assert_not_called()
+
+        expired = sign_session("test-secret", int(time.time()) - 1)
+        self.client.cookies.set("hmi_service", expired)
+        self.assertEqual(self.client.post("/api/hmi/logout").status_code, 200)
+        self.store.assert_not_called()
         self.assertEqual(self.client.get("/api/hmi/session").json(), {"service": False})
         self.assertEqual(
             self.client.get("/gd20", follow_redirects=False).status_code,
@@ -558,6 +577,40 @@ class HmiRouteTests(unittest.TestCase):
         self.assertEqual(response.json()["detail"], "temperatures are not ready")
         self.assertFalse(any(params and params[0] == "gd20_run" for _sql, params in conn.calls))
 
+    def test_stopped_drive_blocks_a_move_but_not_the_first_homing(self):
+
+        self.client.cookies.set(
+            "hmi_service",
+            sign_session("test-secret", int(time.time()) + 60),
+        )
+        now = datetime.now()
+        stopped = {"online": 1, "updated_ts": now, "status_code": 0}
+        running = {"online": 1, "updated_ts": now, "status_code": 1}
+        valid = {"mode": "MANUAL", "running": 0, "alarm": 0, "position_valid": 1}
+        missing = {"mode": "MANUAL", "running": 0, "alarm": 0, "position_valid": 0}
+
+        def post(path, body, em2rs, gd20):
+
+            conn = _MotionConn(em2rs, gd20)
+            with patch.object(dashboard, "db_connect", return_value=conn):
+                return self.client.post(path, json=body), conn
+
+        homing, conn = post("/api/em2rs/homing", {}, valid, stopped)
+        self.assertEqual(homing.status_code, 409)
+        self.assertEqual(homing.json()["detail"], "drive is stopped")
+        self.assertFalse(any(params and params[0] == "em2rs_homing" for _sql, params in conn.calls))
+
+        position, _conn = post("/api/em2rs/position", {"position_pct": 40}, valid, stopped)
+        self.assertEqual(position.status_code, 409)
+        self.assertEqual(position.json()["detail"], "drive is stopped")
+
+        first, conn = post("/api/em2rs/homing", {}, missing, stopped)
+        self.assertEqual(first.status_code, 200)
+        self.assertTrue(any(params and params[0] == "em2rs_homing" for _sql, params in conn.calls))
+
+        while_running, _conn = post("/api/em2rs/homing", {}, valid, running)
+        self.assertEqual(while_running.status_code, 200)
+
     def test_service_run_requires_the_service_session(self):
 
         response, _conn = self._command({"run": True, "service": True}, signed=False)
@@ -571,6 +624,146 @@ class HmiRouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 409)
         self.assertEqual(response.json()["detail"], "external stop is active")
         self.assertFalse(any(params and params[0] == "gd20_run" for _sql, params in conn.calls))
+
+
+class Em2rsMotionTests(unittest.TestCase):
+
+    def test_homing_button_stays_on_until_the_position_is_valid(self):
+
+        text = (Path(dashboard.BASE_DIR) / "static/js/main.js").read_text(encoding="utf-8")
+        body = text.split("function applyEm2rsButtons", 1)[1].split("async function sendEm2rs", 1)[0]
+        assigned = re.search(r"homing\.disabled\s*=\s*(\w+)", body)
+
+        self.assertIn("position_valid", body)
+        self.assertIsNotNone(assigned)
+        self.assertNotEqual(assigned.group(1), "blocked")
+
+
+class TemplateCallTests(unittest.TestCase):
+
+    def test_pages_pass_the_request_before_the_template_name(self):
+
+        client = _AppClient(dashboard.app)
+
+        try:
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always", DeprecationWarning)
+                home = client.get("/")
+                manual = client.get("/manual-info")
+        finally:
+            client.close()
+
+        self.assertEqual(home.status_code, 200)
+        self.assertIn('id="homeDrive"', home.text)
+        self.assertEqual(manual.status_code, 200)
+        self.assertIn('id="manualInfoForm"', manual.text)
+        notes = [str(item.message) for item in caught]
+        self.assertFalse(any("not the first parameter" in note for note in notes))
+
+
+class _GraphCursor:
+
+    def __init__(self):
+
+        self.sql = ""
+        self.params = ()
+
+    def __enter__(self):
+
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+
+        return False
+
+    def execute(self, sql, params=None):
+
+        self.sql = sql
+        self.params = params
+
+    def fetchall(self):
+
+        return []
+
+
+class _GraphConn:
+
+    def __init__(self):
+
+        self.cursor_obj = _GraphCursor()
+
+    def cursor(self):
+
+        return self.cursor_obj
+
+    def close(self):
+
+        return None
+
+
+class GraphQueryTests(unittest.TestCase):
+
+    def test_graph_queries_stay_inside_the_window(self):
+
+        conn = _GraphConn()
+
+        with patch.object(dashboard, "db_connect", return_value=conn):
+            dashboard.api_history(6)
+            history = (conn.cursor_obj.sql, conn.cursor_obj.params)
+            dashboard.api_live(10)
+            live = (conn.cursor_obj.sql, conn.cursor_obj.params)
+
+        for sql, params in (history, live):
+            self.assertEqual(sql.lower().count("ts >="), 3)
+            self.assertEqual(len(params), 4)
+            self.assertEqual(params[0], params[2])
+            self.assertEqual(params[2], params[3])
+
+    def test_history_rejects_a_window_past_one_day(self):
+
+        with patch.object(dashboard, "db_connect") as connect:
+            with self.assertRaises(Exception) as caught:
+                dashboard.api_history(99999)
+
+        self.assertEqual(getattr(caught.exception, "status_code", None), 400)
+        connect.assert_not_called()
+
+
+class GraphScaleTests(unittest.TestCase):
+
+    def test_flow_channels_declare_their_span(self):
+
+        client = _AppClient(dashboard.app)
+
+        try:
+            page = client.get("/graph")
+        finally:
+            client.close()
+
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.text.count("l/s (0-12.5)"), 4)
+        self.assertIn('value="p4"', page.text)
+        self.assertIn('data-unit="l/s (0-12.5)"', page.text)
+
+    def test_pressure_axis_title_follows_the_channel(self):
+
+        text = (Path(dashboard.BASE_DIR) / "static/js/graph.js").read_text(encoding="utf-8")
+        draw = text.split("afterDraw", 1)[1].split("function renderChart", 1)[0]
+
+        self.assertNotIn('fillText("kPa"', draw)
+        self.assertIn("pressAxisTitle()", draw)
+
+
+class GraphWindowTests(unittest.TestCase):
+
+    def test_graph_keeps_the_start_of_the_server_window(self):
+
+        text = (Path(dashboard.BASE_DIR) / "static/js/graph.js").read_text(encoding="utf-8")
+        limit = int(re.search(r"const MAX_POINTS = (\d+)", text).group(1))
+        body = text.split("function limitData", 1)[1].split("function autoScale", 1)[0]
+
+        self.assertGreaterEqual(limit, 500)
+        self.assertNotIn(".slice(-", body)
 
 
 class StaticVersionTests(unittest.TestCase):
@@ -637,6 +830,32 @@ class _CommandConn:
     def close(self):
 
         return None
+
+
+class _MotionCursor(_CommandCursor):
+
+    def fetchone(self):
+
+        if "em2rs_556_state" in self.sql:
+            return self.conn.em2rs
+
+        if "invt_gd20_state" in self.sql:
+            return self.conn.gd20
+
+        return None
+
+
+class _MotionConn(_CommandConn):
+
+    def __init__(self, em2rs, gd20):
+
+        super().__init__()
+        self.em2rs = em2rs
+        self.gd20 = gd20
+
+    def cursor(self):
+
+        return _MotionCursor(self)
 
 
 class ServiceFreshTests(unittest.TestCase):

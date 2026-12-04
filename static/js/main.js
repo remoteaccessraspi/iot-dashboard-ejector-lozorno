@@ -725,14 +725,18 @@ function em2rsPhaseLabel(em2rs){
 function applyEm2rsButtons(){
 
   const view=window.em2rsView;
-  const blocked = !view || view.mode==="AUTO" || view.running===1 || view.alarm===1 || view.gd20_running===0;
+  const stopped = !view || view.mode==="AUTO" || view.running===1 || view.alarm===1;
+  const driveStopped = !!(view && view.gd20_running===0);
+  const blocked = stopped || driveStopped;
+  // Prvý homing ide aj pri stojacom meniči. Ďalší pohyb až s platnou polohou.
+  const homingBlocked = stopped || (driveStopped && view.position_valid===1);
   const homing=document.getElementById("em2rsHoming");
   const setBtn=document.getElementById("em2rsSet");
   const down=document.getElementById("em2rsDown");
   const up=document.getElementById("em2rsUp");
   const input=document.getElementById("em2rsPosition");
 
-  if(homing) homing.disabled=blocked;
+  if(homing) homing.disabled=homingBlocked;
   if(setBtn) setBtn.disabled=blocked;
   if(down) down.disabled=blocked;
   if(up) up.disabled=blocked;

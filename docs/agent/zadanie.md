@@ -4,7 +4,7 @@ Stav: implementované 15. novembra 2026 (`iot_core/setup/`, `/setup`).
 
 ## Účel
 
-Kritériá v YAML sú pre zákazníka nezrozumiteľné. Karta Setup-Agent (`/setup`) mu dovolí povedať po slovensky, čo chce zmeniť („štart generátora až od 85 °C“, „pridaj mail technika“). AI agent vetu preloží na zmenu povoleného kľúča a ukáže ju. Otázku na svorku, napríklad na ktorý pin je `t_gen_in`, odpovie z tabuliek zapojenia v `pravidla.md` a nič nenavrhne. Súbor zapíše až Python po kliknutí na Súhlas.
+Kritériá v YAML sú pre zákazníka nezrozumiteľné. Karta Setup-Agent (`/setup`) mu dovolí povedať po slovensky, čo chce zmeniť („štart generátora až od 85 °C“, „pridaj mail technika“). AI agent vetu preloží na zmenu povoleného kľúča a ukáže ju. Otázku na svorku, napríklad na ktorý pin je `t_gen_in`, odpovie z tabuliek zapojenia v `pravidla.md` a nič nenavrhne. Súbor zapíše až Python po kliknutí na Accept.
 
 Agent sa riadi manuálom `docs/agent/pravidla.md`. Toto zadanie popisuje kartu, backend a zápis okolo neho.
 
@@ -12,7 +12,7 @@ Agent sa riadi manuálom `docs/agent/pravidla.md`. Toto zadanie popisuje kartu, 
 
 - Odkaz **Setup-Agent** v navigácii, za kartou ventilu. Vidno ho len pri otvorenom servise, rovnako ako karty zariadení, a nie na mobile.
 - Stránka `/setup` bez servisnej relácie vráti to isté ako ostatné servisné stránky (`_service_page`).
-- Všetky API karty (`/api/setup/*`) chcú servisnú reláciu (`_service_api`), inak 401.
+- Všetky API karty (`/api/setup/*`) idú cez `_setup_api`: bez servisnej relácie 401, z telefónu 403.
 - Každá akcia v karte predlžuje servisnú reláciu ako ostatné karty (`/api/hmi/activity`).
 
 ## Tok jednej požiadavky
@@ -28,8 +28,8 @@ Agent sa riadi manuálom `docs/agent/pravidla.md`. Toto zadanie popisuje kartu, 
    - veta zákazníka
 3. Model vráti JSON podľa schémy nižšie.
 4. Backend návrh overí. Čo neprejde, z návrhu vypadne a karta povie prečo.
-5. Karta ukáže odpoveď agenta a pod ňou kartičku návrhu: kľúč, stará hodnota, nová hodnota, prepočítané hrany, či treba reštart. Tlačidlá **Súhlas** a **Zrušiť**.
-6. Po Súhlase backend overí znova a zapíše.
+5. Karta ukáže odpoveď agenta a pod ňou kartičku návrhu: kľúč, stará hodnota, nová hodnota, prepočítané hrany, či treba reštart. Tlačidlá **Accept** a **Cancel**.
+6. Po Accept backend overí znova a zapíše.
 7. Karta ukáže výsledok a pri potrebe reštartu banner „Zmena čaká na reštart“.
 
 Model nikdy nezapisuje a nevolá žiadny nástroj. Jeho výstup je len text a návrh.
@@ -41,18 +41,19 @@ Structured Outputs (JSON schema, `strict`), aby sa návrh dal strojovo overiť:
 ```json
 {
   "reply": "text pre zákazníka po slovensky",
-  "understood": "veta zákazníka vlastnými slovami, alebo null",
+  "understood": "veta zákazníka vlastnými slovami",
   "question": true,
   "changes": [
-    {"key": "channels.t3.ready_min", "old": 80, "new": 85}
+    {"key": "channels.t3.ready_min", "new": "85"}
   ]
 }
 ```
 
+- `understood` je text. Keď niet čo zhrnúť, je prázdny reťazec. `new` je text, nie číslo. Starú hodnotu Python z modelu neberie.
 - `question: true` znamená, že agent sa pýta a `changes` je prázdne.
 - `key` je identifikátor zo zoznamu povolených kľúčov, nie cesta k súboru. Súbor k nemu priradí Python.
 - Hrany a potrebu reštartu si Python počíta sám. Číslu od modelu v týchto veciach neverí.
-- Jeden návrh môže meniť viac kľúčov naraz (stred aj hysteréza). Súhlas zapíše všetky alebo žiadny.
+- Jeden návrh môže meniť viac kľúčov naraz (stred aj hysteréza). Accept zapíše všetky alebo žiadny.
 
 ## Zoznam povolených kľúčov
 
@@ -74,6 +75,7 @@ Prvá verzia obsahuje presne kľúče, ktoré `pravidla.md` označuje ako zapiso
 - kavitácia: `cavitation.enabled`, `min_kpa`, `confirm_s`, `frequency_limit_hz`
 - `common.yaml`: `alarms.loop_low_ma`, `loop_high_ma`, `loop_max_age_s`, `ready_max_age_s`, `ready_max_gap_s`, `cavitation_max_age_s`, `cavitation_arm_lookback_s`, `comm_fail_cycles`, `hmi.service_idle_min`
 - ventil: `valve.park_percent`, `valve.closed_stop_percent`
+- menič: `drive.acceleration_s`, `drive.deceleration_s` (P00.11 a P00.12, rampy v sekundách)
 - `emails.yaml`: `recipients`
 - názvy kariet: `card.ck_3083es_8ch`, `card.ck_7082e_8ch`, `card.invt_gd20`, `card.em2rs_556` (kľúč `alias` v súbore zariadenia, 1 až 24 znakov, nie `NA`, bez `#`, navzájom rôzne). Mená kanálov (`name`) ostávajú zakázané, podľa nich hľadá kanál štart a alarmy.
 - zobrazované názvy kanálov: `channels.t1.label` až `channels.t7.label`, `channels.p4.label` až `channels.p8.label`. HMI (tabuľky, hlavná stránka, graf) a texty teplotných warningov ukazujú `label`, logika ďalej `name`. Rovnaké pravidlá textu ako pri karte, v skupine t aj p navzájom rôzne.
@@ -99,13 +101,13 @@ Test overí, že každý kľúč zo zoznamu v YAML existuje, nie je označený N
 - Kópia pôvodného súboru do `var/setup-backup/` s časom v mene. Drží sa posledných 50.
 - Záznam o zmene do `var/setup-changes.jsonl`: čas, veta zákazníka, kľúč, stará a nová hodnota, či bolo druhé potvrdenie.
 
-Karta má zoznam posledných zmien s tlačidlom **Vrátiť**. Vrátenie ide tou istou cestou ako nový návrh, vrátane overenia a súhlasu.
+Karta má zoznam posledných zmien s tlačidlom **Revert**. Vrátenie ide tou istou cestou ako nový návrh, vrátane overenia a súhlasu.
 
 ## Reštart
 
 Python vie z kľúča, či zmena potrebuje reštart `iot-master`, `iot-dashboard` a `iot-db-archive`. Karta drží banner, kým beží proces starší ako posledný zápis do súborov konfigurácie.
 
-Tlačidlo **Reštartovať** v banneri je povolené len keď menič stojí. Backend stav overí znova tesne pred reštartom. Sudoers `systemd/sudoers-iot-ejector` už dovoľuje tieto reštarty bez hesla. Dashboard reštartuje sám seba posledný, odpojeným procesom, a stránka sa po návrate služby obnoví.
+Tlačidlo **Restart** v banneri je povolené len keď menič stojí. Backend stav overí znova tesne pred reštartom. Sudoers `systemd/sudoers-iot-ejector` už dovoľuje tieto reštarty bez hesla. Dashboard reštartuje sám seba posledný, odpojeným procesom, a stránka sa po návrate služby obnoví.
 
 ## Model a náklady
 
@@ -130,7 +132,7 @@ Každá chyba končí slovenskou hláškou v karte a žiadnym zápisom.
 | neplatný JSON od modelu | Agent odpovedal nezrozumiteľne. Skúste vetu inak. |
 | kľúč mimo zoznamu | ten kľúč z návrhu vypadne a karta to povie |
 
-Karta bez agenta ostáva použiteľná: zoznam zmien a Vrátiť fungujú aj offline.
+Karta bez agenta ostáva použiteľná: zoznam zmien a Revert fungujú aj offline.
 
 ## Bezpečnosť
 
@@ -171,8 +173,8 @@ Po implementácii sa v `pravidla.md` zmaže veta „Kým ten krok v karte nie je
 
 ## Rozhodnuté
 
-1. **Reštart.** Tlačidlo **Reštartovať** v karte. Je povolené len keď menič stojí podľa čerstvej vzorky. Pri behu alebo bez vzorky je sivé s vysvetlením.
+1. **Reštart.** Tlačidlo **Restart** v karte. Je povolené len keď menič stojí podľa čerstvej vzorky. Pri behu alebo bez vzorky je sivé s vysvetlením.
 2. **Záznam zmien.** Súbor `var/setup-changes.jsonl` na SD, jeden riadok JSON na zmenu. Funguje aj bez databázy.
 3. **Git.** Zmeny z karty sa necommitujú. `update.sh` pred `git pull` skontroluje `git status config/`, zmenené súbory vypíše a skončí bez pullu. Obsluha zmeny prenesie do repozitára alebo ich odloží.
 4. **Model.** `gpt-4.1-mini`.
-5. **Písanie.** Karta sa používa na kiosku s externou klávesnicou aj z počítača alebo telefónu cez sieť. Klávesnica na obrazovke netreba. Enter odošle vetu, Shift+Enter nový riadok. Po načítaní karty a po odpovedi agenta je kurzor v poli na písanie.
+5. **Písanie.** Karta sa používa na kiosku s externou klávesnicou aj z počítača v sieti. Na telefóne odkaz nie je a stránka aj API vráti obsluhu preč. Klávesnica na obrazovke netreba. Enter odošle vetu, Shift+Enter nový riadok. Po načítaní karty a po odpovedi agenta je kurzor v poli na písanie.

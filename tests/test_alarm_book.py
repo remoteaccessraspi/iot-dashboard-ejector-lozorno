@@ -1602,6 +1602,21 @@ class TemperatureRecoveryTest(unittest.TestCase):
         self.assertEqual(self.repo.stops, 0)
         self.assertTrue(self.repo.recover is None or not int(self.repo.recover["armed"]))
 
+    def test_manual_stop_in_the_arming_second_cancels_recovery(self):
+
+        self.evaporator_limits()
+        self.book.start_check = lambda: True
+        self.book._evap_side = "ok"
+        self.book._evap_ok_since = NOW - timedelta(seconds=120)
+        self.repo.recover = {"armed": 1, "updated_ts": NOW}
+        self.repo.run_command = {"value": "0", "source": "hmi", "updated_ts": NOW}
+        later = NOW + timedelta(seconds=5)
+        self.stopped(later)
+        self.temps(later, evap=25.0)
+        self.book.observe(None, later)
+        self.assertEqual(int(self.repo.recover["armed"]), 0)
+        self.assertEqual(self.repo.runs, 0)
+
     def test_manual_stop_cancels_evaporator_recovery(self):
 
         self.evaporator_limits()

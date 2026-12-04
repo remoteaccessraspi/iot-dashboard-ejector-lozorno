@@ -106,7 +106,7 @@
 {% set idx = loop.index %}
 {% if name and name|trim|lower != "na" %}
 <label>
-<input type="checkbox" value="p{{ idx }}" data-label="{{ name }}">
+<input type="checkbox" value="p{{ idx }}" data-label="{{ name }}" data-unit="{{ p_units[idx-1] }}">
 {{ name }}{% if p_units[idx-1] %} ({{ p_units[idx-1] }}){% endif %}
 </label><br>
 {% endif %}
@@ -122,14 +122,14 @@
 
 {% if show_gd20_ai2 %}
 <label>
-<input type="checkbox" value="gd20_ai2" data-label="{{ ai2_label }}" data-full-min="{{ gd20_min_kpa }}" data-full-max="{{ gd20_max_kpa }}">
+<input type="checkbox" value="gd20_ai2" data-label="{{ ai2_label }}" data-unit="kPa" data-full-min="{{ gd20_min_kpa }}" data-full-max="{{ gd20_max_kpa }}">
 {{ ai2_label }} (kPa)
 </label><br>
 {% endif %}
 
 {% if show_gd20_pid %}
 <label>
-<input type="checkbox" value="gd20_pid_feedback" data-label="{{ pid_label }}" data-full-min="{{ gd20_min_kpa }}" data-full-max="{{ gd20_max_kpa }}">
+<input type="checkbox" value="gd20_pid_feedback" data-label="{{ pid_label }}" data-unit="kPa" data-full-min="{{ gd20_min_kpa }}" data-full-max="{{ gd20_max_kpa }}">
 {{ pid_label }} (kPa)
 </label><br>
 {% endif %}

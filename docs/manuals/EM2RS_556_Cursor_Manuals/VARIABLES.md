@@ -13,7 +13,7 @@ Zdroj: Leadshine EM2RS Series Modbus RS485 Stepper Drive User Manual V1.5 (2021-
 | `em2rs_homing_complete` | bool | bit6 |
 | `em2rs_alarm_code` | uint16 | FC03 0x2203 |
 | `em2rs_position_estimated_steps` | int | FC03 0x602C/0x602D (actual position, signed 32 bit); v programe `actual_position_steps`; počítadlo drivera, NIE skutočne meraná poloha |
-| `em2rs_position_valid` | bool | false po reštarte alebo strate referencie |
+| `em2rs_position_valid` | bool | false, kým homing nedojde; po reboote Raspberry Pi ju master pred automatickým homingom zmaže, pri reštarte len služby `iot-master` ostane z databázy |
 | `em2rs_target_steps` | int | 0–600 po kalibrácii, len aplikačný limit |
 | `em2rs_motion_enabled` | bool | default false, autorizácia fyzického pohybu |
 | `em2rs_last_ok_utc` | datetime | posledná úspešná odpoveď |

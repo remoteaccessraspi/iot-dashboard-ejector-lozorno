@@ -6,7 +6,7 @@ let liveMode = false
 let liveInFlight = false
 let chartGeneration = 0
 
-const MAX_POINTS = 300
+const MAX_POINTS = 500
 const LIVE_POLL_MS = 5000
 
 //--------------------------------------------------
@@ -49,10 +49,17 @@ function limitData(arr) {
 
     if (!arr) return []
 
-    if (arr.length > MAX_POINTS)
-        return arr.slice(-MAX_POINTS)
+    if (arr.length <= MAX_POINTS)
+        return arr
 
-    return arr
+    // Rovnomerne cez celé okno. slice od konca zahodil začiatok rozsahu.
+    const step = arr.length / MAX_POINTS
+    const picked = []
+
+    for (let i = 0; i < MAX_POINTS; i++)
+        picked.push(arr[Math.floor(i * step)])
+
+    return picked
 }
 
 //--------------------------------------------------
@@ -300,6 +307,26 @@ function buildSeries(data) {
 // RENDER / UPDATE CHART
 //--------------------------------------------------
 
+function unitName(unit) {
+
+    return String(unit || "").split("(")[0].trim()
+}
+
+function pressAxisTitle() {
+
+    const units = []
+
+    document.querySelectorAll("input[type=checkbox]:checked").forEach(cb => {
+
+        if (axisOfChannel(cb.value) !== "yPress") return
+
+        const name = unitName(cb.dataset.unit)
+        if (name && !units.includes(name)) units.push(name)
+    })
+
+    return units.length ? units.join(" / ") : "kPa"
+}
+
 const axisUnits = {
     id: "axisUnits",
     afterDraw(chart) {
@@ -319,7 +346,7 @@ const axisUnits = {
 
         if (press) {
             ctx.textAlign = "left"
-            ctx.fillText("kPa", press.left, y)
+            ctx.fillText(pressAxisTitle(), press.left, y)
         }
 
         if (temp) {

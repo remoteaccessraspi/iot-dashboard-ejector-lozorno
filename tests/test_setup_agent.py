@@ -12,7 +12,7 @@ from iot_core.setup.manuals import excerpts
 from iot_core.setup.keys import EM2RS, GD20, read_values
 from iot_core.setup.yaml_edit import edit_text
 from iot_core.setup.program import code_sheet, program_sheet, runtime_sheet
-from iot_core.setup.system_doc import excerpts as system_excerpts
+from iot_core.setup.system_doc import PATH as SYSTEM_DOC, _chapters, excerpts as system_excerpts
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -174,6 +174,31 @@ class SetupAgentTest(unittest.TestCase):
         self.assertNotIn("CK_TP7", text)
         self.assertNotIn("0x", text)
 
+    def test_installed_loop_manuals_show_rtu(self):
+
+        paths = (
+            ROOT / "docs/manuals/CK_7082E_Cursor_Manuals/CONFIGURATION.md",
+            ROOT / "docs/manuals/CK_3043ES_3083ES_Cursor_Manuals/VARIABLES.md",
+        )
+
+        for path in paths:
+            text = path.read_text(encoding="utf-8")
+            self.assertNotIn("protocol: tcp", text)
+            self.assertIn("method: rtu", text)
+
+    def test_reboot_homing_manual_matches_the_master(self):
+
+        motion = (ROOT / "docs/manuals/EM2RS_556_Cursor_Manuals/MOTION_CONTROL.md").read_text(encoding="utf-8")
+        variables = (ROOT / "docs/manuals/EM2RS_556_Cursor_Manuals/VARIABLES.md").read_text(encoding="utf-8")
+        sent = excerpts("co spravi ventil po rebote raspberry")
+
+        self.assertNotIn("bez explicitného schválenia zakázaný", motion)
+        self.assertIn("reboote Raspberry Pi", motion)
+        self.assertIn("park_percent", motion)
+        self.assertNotIn("false po reštarte alebo strate referencie", variables)
+        self.assertIn("reboote Raspberry Pi", sent)
+        self.assertNotIn("bez explicitného schválenia zakázaný", sent)
+
     def test_stepper_question_gets_the_whole_driver_setup(self):
 
         text = excerpts("ako je nastaveny step motor driver")
@@ -201,6 +226,25 @@ class SetupAgentTest(unittest.TestCase):
     def test_system_description_ignores_an_unrelated_sentence(self):
 
         self.assertEqual(system_excerpts("abcdef xyzzy"), "")
+
+    def test_yaml_chapters_reach_the_description_without_secrets(self):
+
+        chapters = _chapters()
+        titles = [title for title, _text in chapters]
+        loops = "Riadiaci systém / Prúdové slučky a konverzia (CK-7082E)"
+
+        self.assertTrue(any(title.endswith("common.yaml") for title in titles))
+        self.assertTrue(any("invt_gd20.yaml" in title for title in titles))
+        self.assertIn(loops, titles)
+        self.assertIn("iot-converter", dict(chapters)[loops])
+        self.assertNotIn("###{", SYSTEM_DOC.read_text(encoding="utf-8"))
+
+        self.assertFalse(any("secrets.yaml" in title for title in titles))
+        body = "\n".join(text for _title, text in chapters)
+        self.assertNotIn("sk-proj", body)
+        self.assertNotIn("admin_key", body)
+        self.assertNotIn("session_secret", body)
+        self.assertNotIn("archive_readonly", body)
 
     def test_behavior_question_reaches_the_model(self):
 

@@ -354,9 +354,9 @@ templates.env.globals["mobile_client"] = mobile_client
 def monitor_home(request: Request):
 
     return templates.TemplateResponse(
+        request,
         "home.html",
         {
-            "request": request,
             "refresh_ms": _refresh_ms,
         },
     )
@@ -382,9 +382,11 @@ async def hmi_service_login(request: Request):
 
 
 @app.post("/api/hmi/logout")
-def hmi_service_logout():
+def hmi_service_logout(request: Request):
 
-    store_service_session(False)
+    # Bez platnej cookie sa globálny servisný beh nerieši. Sám vyprší podľa service_idle_min.
+    if service_active(request):
+        store_service_session(False)
     response = JSONResponse({"status": "ok"})
     _clear_service_cookie(response)
     return response
@@ -415,9 +417,9 @@ def ck3083_page(request: Request):
         return denied
 
     return templates.TemplateResponse(
+        request,
         "monitor.html",
         {
-            "request": request,
             "refresh_ms": _refresh_ms,
             "device": "ck3083",
             "model": card_alias("ck_3083es_8ch"),
@@ -434,9 +436,9 @@ def ck7082_page(request: Request):
         return denied
 
     return templates.TemplateResponse(
+        request,
         "monitor.html",
         {
-            "request": request,
             "refresh_ms": _refresh_ms,
             "device": "ck7082",
             "model": card_alias("ck_7082e_8ch"),
@@ -461,9 +463,9 @@ def graph_page(request: Request):
     pressure = (cfg.get("invt_gd20") or {}).get("pressure") or {}
 
     return templates.TemplateResponse(
+        request,
         "graph.html",
         {
-            "request": request,
             "t_names": t_names,
             "t_units": t_units,
             "p_names": p_names,
@@ -493,9 +495,9 @@ def gd20_page(request: Request):
     setpoint_min, setpoint_max = _gd20_setpoint_limits()
 
     return templates.TemplateResponse(
+        request,
         "gd20.html",
         {
-            "request": request,
             "refresh_ms": _refresh_ms,
             "setpoint_min": setpoint_min,
             "setpoint_max": setpoint_max,
@@ -982,9 +984,12 @@ def _store_control(parameter, value):
 
 def _em2rs_blocks_motion():
 
-    cfg = current_cfg().get("em2rs_556") or {}
-    device_id = int(cfg.get("slave_id", 31))
+    cfg = current_cfg()
+    em2rs_cfg = cfg.get("em2rs_556") or {}
+    gd20_cfg = cfg.get("invt_gd20") or {}
+    device_id = int(em2rs_cfg.get("slave_id", 31))
     conn = None
+    gd20_row = None
 
     try:
 
@@ -994,13 +999,22 @@ def _em2rs_blocks_motion():
 
             cur.execute(
                 """
-                SELECT mode, running, alarm
+                SELECT mode, running, alarm, position_valid
                 FROM em2rs_556_state
                 WHERE device_id = %s
                 """,
                 (device_id,),
             )
             row = cur.fetchone()
+            cur.execute(
+                """
+                SELECT online, status_code, updated_ts
+                FROM invt_gd20_state
+                WHERE device_id = %s
+                """,
+                (int(gd20_cfg.get("slave_id", 100)),),
+            )
+            gd20_row = cur.fetchone()
 
     finally:
 
@@ -1019,6 +1033,13 @@ def _em2rs_blocks_motion():
     if str(row.get("mode") or "MANUAL").upper() == "AUTO":
         return "Auto mode"
 
+    # Platná poloha pri stojacom meniči by master zahodil. Prvý homing nie.
+    max_age_s = (gd20_cfg.get("stability") or {}).get("max_age_s", 10)
+    drive_running = _gd20_running_flag(gd20_row, gd20_cfg, max_age_s)
+
+    if int(row.get("position_valid") or 0) and drive_running == 0:
+        return "drive is stopped"
+
     return None
 
 
@@ -1033,9 +1054,9 @@ def em2rs_page(request: Request):
     setpoint_min, setpoint_max = _p7_setpoint_limits()
 
     return templates.TemplateResponse(
+        request,
         "em2rs.html",
         {
-            "request": request,
             "refresh_ms": _refresh_ms,
             "setpoint_min": setpoint_min,
             "setpoint_max": setpoint_max,
@@ -1260,6 +1281,7 @@ LEFT JOIN (
     INNER JOIN (
         SELECT ts, MAX(id) AS id
         FROM conversion_table
+        WHERE ts >= %s
         GROUP BY ts
     ) latest ON latest.id = c.id
 ) p ON p.ts = t.ts
@@ -1269,7 +1291,7 @@ LEFT JOIN (
     INNER JOIN (
         SELECT ts, MAX(id) AS id
         FROM invt_gd20
-        WHERE device_id = %s
+        WHERE device_id = %s AND ts >= %s
         GROUP BY ts
     ) latest_g ON latest_g.id = src.id
 ) g ON g.ts = t.ts
@@ -1347,6 +1369,9 @@ def _graph_payload(rows):
 @app.get("/api/history")
 def api_history(hours: int = 24):
 
+    if hours < 1 or hours > 24:
+        raise HTTPException(status_code=400, detail="hours must be 1..24")
+
     start = datetime.now() - timedelta(hours=hours)
 
     conn = None
@@ -1357,7 +1382,7 @@ def api_history(hours: int = 24):
 
         with conn.cursor() as cur:
 
-            cur.execute(SQL_JOIN, (_gd20_device_id(), start))
+            cur.execute(SQL_JOIN, (start, _gd20_device_id(), start, start))
             rows = cur.fetchall()
 
         return _graph_payload(_downsample_rows(rows))
@@ -1387,7 +1412,7 @@ def api_live(minutes: int = 10):
 
         with conn.cursor() as cur:
 
-            cur.execute(SQL_JOIN, (_gd20_device_id(), start))
+            cur.execute(SQL_JOIN, (start, _gd20_device_id(), start, start))
             rows = cur.fetchall()
 
         return _graph_payload(_downsample_rows(rows))
@@ -1430,7 +1455,7 @@ def _drive_running():
 @app.get("/manual-info", response_class=HTMLResponse)
 def manual_info_page(request: Request):
 
-    return templates.TemplateResponse("manual_info.html", {"request": request})
+    return templates.TemplateResponse(request, "manual_info.html")
 
 
 @app.get("/api/manual-info/status")
@@ -1442,7 +1467,6 @@ def manual_info_status(request: Request):
     return {
         "agent": bool(opts["enabled"]),
         "usage": manual_info_agent.usage_summary(cfg),
-        "costs": openai_costs.view(cfg),
     }
 
 
@@ -1478,7 +1502,7 @@ def setup_page(request: Request):
     if mobile_client(request):
         return RedirectResponse(url="/", status_code=302)
 
-    return templates.TemplateResponse("setup.html", {"request": request})
+    return templates.TemplateResponse(request, "setup.html")
 
 
 @app.get("/api/openai/costs")

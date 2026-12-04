@@ -182,7 +182,7 @@ class Gd20ExternalStopTest(unittest.TestCase):
         self.stop = cfg["external_stop"]
         self.device = InvtGd20Device(slave_id=100, device_cfg=cfg)
         self.device._command_seen = True
-        self.device._command_ts = datetime(2026, 1, 1)
+        self.device._command_key = None
 
     def test_open_s4_is_active_after_polarity(self):
 
@@ -257,6 +257,17 @@ class Gd20ExternalStopTest(unittest.TestCase):
         self.device._apply_pending_command(client, conn, external_stop=True)
 
         self.assertEqual(client.writes, [(0x2000, 0x0005, 100)])
+
+    def test_stop_in_the_same_second_as_run_is_written(self):
+
+        client = _Client()
+        second = datetime(2026, 10, 14, 11, 8, 0)
+
+        with patch("iot_core.devices.invt_gd20.start_allowed", return_value=True):
+            self.device._apply_pending_command(client, _Conn(("1", second, "hmi")), external_stop=False)
+            self.device._apply_pending_command(client, _Conn(("0", second, "hmi")), external_stop=False)
+
+        self.assertEqual(client.writes, [(0x2000, 0x0001, 100), (0x2000, 0x0005, 100)])
 
     def fresh_device(self):
 
@@ -371,6 +382,36 @@ class Gd20PartialReadTest(unittest.TestCase):
         columns = sql.split("(", 1)[1].split(")", 1)[0].split(", ")
         self.assertIn("ai2_kpa", columns)
         self.assertIsNone(params[columns.index("ai2_kpa")])
+
+    def test_missing_fault_and_external_stop_are_written_empty(self):
+
+        conn = _SqlConn()
+
+        self.device._upsert_state(conn, _sample(
+            fault_code=37,
+            fault_read_ok=False,
+            external_stop=True,
+            di_read_ok=False,
+        ))
+
+        sql, params = conn.log[-1]
+        columns = sql.split("(", 1)[1].split(")", 1)[0].split(", ")
+        self.assertIn("fault_code", columns)
+        self.assertIsNone(params[columns.index("fault_code")])
+        self.assertIn("external_stop", columns)
+        self.assertIsNone(params[columns.index("external_stop")])
+
+        self.device._upsert_state(conn, _sample(
+            fault_code=37,
+            fault_read_ok=True,
+            external_stop=True,
+            di_read_ok=True,
+        ))
+
+        sql, params = conn.log[-1]
+        columns = sql.split("(", 1)[1].split(")", 1)[0].split(", ")
+        self.assertEqual(params[columns.index("fault_code")], 37)
+        self.assertEqual(params[columns.index("external_stop")], 1)
 
 
 class Gd20SetupTest(unittest.TestCase):

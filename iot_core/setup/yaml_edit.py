@@ -86,15 +86,86 @@ def _split_comment(rest):
     return m.group(1) or " ", m.group(2), m.group(3) or ""
 
 
+def _flow_value_end(text, start):
+
+    if start >= len(text):
+        return None
+
+    quote = text[start]
+
+    if quote in "\"'":
+        i = start + 1
+
+        while i < len(text):
+            if text[i] == "\\":
+                i += 2
+                continue
+            if text[i] == quote:
+                return i + 1
+            i += 1
+
+        return None
+
+    i = start
+
+    while i < len(text) and text[i] not in ",}":
+        i += 1
+
+    if i == start:
+        return None
+
+    return i
+
+
 def _set_flow(line, part, value):
 
-    pattern = re.compile(r"([{,]\s*)(" + re.escape(part) + r")(\s*:\s*)([^,}]+?)(\s*)(?=[,}])")
-    new, count = pattern.subn(lambda m: m.group(1) + m.group(2) + m.group(3) + render(value) + m.group(5), line, count=1)
+    start = line.find("{")
 
-    if count != 1:
+    if start < 0:
         raise EditError("key " + part + " was not found on the line")
 
-    return new
+    i = start + 1
+    rendered = render(value)
+
+    while i < len(line):
+        while i < len(line) and line[i] in " \t":
+            i += 1
+
+        if i >= len(line) or line[i] == "}":
+            break
+
+        key_start = i
+
+        while i < len(line) and line[i] not in ":},":
+            i += 1
+
+        key = line[key_start:i].strip().strip("\"'")
+
+        if i >= len(line) or line[i] != ":":
+            break
+
+        i += 1
+
+        while i < len(line) and line[i] in " \t":
+            i += 1
+
+        value_end = _flow_value_end(line, i)
+
+        if value_end is None:
+            break
+
+        if key == part:
+            return line[:i] + rendered + line[value_end:]
+
+        i = value_end
+
+        while i < len(line) and line[i] in " \t":
+            i += 1
+
+        if i < len(line) and line[i] == ",":
+            i += 1
+
+    raise EditError("key " + part + " was not found on the line")
 
 
 def _set_list(lines, n, value):

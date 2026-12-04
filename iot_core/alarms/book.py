@@ -835,7 +835,7 @@ class AlarmBook:
             and command.get("source") == "hmi"
             and armed_ts is not None
             and command.get("updated_ts") is not None
-            and command["updated_ts"] > armed_ts
+            and command["updated_ts"] >= armed_ts
         ):
             return True
 

@@ -357,8 +357,31 @@ class Em2rs556DeviceTest(unittest.TestCase):
         self.assertEqual(client.writes, [0x000F])
         self.assertEqual(client.blocks[0x000F], [0])
         self.assertEqual(device.motion_phase, "IDLE")
-        self.assertEqual(device._seen["em2rs_position_pct"], "click")
-        self.assertEqual(device._seen["em2rs_homing"], "click")
+        self.assertEqual(device._seen["em2rs_position_pct"], ("click", "10"))
+        self.assertEqual(device._seen["em2rs_homing"], ("click", "1"))
+
+    def test_manual_move_during_trim_drops_the_old_step(self):
+
+        device, _conn, now, client = _trimmer(158.4)
+        device._trim_step = 40
+        device._trim_p7_before = 150.0
+        device.motion_phase = "TRIM_SETTLE"
+        move = _ControlConn({
+            "em2rs_mode": ("MANUAL", now),
+            "em2rs_position_pct": ("40", now),
+        })
+
+        device._poll_motion(client, move, False, 210, now)
+
+        self.assertEqual(device.hmi_mode, "MANUAL")
+        self.assertEqual(device.motion_phase, "POSITION_MOVE")
+        self.assertIsNone(device._trim_step)
+        self.assertIsNone(device._trim_p7_before)
+
+        device._finish_position(client, device.requested_position_steps)
+
+        self.assertEqual(device.motion_phase, "IDLE")
+        self.assertIsNone(device._trim_step)
 
     def test_stop_drops_trim_before_parking(self):
 
@@ -569,6 +592,21 @@ class Em2rs556DeviceTest(unittest.TestCase):
         self.assertTrue(device.gd20_stable)
         self.assertAlmostEqual(device.gd20_error_kpa, -1.5)
 
+    def test_gd20_loss_counts_from_the_last_good_sample(self):
+
+        device = _fresh()
+        last_ok = datetime(2026, 10, 12, 13, 55, 0)
+        device.note_gd20(100, 3, 10, lost_after_s=15)
+
+        device._apply_gd20((0, 1, None, None, last_ok, 0x0001), last_ok + timedelta(seconds=5))
+        self.assertIsNone(device.gd20_running)
+
+        device._apply_gd20((0, 1, None, None, last_ok, 0x0001), last_ok + timedelta(seconds=10))
+        self.assertIsNone(device.gd20_running)
+
+        device._apply_gd20((0, 1, None, None, last_ok, 0x0001), last_ok + timedelta(seconds=15))
+        self.assertIs(device.gd20_running, False)
+
     def test_confirmed_gd20_loss_counts_as_stopped(self):
 
         device = _fresh()
@@ -577,12 +615,6 @@ class Em2rs556DeviceTest(unittest.TestCase):
         device.note_gd20(100, 3, 10, lost_after_s=15)
 
         device._apply_gd20((0, 1, None, None, old, 0x0001), now)
-        self.assertIsNone(device.gd20_running)
-
-        device._apply_gd20((0, 1, None, None, old, 0x0001), now + timedelta(seconds=14))
-        self.assertIsNone(device.gd20_running)
-
-        device._apply_gd20((0, 1, None, None, old, 0x0001), now + timedelta(seconds=15))
         self.assertIs(device.gd20_running, False)
 
         back = now + timedelta(seconds=20)
@@ -606,6 +638,42 @@ class Em2rs556DeviceTest(unittest.TestCase):
 
         self.assertEqual(device.motion_phase, "POSITION_MOVE")
         self.assertEqual(device.requested_position_steps, 300)
+
+    def test_old_reset_does_not_clear_an_alarm_restored_at_start(self):
+
+        device = _armed()
+        device._requests_seeded = False
+        device._seen = {}
+        device.alarm = True
+        device.alarm_text = "restored"
+        device.motion_phase = "ALARM"
+        old = datetime(2026, 10, 12, 13, 0, 0)
+
+        device._poll_motion(_drive(), _ControlConn({"em2rs_alarm_reset": ("1", old)}), False, 210)
+
+        self.assertTrue(device.alarm)
+        self.assertEqual(device.motion_phase, "ALARM")
+
+        device._poll_motion(
+            _drive(),
+            _ControlConn({"em2rs_alarm_reset": ("1", old + timedelta(minutes=5))}),
+            False,
+            210,
+        )
+
+        self.assertFalse(device.alarm)
+        self.assertEqual(device.motion_phase, "IDLE")
+
+    def test_mode_change_in_the_same_second_is_taken(self):
+
+        device = _armed()
+        second = datetime(2026, 10, 12, 13, 55, 0)
+        device._accept_requests(_drive(), _ControlConn({"em2rs_mode": ("MANUAL", second)}), 0)
+        device.hmi_mode = "MANUAL"
+
+        device._accept_requests(_drive(), _ControlConn({"em2rs_mode": ("AUTO", second)}), 0)
+
+        self.assertEqual(device.hmi_mode, "AUTO")
 
     def test_auto_does_not_move(self):
 

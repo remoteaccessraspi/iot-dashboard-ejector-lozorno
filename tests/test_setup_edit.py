@@ -302,6 +302,24 @@ class SetupCheckTest(unittest.TestCase):
 
         self.assertEqual((t1["name"], t1["label"]), ("t_evap_in", "t-evap_in"))
 
+    def test_comma_or_brace_in_a_label_stays_editable(self):
+
+        doc = (ROOT / "config/devices/ck_3083es_8ch.yaml").read_text(encoding="utf-8")
+
+        comma = yaml_edit.edit_text(doc, KEYS["channels.t1.label"].path, "Teplota, vstup")
+        restored = yaml_edit.edit_text(comma, KEYS["channels.t1.label"].path, "t_evap_in")
+        t1 = yaml.safe_load(restored)["channels"]["t1"]
+
+        self.assertEqual(t1["label"], "t_evap_in")
+        self.assertEqual(t1["name"], "t_evap_in")
+        self.assertEqual(t1["ready_min"], 18)
+
+        braced = yaml_edit.edit_text(doc, KEYS["channels.t2.label"].path, "Vy{stup}")
+        again = yaml_edit.edit_text(braced, KEYS["channels.t2.label"].path, "t_gen_out")
+        t2 = yaml.safe_load(again)["channels"]["t2"]
+
+        self.assertEqual((t2["name"], t2["label"]), ("t_gen_out", "t_gen_out"))
+
     def test_two_t_channels_cannot_share_a_label(self):
 
         accepted, errors, _ = check(

@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS alarm_state (
     condition_on TINYINT NOT NULL DEFAULT 1,
     latched TINYINT NOT NULL DEFAULT 0,
     inhibit_run TINYINT NOT NULL DEFAULT 0,
+    -- ACK_AND_HOLD_RUN je v enum a kód ju nezapisuje. Tento súbor živú tabuľku nemení.
     release_policy ENUM('NONE','ACK','ACK_AND_HOLD_RUN') NOT NULL DEFAULT 'NONE',
     event_id BIGINT UNSIGNED NULL,
     raised_ts TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -54,6 +55,7 @@ CREATE TABLE IF NOT EXISTS alarm_event (
     message VARCHAR(255) NOT NULL,
     details TEXT NULL,
     inhibit_run TINYINT NOT NULL DEFAULT 0,
+    -- ACK_AND_HOLD_RUN je v enum a kód ju nezapisuje. Tento súbor živú tabuľku nemení.
     release_policy ENUM('NONE','ACK','ACK_AND_HOLD_RUN') NOT NULL DEFAULT 'NONE',
     ack_ts TIMESTAMP NULL DEFAULT NULL,
     cleared_ts TIMESTAMP NULL DEFAULT NULL,

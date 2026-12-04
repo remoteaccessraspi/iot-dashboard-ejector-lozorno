@@ -14,17 +14,22 @@ Zdroj: Vr1.1, str. 6–9.
 - Pred pripojením over IP adresu na fyzickom zariadení alebo v dokumentácii výrobcu; nepovažuj `192.168.1.30` za overený údaj CK-7082E.
 - Unit ID 1 je použité v ukážke Modbus TCP (str. 9); podľa konkrétnej konfigurácie over na zariadení.
 
-## Príklad YAML (návrh)
+## Príklad YAML (tento systém)
+
+Zapojenie je Modbus RTU na spoločnej RS485. Ethernet z kapitoly vyššie sa nepoužíva. Kľúč `modbus.method` v `config/common.yaml` Python nečíta, klient je vždy RTU. Slave a registre sú v `config/devices/ck_7082e_8ch.yaml`.
+
 ```yaml
-ck7082e:
-  enabled: false
-  protocol: tcp
-  host: null  # vyplniť po overení
-  port: 502   # štandardný predpoklad, overiť
-  unit_id: 1
-  start_address: 96
-  channel_count: 8
-  poll_interval_s: 5
-  input_unit: mA  # iba ak je potvrdený prúdový variant
+modbus:
+  method: rtu
+  slaves:
+    "CK-7082E_8CH": 3
+  registers:
+    "CK-7082E_8CH":
+      function: holding_registers
+      address: 96
+      count: 8
+      scale: 0.001
+      signed: true
 ```
+
 Konfiguračný príklad nie je príkaz na zmenu nastavení samotného modulu.

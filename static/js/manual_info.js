@@ -6,7 +6,6 @@
   const send = document.getElementById("manualInfoSend");
   const agentNote = document.getElementById("manualInfoAgentNote");
   const usageLine = document.getElementById("manualInfoUsage");
-  const costsBox = document.getElementById("manualInfoCosts");
 
   const history = [];
 
@@ -21,44 +20,6 @@
     if (!u) return;
     usageLine.textContent = `Questions today ${u.questions_today}/${u.daily_limit}`;
     usageLine.classList.toggle("setup-error", u.questions_today >= u.daily_limit);
-  }
-
-  function costStatus(status) {
-    const text = {
-      not_initialized: "Not loaded yet",
-      missing_key: "Admin key is missing",
-      missing_project: "Project id is missing",
-      disabled: "Cost monitoring is off",
-      unauthorized: "Admin key was rejected",
-      rate_limit: "OpenAI rate limit, showing the last value",
-      timeout: "OpenAI timed out, showing the last value",
-      network: "OpenAI is unreachable, showing the last value",
-      server: "OpenAI failed, showing the last value",
-      bad_config: "Cost settings are invalid",
-      stale: "stale",
-    };
-    return text[status] || status;
-  }
-
-  function renderCosts(costs) {
-    costsBox.replaceChildren();
-    if (!costs) return;
-    costsBox.appendChild(el("div", "setup-cost-label", "OpenAI API costs"));
-    [
-      ["Today", costs.today_usd],
-      ["This month", costs.month_usd],
-      ["Since tracking start", costs.total_since_tracking_start_usd],
-    ].forEach((pair) => {
-      const row = el("div", "", pair[0] + "  " + pair[1] + " " + costs.currency);
-      costsBox.appendChild(row);
-    });
-    const note = el("div", "small");
-    const bits = [];
-    if (costs.last_successful_update_utc) bits.push("Updated " + costs.last_successful_update_utc);
-    if (costs.stale) bits.push(costStatus(costs.status));
-    note.textContent = bits.join(" · ");
-    note.classList.toggle("setup-error", Boolean(costs.stale));
-    costsBox.appendChild(note);
   }
 
   function scroll() {
@@ -132,7 +93,6 @@
       if (!response.ok) return;
       const data = await response.json();
       renderUsage(data.usage);
-      renderCosts(data.costs);
       agentNote.textContent = data.agent
         ? ""
         : "The agent is disabled in common.yaml.";

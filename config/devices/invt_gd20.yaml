@@ -116,7 +116,7 @@ invt_gd20:
 
     # Stavové slovo Goodrive série. Leží mimo bloku 0x3000, číta sa samostatne.
     # Chod je len running_values. Nulová frekvencia pri RUN nie je STOP.
-    # Keď sa slovo neprečíta, posledný running a status_code ostanú.
+    # Keď sa slovo neprečíta, master zapíše OFFLINE. Starý running a status_code sa neponechajú.
     status_word:
       alias: "status_code"
       address: 0x2100

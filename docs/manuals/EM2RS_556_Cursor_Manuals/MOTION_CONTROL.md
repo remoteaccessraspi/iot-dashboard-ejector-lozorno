@@ -18,5 +18,5 @@ Zdroj: Leadshine EM2RS Series Modbus RS485 Stepper Drive User Manual V1.5 (2021-
 ## ETS 12C — projektová stratégia
 - Nominálny rozsah 0–600 mechanických impulzov; rýchlosť 50 rpm; referencovanie 650 impulzov do dorazu je iba existujúci projektový postup, **nie výrobcom dokumentovaný bezpečný homing**.
 - Bez koncových spínačov a enkódera nemožno automaticky potvrdiť mechanický doraz; vyhodnotiť riziko preťaženia a poškodenia ventilu.
-- Po reštarte alebo chybe polohy nastav `em2rs_position_valid=false`; automatický návrat na doraz bez explicitného schválenia zakázaný.
+- Po reboote Raspberry Pi (iné boot id) master sám nastaví `position_valid` na false, spraví homing do dorazu a potom zaparkuje ventil na `valve.park_percent`. Schválenie obsluhy netreba. Reštart služby `iot-master` bez rebootu Pi boot id nemení: `position_valid` ostane z databázy a homing sa nespustí. Chyba polohy zapne alarm, `position_valid` sama nezmaže.
 - Pred spustením: schválený smer, prúd, P/R, rýchlosť, rozsah, bezpečné zastavenie a watchdog systému.

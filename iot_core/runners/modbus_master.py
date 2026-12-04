@@ -1,3 +1,4 @@
+import sys
 import time
 from datetime import datetime
 
@@ -104,6 +105,67 @@ def reconnect_client(client):
 
     print("Modbus reconnect FAILED")
     return False
+
+
+def reopen_db(db_conn):
+
+    try:
+        db_conn.ping(reconnect=True)
+        return db_conn
+    except Exception:
+        print("Database reconnect")
+
+    try:
+        return get_connection()
+    except Exception as e:
+        print("Database reconnect failed:", e)
+        return None
+
+
+def service_cycle(devices, client, db_conn, book, ts, frame_delay_s=0.03):
+
+    db_conn = reopen_db(db_conn)
+
+    if db_conn is None:
+        return None
+
+    for device in devices:
+
+        name = getattr(device, "model", device.__class__.__name__)
+
+        start = time.monotonic()
+
+        try:
+
+            print(f"Polling {name}")
+
+            ok = device.execute(client, db_conn, ts) is True
+            note_link(book, db_conn, device, ok, ts)
+
+            latency = (time.monotonic() - start) * 1000
+
+            if ok:
+                print(f"{name} OK {latency:.1f} ms")
+            else:
+                print(f"{name} FAIL {latency:.1f} ms")
+
+        except Exception as e:
+
+            latency = (time.monotonic() - start) * 1000
+
+            print(f"{name} ERROR {latency:.1f} ms -> {e}")
+            note_link(book, db_conn, device, False, ts)
+
+            reconnect_client(client)
+
+        time.sleep(frame_delay_s)
+
+    try:
+        book.observe(db_conn, ts)
+    except Exception as e:
+        print("alarm observe:", e)
+
+    return db_conn
 
 
 # --------------------------------------------------
@@ -236,59 +298,7 @@ def main():
         # spoločný timestamp pre všetky zariadenia
         ts = datetime.now().replace(microsecond=0)
 
-        # -------------------------------
-        # DB reconnect
-        # -------------------------------
-
-        try:
-            db_conn.ping(reconnect=True)
-
-        except Exception:
-
-            print("Database reconnect")
-
-            db_conn = get_connection()
-
-        # -------------------------------
-        # DEVICE POLLING
-        # -------------------------------
-
-        for device in devices:
-
-            name = getattr(device, "model", device.__class__.__name__)
-
-            start = time.monotonic()
-
-            try:
-
-                print(f"Polling {name}")
-
-                ok = device.execute(client, db_conn, ts) is True
-                note_link(book, db_conn, device, ok, ts)
-
-                latency = (time.monotonic() - start) * 1000
-
-                if ok:
-                    print(f"{name} OK {latency:.1f} ms")
-                else:
-                    print(f"{name} FAIL {latency:.1f} ms")
-
-            except Exception as e:
-
-                latency = (time.monotonic() - start) * 1000
-
-                print(f"{name} ERROR {latency:.1f} ms -> {e}")
-                note_link(book, db_conn, device, False, ts)
-
-                reconnect_client(client)
-
-            # RTU frame spacing
-            time.sleep(FRAME_DELAY)
-
-        try:
-            book.observe(db_conn, ts)
-        except Exception as e:
-            print("alarm observe:", e)
+        db_conn = service_cycle(devices, client, db_conn, book, ts, FRAME_DELAY)
 
         # -------------------------------
         # STABLE CYCLE TIMING
@@ -308,13 +318,22 @@ def main():
 # ENTRY POINT
 # --------------------------------------------------
 
-if __name__ == "__main__":
+def run():
 
     try:
         main()
 
     except KeyboardInterrupt:
         print("Modbus master stopped")
+        return 0
 
     except Exception as e:
         print("Fatal error:", e)
+        return 1
+
+    return 0
+
+
+if __name__ == "__main__":
+
+    sys.exit(run())

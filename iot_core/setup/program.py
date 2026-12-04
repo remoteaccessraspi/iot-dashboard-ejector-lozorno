@@ -78,6 +78,10 @@ def code_sheet(root=ROOT):
     lines.append("- em2rs_556.motion.acceleration a motion.deceleration; Path0 berie startup_check")
     lines.append("- invt_gd20.pid_defaults; P09.04, P09.05 a P09.06 master pri štarte nezapisuje")
     lines.append("- invt_gd20.commands.pid_feedback_command; spätná väzba PID ide z AI2 meniča")
+    lines.append("- modbus.method; klient je vždy Modbus RTU")
+    lines.append("- em2rs_556.polling.interval_s; cyklus berie modbus.poll_period_s")
+    lines.append("- invt_gd20.pressure.feedback_input; AI2 je pevne monitoring.ai2")
+    lines.append("- invt_gd20.monitoring.ai1; spätná väzba aj kavitácia idú z AI2")
     return "\n".join(lines)
 
 

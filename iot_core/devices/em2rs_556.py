@@ -129,6 +129,12 @@ def settle_remaining_s(deadline, now_epoch):
     return remaining
 
 
+def _request_key(row):
+
+    # updated_ts má len sekundy. Dve rôzne kliknutia v tej istej sekunde rozlíši hodnota.
+    return (row[1], str(row[0]).strip())
+
+
 def needs_boot_setup(stored_boot_id, current_boot_id):
 
     if not stored_boot_id or not current_boot_id:
@@ -701,28 +707,38 @@ class Em2rs556Device(BaseDevice):
         self._latch_alarm(f"expected move {expected}, actual {got}")
         self._set_enable(client, False)
 
-    def _accept_requests(self, client, db_conn, actual_steps):
+    def _read_requests(self, db_conn):
 
         rows = {
             name: self._control_row(db_conn, name)
             for name in ("em2rs_mode", "em2rs_homing", "em2rs_position_pct", "em2rs_alarm_reset")
         }
 
+        # Prvé čítanie po štarte mastera len zapamätá staré kliknutia, nevykoná ich.
         if not self._requests_seeded:
-            self._seen = {name: None if row is None else row[1] for name, row in rows.items()}
+            self._seen = {name: None if row is None else _request_key(row) for name, row in rows.items()}
             self._requests_seeded = True
+            return None
+        return rows
+
+    def _accept_requests(self, client, db_conn, actual_steps):
+
+        rows = self._read_requests(db_conn)
+        if rows is None:
             return
 
         mode_row = rows["em2rs_mode"]
-        if mode_row is not None and mode_row[1] != self._seen.get("em2rs_mode"):
-            self._seen["em2rs_mode"] = mode_row[1]
+        if mode_row is not None and _request_key(mode_row) != self._seen.get("em2rs_mode"):
+            self._seen["em2rs_mode"] = _request_key(mode_row)
             mode = str(mode_row[0]).strip().upper()
             if mode in ("MANUAL", "AUTO"):
+                if mode == "MANUAL" and self.hmi_mode != "MANUAL":
+                    self._drop_trim_run()
                 self.hmi_mode = mode
 
         reset_row = rows["em2rs_alarm_reset"]
-        if reset_row is not None and reset_row[1] != self._seen.get("em2rs_alarm_reset"):
-            self._seen["em2rs_alarm_reset"] = reset_row[1]
+        if reset_row is not None and _request_key(reset_row) != self._seen.get("em2rs_alarm_reset"):
+            self._seen["em2rs_alarm_reset"] = _request_key(reset_row)
             if self.alarm and not self.running:
                 self.alarm = False
                 self.alarm_text = None
@@ -736,18 +752,18 @@ class Em2rs556Device(BaseDevice):
             for name in ("em2rs_homing", "em2rs_position_pct"):
                 row = rows[name]
                 if row is not None:
-                    self._seen[name] = row[1]
+                    self._seen[name] = _request_key(row)
             return
 
         homing_row = rows["em2rs_homing"]
-        if homing_row is not None and homing_row[1] != self._seen.get("em2rs_homing"):
-            self._seen["em2rs_homing"] = homing_row[1]
+        if homing_row is not None and _request_key(homing_row) != self._seen.get("em2rs_homing"):
+            self._seen["em2rs_homing"] = _request_key(homing_row)
             self._start_homing(client, actual_steps)
             return
 
         position_row = rows["em2rs_position_pct"]
-        if position_row is not None and position_row[1] != self._seen.get("em2rs_position_pct"):
-            self._seen["em2rs_position_pct"] = position_row[1]
+        if position_row is not None and _request_key(position_row) != self._seen.get("em2rs_position_pct"):
+            self._seen["em2rs_position_pct"] = _request_key(position_row)
             self._start_position(client, actual_steps, position_row[0])
 
     def _motion_allowed(self):
@@ -855,13 +871,18 @@ class Em2rs556Device(BaseDevice):
         elif self._gd20_offline_since is None:
             self._gd20_offline_since = now
 
-        # Menič bez napájania neodpovedá. Po potvrdenej strate spojenia ventil parkuje
-        # ako po STOP, aj keď menič s prerušeným káblom môže ešte bežať.
+        # Menič bez odpovede parkuje ventil ako po STOP. updated_ts sa pri výpadku nemení,
+        # takže 15 s od poslednej dobrej vzorky je tretí vynechaný cyklus.
+        lost_for_s = age
+        if lost_for_s is None and self._gd20_offline_since is not None:
+            lost_for_s = (now - self._gd20_offline_since).total_seconds()
+
         if (
-            self.gd20_running is None
+            not online
+            and self.gd20_running is None
             and self._gd20_lost_after_s is not None
-            and self._gd20_offline_since is not None
-            and (now - self._gd20_offline_since).total_seconds() >= self._gd20_lost_after_s
+            and lost_for_s is not None
+            and lost_for_s >= self._gd20_lost_after_s
         ):
             self.gd20_running = False
         stable, error = gd20_stability(
@@ -1032,6 +1053,7 @@ class Em2rs556Device(BaseDevice):
             return
 
         target = percent_to_steps(percent, full)
+        self._drop_trim_run()
         self._write_absolute_move(client, actual_steps, target, percent)
         print(f"EM2RS position start {percent:g}% -> {target}")
 
@@ -1273,10 +1295,13 @@ class Em2rs556Device(BaseDevice):
 
     def _maybe_reset_alarm(self, db_conn):
 
-        row = self._control_row(db_conn, "em2rs_alarm_reset")
-        if row is None or row[1] == self._seen.get("em2rs_alarm_reset"):
+        rows = self._read_requests(db_conn)
+        if rows is None:
             return
-        self._seen["em2rs_alarm_reset"] = row[1]
+        row = rows["em2rs_alarm_reset"]
+        if row is None or _request_key(row) == self._seen.get("em2rs_alarm_reset"):
+            return
+        self._seen["em2rs_alarm_reset"] = _request_key(row)
         self.alarm = False
         self.alarm_text = None
         self.motion_phase = "IDLE"
@@ -1468,11 +1493,6 @@ class Em2rs556Device(BaseDevice):
             ON DUPLICATE KEY UPDATE {assignments}
         """
 
-        full = int(self.device_cfg["valve"]["full_travel_steps"])
-        actual_pct = None
-        if self.actual_position_steps is not None and full:
-            actual_pct = self.actual_position_steps * 100.0 / full
-
         with db_conn.cursor() as cur:
             cur.execute(sql, params)
             cur.execute(
@@ -1493,8 +1513,6 @@ class Em2rs556Device(BaseDevice):
                     self.position_check,
                 ),
             )
-
-        self._actual_position_pct = actual_pct
 
 
 def _expected_word(raw):

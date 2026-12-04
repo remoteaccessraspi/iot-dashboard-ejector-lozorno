@@ -10,11 +10,13 @@ from iot_core.setup.keys import ROOT
 
 PATH = ROOT / "docs/latex/riadiaci-system-ejektorove-chladenie.tex"
 WORD = re.compile(r"[a-z0-9]{3,}")
-HEADING = re.compile(r"\\((?:sub)?section)\{([^{}]*)\}")
+HEADING = re.compile(
+    r"\\((?:sub)?section)\{((?:[^{}]|\\[a-zA-Z]+\{[^{}]*\})*)\}"
+)
 SPLIT = re.compile(r"(?=\\(?:sub)?section\{)")
 EMAIL = re.compile(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}", re.I)
 SECRET = re.compile(r"password|identifed by|identified by|-padmin", re.I)
-SKIP = ("vzdialeny pristup", "pripojenie k databaze", "mapovanie obrazkov")
+SKIP = ("vzdialeny pristup", "pripojenie k databaze", "mapovanie obrazkov", "secrets.yaml")
 STOP = {
     "ako", "aby", "ale", "alebo", "bez", "bol", "bude", "cize", "iba", "ked",
     "kde", "kto", "kym", "nie", "ona", "ono", "pre", "pri", "pro", "som",
@@ -90,11 +92,12 @@ def _chapters():
             continue
 
         kind, title = found.groups()
+        hidden = any(name in fold(title) for name in SKIP)
 
         if kind == "section":
-            skipping = any(name in fold(title) for name in SKIP)
+            skipping = hidden
 
-        if skipping:
+        if skipping or hidden:
             continue
 
         text = _plain(part)
