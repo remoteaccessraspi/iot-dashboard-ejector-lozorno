@@ -1,0 +1,2017 @@
+% !TEX program = pdflatex
+% Kompilácia:
+%   cd docs/latex
+%   pdflatex riadiaci-system-ejektorove-chladenie
+%   pdflatex riadiaci-system-ejektorove-chladenie
+%
+% Obrázky: export strán z docs/diagrams/projekt.drawio do figures/
+% (pozri figures/README.md). Bez exportu sa zobrazia placeholdery.
+
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[slovak]{babel}
+\usepackage{lmodern}
+\usepackage{geometry}
+\geometry{margin=2.4cm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{microtype}
+\usepackage{csquotes}
+\usepackage{siunitx}
+\sisetup{locale = DE, detect-all}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=blue!50!black,
+  citecolor=black,
+  pdftitle={Riadiaci systém pre ejektorové chladenie},
+  pdfauthor={iot-dashboard-ejector-lozorno}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Riadiaci systém pre ejektorové chladenie}
+\fancyhead[R]{\small Lozorno}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Placeholder, ak export z draw.io ešte nie je v figures/
+\newcommand{\diagramfigure}[3]{%
+  % #1 = názov súboru bez cesty, #2 = popis, #3 = label
+  \begin{figure}[htbp]
+    \centering
+    \IfFileExists{figures/#1}{%
+      \includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/#1}%
+    }{%
+      \fbox{%
+        \parbox{0.92\textwidth}{%
+          \centering
+          \vspace{3.2cm}
+          {\large\itshape [Obrázok z \texttt{projekt.drawio}]}\\[0.6em]
+          {\normalsize Exportujte príslušnú stranu do\\
+          \texttt{docs/latex/figures/#1}}\\[0.4em]
+          {\small pozri \texttt{figures/README.md}}
+          \vspace{3.2cm}
+        }%
+      }%
+    }%
+    \caption{#2}
+    \label{#3}
+  \end{figure}%
+}
+
+% Screenshot HMI (PNG). #4 = voliteľná výška (napr. 0.55\textheight)
+\newcommand{\hmifigure}[4][0.58\textheight]{%
+  % #2 = súbor, #3 = popis, #4 = label; voliteľné #1 = max výška
+  \begin{figure}[htbp]
+    \centering
+    \IfFileExists{figures/#2}{%
+      \includegraphics[width=\textwidth,height=#1,keepaspectratio]{figures/#2}%
+    }{%
+      \fbox{%
+        \parbox{0.92\textwidth}{%
+          \centering\vspace{2.4cm}
+          {\itshape [Screenshot HMI: \texttt{figures/#2}]}
+          \vspace{2.4cm}
+        }%
+      }%
+    }%
+    \caption{#3}
+    \label{#4}
+  \end{figure}%
+}
+
+\title{%
+  \textbf{Riadiaci systém pre ejektorové chladenie}\\[0.6em]
+  \large Technický opis nasadenia Lozorno
+}
+\author{iot-dashboard-ejector-lozorno}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Dokument opisuje riadiaci a monitorovací systém ejektorového chladenia
+nasadený na lokalite Lozorno. Centrálnym prvkom je Raspberry~Pi, ktorý
+ako master na zbernici Modbus~RTU (RS485) zbiera merania, riadi frekvenčný
+menič a expanzný ventil, vyhodnocuje alarmy a poskytuje operátorské
+rozhranie (HMI) cez HTTP. Obsahuje aj manuál HMI so screenshotmi kariet
+a odkazy na vývojové diagramy zo súboru \texttt{projekt.drawio}
+(obrázky v~\texttt{figures/}).
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%==============================================================================
+\section{Úvod a cieľ systému}
+%==============================================================================
+
+Ejektorové chladenie vyžaduje súčasné sledovanie teplôt, tlakov a prietokov,
+riadenie čerpadla (frekvenčný menič) a nastavenie otvorenia expanzného
+ventilu. Cieľom tohto projektu je:
+
+\begin{itemize}[leftmargin=*]
+  \item spoľahlivo zbierať merania z terénnych modulov na jednej zbernici
+        RS485 (Modbus~RTU, 9600~Bd);
+  \item riadiť frekvenčný menič INVT~GD20-EU a krokový pohon ETS ventilu
+        EM2RS-556 podľa prevádzkových limít a príkazov z HMI;
+  \item automaticky zastaviť alebo znovu spustiť pohon pri teplotných
+        medziach, zatvorenom ventile a kavitácii (mimo servisného režimu);
+  \item uchovávať históriu v rýchlej RAM databáze (24~h) a v archíve na
+        SD~karte (90~dní);
+  \item poskytnúť operátorovi HMI na kiosku a v prehliadači, vrátane
+        karty Assistant (poradňa) a servisnej karty Setup-Agent
+        (úprava konfigurácie).
+\end{itemize}
+
+Repozitár projektu: \texttt{iot-dashboard-ejector-lozorno}. Softvér beží
+na Raspberry~Pi (Python~3.13, FastAPI, MariaDB, systemd).
+Štruktúra všetkých konfiguračných YAML je v~kap.~\ref{sec:yaml}.
+
+%==============================================================================
+\section{Architektúra systému}
+%==============================================================================
+
+Systém má tri logické vrstvy:
+
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Pole} -- senzory a akčné členy na RS485 (Modbus~RTU).
+  \item \textbf{Riadiaci počítač} -- Raspberry~Pi so službami master,
+        dashboard, archivácia, watchdog a inštanciou MariaDB v~RAM.
+  \item \textbf{Operátor a okolie} -- kiosk (Chromium), vzdialený
+        prehliadač, SMTP pre alarmové e-maily, voliteľne OpenAI API
+        pre kartu Setup-Agent.
+\end{enumerate}
+
+\diagramfigure{01-architektura.pdf}{%
+  Architektúra systému: zbernica RS485, služby na Raspberry~Pi,
+  databázy a vonkajšie rozhrania.%
+}{fig:architektura}
+
+Hlavný tok dát:
+master číta a píše registre zariadení, ukladá stav a históriu do
+MariaDB na porte~3307 (tmpfs), AlarmBook vyhodnocuje limity a môže
+vynútiť STOP/RUN, dashboard číta rovnakú RAM inštanciu a zapisuje
+príkazy operátora. Archívna služba periodicky kopíruje nové riadky na
+SD inštanciu (port~3306).
+
+%==============================================================================
+\section{Hardvér a zbernica Modbus}
+%==============================================================================
+
+\subsection{Zbernica}
+
+\begin{itemize}[leftmargin=*]
+  \item protokol: Modbus~RTU;
+  \item médium: RS485 (USB--FTDI adaptér, stabilná cesta
+        \texttt{/dev/serial/by-id/\ldots});
+  \item 9600~Bd, 8N1, timeout približne \SI{0.55}{\second};
+  \item spoločný poll cyklus mastera: \SI{5}{\second} (jeden časový pečiatok
+        pre všetky zariadenia v~cykle).
+\end{itemize}
+
+\subsection{Zariadenia na zbernici}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Slave zariadenia na RS485}
+  \label{tab:slaves}
+  \begin{tabular}{@{}clp{7.2cm}@{}}
+    \toprule
+    Slave ID & Zariadenie & Úloha \\
+    \midrule
+    2   & CK-3083ES\_8CH (PT100)     & Teploty t1--t8 \\
+    3   & CK-7082E\_8CH (4--20~mA)   & Prúdové slučky i1--i8 $\rightarrow$ prietoky/tlaky \\
+    31  & EM2RS-556                  & Krokový pohon ETS ventilu \\
+    100 & INVT GD20-EU               & Frekvenčný menič čerpadla, interný PID \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Firmware Arduino Opta v~adresári \texttt{PWM\_PID/} (slave~ID~1) \textbf{nie je}
+súčasťou tohto nasadenia; v~poll cykle sa nepoužíva a slúži len ako referencia
+z~nadradeného projektu.
+
+\subsection{Teplotné kanály (CK-3083ES)}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vybrané teplotné kanály}
+  \label{tab:temps}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Kanál & Názov & Poznámka \\
+    \midrule
+    t1 & \texttt{t\_evap\_in}  & vstup evaporátora \\
+    t2 & \texttt{t\_gen\_out}  & výstup generátora \\
+    t3 & \texttt{t\_gen\_in}   & vstup generátora (štart/stop) \\
+    t5 & \texttt{t\_cond\_out} & výstup kondenzátora \\
+    t6 & \texttt{t\_cond\_in}  & vstup kondenzátora (štart/stop) \\
+    t7 & \texttt{t\_evap\_out} & výstup evaporátora \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+###{Prúdové slučky a konverzia (CK-7082E)}
+
+Modul meria prúdy 4--20~mA. Master ich v~cykle konvertuje na fyzikálne
+veličiny (lineárna interpolácia medzi hodnotami pri 4 a 20~mA). Samostatná
+služba \texttt{iot-converter} zostáva \textbf{vypnutá} -- konverziu robí master,
+aby nevznikali duplicitné riadky.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Aktívne slučky a rozsahy}
+  \label{tab:loops}
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    Slučka & Kanál & Veličina & Rozsah \\
+    \midrule
+    i4 & p4 & prietok kondenzátora & 0--12{,}5~l/s \\
+    i5 & p5 & prietok evaporátora  & 0--12{,}5~l/s \\
+    i6 & p6 & \texttt{p\_gen\_prim}  & 0--1500~kPa \\
+    i7 & p7 & \texttt{p\_evap\_prim} & 0--220~kPa \\
+    i8 & p8 & \texttt{p\_cond\_prim} & 0--400~kPa \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Kanály i1--i3 sú nepoužité. Alarmy na slučkách sledujú len i6--i8
+(mimo pásma približne 3{,}5--21~mA).
+
+\subsection{Frekvenčný menič GD20}
+
+Menič reguluje tlak vlastným interným PID; spätná väzba ide na analógový
+vstup AI2 meniča, nie cez Raspberry~Pi. Pi číta stav, frekvenciu, setpoint,
+PID feedback a príznaky poruchy, a posiela príkazy RUN/STOP. Externý stop
+S4 je súčasťou bezpečnosti pohonu.
+
+\subsection{Expanzný ventil EM2RS-556}
+
+Poloha ventilu: \textbf{0\,\%} = úplne zatvorený, \textbf{100\,\%} = úplne
+otvorený. Po STOP, poruche pohonu alebo výpadku napájania sa ventil
+presunie do \texttt{valve.park\_percent} (štandardne 50\,\%).
+
+%==============================================================================
+\section{Softvérové služby a beh}
+%==============================================================================
+
+Služby sú systemd unitmi. Odporúčané poradie inštalácie: najprv RAM
+inštancia MariaDB (\texttt{scripts/install\_mariadb\_hot.sh}), potom
+\texttt{install\_services.sh}.
+
+\diagramfigure{02-start-systemu.pdf}{%
+  Štart systému po zapnutí alebo výpadku napätia: tmpfs MariaDB,
+  backfill z~archívu, následne master, dashboard a archív.%
+}{fig:start}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Systemd služby}
+  \label{tab:services}
+  \begin{tabularx}{\textwidth}{@{}lX@{}}
+    \toprule
+    Služba & Úloha \\
+    \midrule
+    \texttt{mariadb-hot} & MariaDB v~RAM (tmpfs), port 3307 \\
+    \texttt{iot-db-warm} & pred štartom naplní RAM poslednými 24~h a stavom zo SD \\
+    \texttt{iot-master} & Modbus master, zápis do RAM DB, AlarmBook \\
+    \texttt{iot-dashboard} & FastAPI HMI, uvicorn na porte 8000 \\
+    \texttt{iot-db-archive} & sync nových riadkov RAM $\rightarrow$ SD (port 3306) \\
+    \texttt{iot-kiosk-watchdog} & dohľad nad masterom, dashboardom a kioskom \\
+    \texttt{iot-converter} & \textbf{vypnuté} -- nepoužívať \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Pomocné skripty: \texttt{restart\_all.sh}, \texttt{update.sh} (git pull,
+pip, reštart), \texttt{start\_kiosk.sh}, \texttt{kiosk\_watchdog.sh}.
+Súbor \texttt{systemd/sudoers-iot-ejector} umožňuje používateľovi
+\texttt{pi} reštartovať vybrané služby bez hesla (inštaluje sa samostatne).
+
+%==============================================================================
+\section{Modbus master}
+%==============================================================================
+
+Proces \texttt{iot\_core/runners/modbus\_master.py} je srdce riadenia.
+
+\diagramfigure{03-modbus-master.pdf}{%
+  Vývojový diagram hlavnej slučky \texttt{iot-master}: konfigurácia,
+  otvorenie RS485, \texttt{apply\_setup}, cyklus \texttt{execute()} a
+  \texttt{observe()}.%
+}{fig:master}
+
+Zjednodušený beh:
+
+\begin{enumerate}[leftmargin=*]
+  \item načítanie konfigurácie (\texttt{common.yaml},
+        \texttt{devices/*.yaml}, secrets);
+  \item pripojenie na RAM MariaDB (:3307);
+  \item otvorenie sériového portu (opakované pokusy);
+  \item vytvorenie ovládačov zariadení (CK-3083ES, CK-7082E, voliteľne
+        GD20 a EM2RS);
+  \item \texttt{apply\_setup()} -- zápis vybraných parametrov do GD20/EM2RS;
+  \item nekonečný cyklus (\SI{5}{\second}):
+        \begin{itemize}
+          \item \texttt{device.execute()} pre každé zariadenie v~poradí
+                teplota $\rightarrow$ slučky $\rightarrow$ GD20 $\rightarrow$ EM2RS;
+          \item aktualizácia stavu spojenia;
+          \item \texttt{AlarmBook.observe()} -- limity, auto STOP/štart, mail;
+          \item spracovanie príkazov z~tabuľky riadenia (HMI).
+        \end{itemize}
+\end{enumerate}
+
+Konfigurácia zariadení sa číta raz pri štarte procesu; po zmene YAML je
+potrebný reštart (\texttt{./restart\_all.sh} alebo tlačidlo na karte Setup-Agent).
+
+%==============================================================================
+\section{Dátová vrstva: RAM a archív}
+%==============================================================================
+
+\begin{description}[leftmargin=*]
+  \item[Hot (RAM, :3307)] rýchly zápis mastera a čítanie HMI; retencia
+        histórie 24~h; po rebootе sa datadir v~tmpfs obnoví schémou a
+        backfillom zo SD.
+  \item[Archive (SD, :3306)] dlhodobý archív (90~dní, purge zapnutý);
+        sync každých \SI{200}{\second}, dávky až 5000 riadkov; kopíruje sa
+        aj stav zariadení.
+\end{description}
+
+\diagramfigure{06-archiv-ram-sd.pdf}{%
+  Tok dát medzi RAM inštanciou (port 3307) a archívom na SD karte
+  (port 3306).%
+}{fig:archiv}
+
+Schéma RAM sa pri prázdnom datadire načíta cez
+\texttt{scripts/mariadb-hot-schema.sh}
+(\texttt{db/schema\_v1.0.0.sql} + migrácie).
+Súbor \texttt{schema\_v1.0.0.sql} maže základné tabuľky --
+\textbf{nesmie} sa spúšťať proti archívu na SD.
+Migrácie \texttt{migrate\_invt\_gd20.sql},
+\texttt{migrate\_em2rs\_556.sql},
+\texttt{migrate\_alarms.sql} sú idempotentné a majú byť aplikované aj
+na archív pred behom syncu.
+Referenčný dump celej schémy po migráciách je
+\texttt{db/ejector-structure.sql} (tiež maže tabuľky -- nie na živú DB).
+
+Prihlasovacie údaje DB sú v~\texttt{config/secrets.yaml} (nie je v~gite);
+je možné ich prebiť premennými \texttt{EJECTOR\_DB\_*}.
+Externé čítanie archívu cez DBeaver a Tailscale je v~kap.~\ref{sec:dbeaver}
+a~\ref{sec:tailscale}.
+
+\subsection{Štruktúra databázy}
+\label{sec:db-schema}
+
+Databáza sa volá \texttt{ejector} (utf8mb4). Rovnaká schéma beží na
+RAM (:3307) aj na SD (:3306). Master a HMI pracujú len s~RAM.
+Archívna služba kopíruje vybrané tabuľky; watermarky drží tabuľka
+\texttt{archive\_sync\_state} na SD (vytvára ju sync, nie základná schéma).
+
+\subsubsection*{História vs.\ stav}
+
+\begin{description}[leftmargin=*]
+  \item[História] časové rady s~\texttt{id} AUTO\_INCREMENT a~\texttt{ts};
+        sync podľa \texttt{MAX(id)}.
+  \item[Stav] aktuálny snapshot (PK podľa zariadenia / parametra);
+        sync pri \texttt{archive\_sync.sync\_state: true}.
+\end{description}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tabuľky synchronizované RAM $\rightarrow$ SD}
+  \label{tab:db-sync}
+  \small
+  \begin{tabular}{@{}llp{6.2cm}@{}}
+    \toprule
+    Typ & Tabuľka & Obsah \\
+    \midrule
+    história & \texttt{temperature} & PT100 t1--t8 [\si{\celsius}] \\
+    história & \texttt{current\_loop} & surové i1--i8 [mA] \\
+    história & \texttt{conversion\_table} & p1--p8 + väzba na \texttt{current\_loop\_id} \\
+    história & \texttt{invt\_gd20} & vzorky meniča \\
+    história & \texttt{em2rs\_556} & vzorky ventilu \\
+    história & \texttt{control} & log príkazov (parameter, value, source) \\
+    história & \texttt{alarm\_event} & výskyty alarmov/warningov \\
+    stav & \texttt{control\_state} & aktuálne riadiace parametre \\
+    stav & \texttt{invt\_gd20\_state} & aktuálny stav GD20 \\
+    stav & \texttt{em2rs\_556\_state} & aktuálny stav EM2RS \\
+    stav & \texttt{alarm\_state} & otvorené alarmy \\
+    stav & \texttt{device\_link} & online / fail streak Modbus \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Tabuľky \texttt{relay}, \texttt{relay\_state}, \texttt{relay\_history},
+\texttt{relay\_cycles}, \texttt{system}, \texttt{system\_info} a
+\texttt{fault\_log} zostávajú v~schéme z~nadradeného projektu; v~tomto
+nasadení ich nikto nezapisuje a \textbf{nesynchronizujú} sa.
+
+\subsubsection*{Merania}
+
+\begin{itemize}[leftmargin=*]
+  \item \texttt{temperature}: \texttt{id}, \texttt{ts}, \texttt{t1}--\texttt{t8}.
+  \item \texttt{current\_loop}: \texttt{id}, \texttt{ts}, \texttt{i1}--\texttt{i8}.
+  \item \texttt{conversion\_table}: \texttt{id}, \texttt{ts},
+        \texttt{current\_loop\_id} (UNIQUE), \texttt{p1}--\texttt{p8};
+        master píše konverziu v~tom istom cykle ako slučku.
+\end{itemize}
+
+\subsubsection*{INVT GD20}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Hlavné stĺpce \texttt{invt\_gd20} / \texttt{invt\_gd20\_state}}
+  \label{tab:db-gd20}
+  \small
+  \begin{tabular}{@{}lp{8.2cm}@{}}
+    \toprule
+    Stĺpec & Význam \\
+    \midrule
+    \texttt{device\_id} & slave ID (100); v~\texttt{\_state} je PK \\
+    \texttt{online} & len stav: spojenie OK \\
+    \texttt{running} & 1 = beh \\
+    \texttt{status\_code} & status word 0x2100 (1~FWD \ldots{} 4~fault \ldots) \\
+    \texttt{fault\_code} & kód poruchy meniča \\
+    \texttt{external\_stop} & 1 = aktívne S4 coast-to-stop \\
+    \texttt{pid\_setpoint\_kpa} & žiadaný tlak \\
+    \texttt{pid\_feedback\_kpa} & spätná väzba PID \\
+    \texttt{ai2\_kpa} & AI2 prepočítané na kPa (kavitácia) \\
+    \texttt{frequency\_set\_hz}, \texttt{frequency\_actual\_hz} & frekvencie \\
+    \texttt{output\_current\_a}, \texttt{output\_voltage\_v},
+      \texttt{dc\_bus\_voltage\_v} & elektrické veličiny \\
+    \texttt{motor\_speed\_rpm} & otáčky \\
+    \texttt{run\_seconds} & len stav: nabehnuté sekundy RUN \\
+    \texttt{updated\_ts} & len stav: posledná aktualizácia \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsubsection*{EM2RS-556}
+
+\begin{itemize}[leftmargin=*]
+  \item História \texttt{em2rs\_556}: \texttt{ts}, \texttt{device\_id},
+        \texttt{mode}, požadované/skutočné kroky, \texttt{running},
+        \texttt{alarm}, \texttt{position\_check}.
+  \item Stav \texttt{em2rs\_556\_state}: navyše konfigurácia (prúd, path0,
+        rýchlosť, akcelerácia), \texttt{requested\_position\_pct},
+        delta krokov, \texttt{motion\_phase}, \texttt{position\_valid},
+        \texttt{alarm\_text}, \texttt{trim\_settle\_deadline}.
+\end{itemize}
+
+\subsubsection*{Riadenie}
+
+\begin{itemize}[leftmargin=*]
+  \item \texttt{control} -- append-only log: HMI/master zapíše
+        \texttt{parameter}/\texttt{value}/\texttt{source} (napr.\ RUN/STOP,
+        setpoint).
+  \item \texttt{control\_state} -- posledná hodnota každého parametra
+        (PK \texttt{parameter}), napr.\ \texttt{em2rs\_p7\_setpoint\_kpa}.
+\end{itemize}
+
+\subsubsection*{Alarmy a spojenie}
+
+\begin{itemize}[leftmargin=*]
+  \item \texttt{alarm\_event} -- história: \texttt{code}, \texttt{source},
+        \texttt{device\_id}, \texttt{class} (ALARM/WARNING),
+        \texttt{message}, \texttt{inhibit\_run},
+        \texttt{release\_policy} (NONE / ACK / ACK\_AND\_HOLD\_RUN),
+        \texttt{ack\_ts}, \texttt{cleared\_ts}.
+  \item \texttt{alarm\_state} -- jeden otvorený záznam na
+        (\texttt{code}, \texttt{source}, \texttt{device\_id}); latched,
+        condition\_on, väzba na \texttt{event\_id}.
+  \item \texttt{device\_link} -- PK (\texttt{source}, \texttt{device\_id}):
+        \texttt{online}, \texttt{fail\_streak}, časy posledného OK/FAIL.
+\end{itemize}
+
+\subsubsection*{Súbory schémy}
+
+\begin{enumerate}[leftmargin=*]
+  \item \texttt{db/schema\_v1.0.0.sql} -- základ (teploty, slučky, control,
+        relay*, system*, fault\_log);
+  \item \texttt{db/migrate\_invt\_gd20.sql} -- GD20 história + stav;
+  \item \texttt{db/migrate\_em2rs\_556.sql} -- EM2RS história + stav;
+  \item \texttt{db/migrate\_alarms.sql} -- \texttt{device\_link},
+        \texttt{alarm\_state}, \texttt{alarm\_event}.
+\end{enumerate}
+
+Poradie je v~\texttt{db/init.sql} a v~\texttt{mariadb-hot-schema.sh}.
+Chýbajúca tabuľka na SD sync zastaví; chýbajúci stĺpec sync preskočí.
+
+%==============================================================================
+\section{Riadenie prevádzky}
+%==============================================================================
+
+Táto kapitola a kap.~\ref{sec:alarms-ops} zhŕňajú operátorský list
+\texttt{docs/manuals/prevadzka-teploty-tlaky-alarmy.pdf}
+(zdroj: \texttt{prevadzka-teploty-tlaky-alarmy.py}). Cyklus čítania
+mastera je \SI{5}{\second}. Čísla sú v~YAML; po ich zmene
+\texttt{sudo ./restart\_all.sh} (heslá DB a SMTP sa čítajú pri použití
+a reštart nepotrebujú). Setup-Agent vie zmeniť väčšinu limít (kap.~\ref{sec:setup-keys}).
+
+\subsection{Príkazy RUN a STOP z~HMI}
+
+Operátor (alebo servis) zadá príkaz cez HMI. Dashboard zapíše riadiaci
+záznam do RAM DB; master ho v~nasledujúcom cykle vykoná na GD20
+(a súvisiacich akciách ventilu).
+
+\diagramfigure{05-run-stop-hmi.pdf}{%
+  Tok príkazu RUN/STOP z~HMI cez databázu do mastera a meniča.%
+}{fig:runstop}
+
+Povel STOP sa zapíše až na konci cyklu, v~ktorom podmienka platí.
+Menič ho dostane pri ďalšom čítaní (asi o~\SI{5}{\second}) a dobieha
+podľa svojho času spomalenia.
+
+\subsection{Kde sa čo nastavuje (aktuálne hodnoty)}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Prevádzkové hranice -- súbor, kľúč a aktuálna hodnota}
+  \label{tab:prevadzka-keys}
+  \small
+  \begin{tabular}{@{}p{4.8cm}p{5.0cm}l@{}}
+    \toprule
+    Čo & Súbor / kľúč & Teraz \\
+    \midrule
+    Držanie teplôt pred štartom
+      & \texttt{ck\_3083es\ldots start.hold\_s} & 120~s \\
+    Držanie mimo stop hrany
+      & \texttt{start.stop\_hold\_s} & 15~s \\
+    Stred \texttt{t\_gen\_in} (t3)
+      & \texttt{channels.t3.ready\_min} & 80~\si{\celsius} \\
+    Hystereza generátora
+      & \texttt{channels.t3.ready\_hyst} & 1~K \\
+    Stred \texttt{t\_cond\_in} (t6)
+      & \texttt{channels.t6.ready\_max} & 28~\si{\celsius} \\
+    Stred pri stabilnom INVT
+      & \texttt{channels.t6.ready\_max\_stable} & 30~\si{\celsius} \\
+    Hystereza kondenzátora
+      & \texttt{channels.t6.ready\_hyst} & 1~K \\
+    Stred \texttt{t\_evap\_in} (t1)
+      & \texttt{channels.t1.ready\_min} & 18~\si{\celsius} \\
+    Hystereza evaporátora
+      & \texttt{channels.t1.ready\_hyst} & 1~K \\
+    Prah kavitácie (AI2)
+      & \texttt{cavitation.min\_kpa} & 750~kPa \\
+    Potvrdenie kavitácie
+      & \texttt{cavitation.confirm\_s} & 10~s \\
+    Strop frekvencie
+      & \texttt{cavitation.frequency\_limit\_hz} & 45~Hz \\
+    Pásmo slučiek i6--i8
+      & \texttt{alarms.loop\_low/high\_ma} & 3{,}5--21~mA \\
+    Cyklov bez odpovede
+      & \texttt{alarms.comm\_fail\_cycles} & 3 \\
+    Max.\ vek teploty / polohy ventilu
+      & \texttt{alarms.ready\_max\_age\_s} & 10~s \\
+    Medzera pri hold
+      & \texttt{alarms.ready\_max\_gap\_s} & 15~s \\
+    Vek vzorky meniča (kavitácia)
+      & \texttt{alarms.cavitation\_max\_age\_s} & 15~s \\
+    História AI2 pre \enquote{arm}
+      & \texttt{alarms.cavitation\_arm\_lookback\_s} & 3~h \\
+    Idle servisu
+      & \texttt{hmi.service\_idle\_min} & 30~min \\
+    STOP pri zatvorenom ventile
+      & \texttt{valve.closed\_stop\_percent} & 0\,\%
+      (\texttt{na} = vypnuté) \\
+    Príjemcovia mailu
+      & \texttt{emails.yaml} / \texttt{recipients} & zoznam \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Štart meniča (bežný RUN)}
+
+RUN je povolený, až keď naraz platí:
+
+\begin{itemize}[leftmargin=*]
+  \item \texttt{t\_gen\_in} $\ge$ 80~\si{\celsius}$+$\texttt{ready\_hyst}
+        (pri hyst. 1: aspoň 81~\si{\celsius}; presne 81 už stačí);
+  \item \texttt{t\_cond\_in} $<$ 28~\si{\celsius}$ - $\texttt{ready\_hyst}
+        (pri hyst. 1: pod 27~\si{\celsius}; presne 27 ešte nestačí);
+  \item obe hranice držia bez prerušenia \SI{120}{\second}
+        (\texttt{hold\_s}); \texttt{t\_evap\_in} bežné RUN \textbf{neblokuje};
+  \item posledná vzorka teploty $\le$ \SI{10}{\second}
+        (\texttt{ready\_max\_age\_s}); medzera nad \SI{15}{\second}
+        (\texttt{ready\_max\_gap\_s}) reštartuje čas držania.
+\end{itemize}
+
+Kým to neplatí: tlačidlo RUN je sivé, na Main je NOT READY.
+Povel sa neuloží na neskôr -- po splnení podmienok treba RUN stlačiť
+znova. STOP ide vždy. Chýbajúca teplota, hodnota $-999$ alebo výpadok
+CK-3083 podmienku nespĺňa.
+
+\subsection{Servisný beh}
+
+Servis: tlačidlo \textbf{Service} na Main, heslo
+\texttt{hmi.service\_password} v~\texttt{secrets.yaml} (prázdne = stačí
+Open). Pribudnú karty zariadení, Close service a Ack. Po 30~min bez
+dotyku sa servis zatvorí.
+
+Tlačidlo má nápis \textbf{RUN in service mode} (aj na karte GD20).
+Tento beh \textbf{obchádza} teplotnú podmienku aj blokovanie od alarmu.
+Externý stop S4 ostáva: rozopnutý spínač menič nespustí.
+
+Počas servisného behu \textbf{nepríde} automatický STOP (studené
+teploty, zatvorený ventil, studená/teplá kavitácia). Studené teploty
+a horúci kondenzátor ostanú žltý warning; teplá kavitácia ostane
+červený alarm + mail. Čakajúci autoštart po teplote aj po ventile sa
+zruší. STOP z~karty servisný beh ukončí; po zatvorení servisu, ak
+príčina ešte trvá, najbližší cyklus zastaví podľa bežných pravidiel.
+
+\subsection{Teplotné limity a warningy}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Teplotné medze (bežná prevádzka)}
+  \label{tab:ready}
+  \begin{tabular}{@{}lp{4.2cm}p{4.8cm}@{}}
+    \toprule
+    Kanál & Stop bežiaceho pohonu & Automatická obnova \\
+    \midrule
+    \texttt{t\_gen\_in}  & pod 79~\si{\celsius} po 15~s
+      & $\ge$ 81~\si{\celsius} (so \texttt{hold\_s}) \\
+    \texttt{t\_cond\_in} & nad 29~\si{\celsius} (alebo 31~\si{\celsius}
+      pri stabilnom INVT) po 15~s
+      & pod 27~\si{\celsius} \\
+    \texttt{t\_evap\_in} & pod 17~\si{\celsius} po 15~s
+      & nad 19~\si{\celsius} (po evaporátorovom STOPe) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Pri stabilnom meniči (online, beží, čerstvá vzorka,
+$\lvert\mathrm{pid\_feedback}-\mathrm{setpoint}\rvert \le 50$~kPa)
+sa horná hrana \texttt{t\_cond\_in} posunie na 31~\si{\celsius}.
+
+Warning je žltý, dole na karte, \textbf{bez Ack}:
+
+\begin{itemize}[leftmargin=*]
+  \item kondenzátor: zmizne pod 27~\si{\celsius}; bez stability meniča
+        ostáva v~pásme 27--29~\si{\celsius}; pri stabilnom INVT warning/STOP
+        až nad 31~\si{\celsius}; pri výpadku vzorky warning kondenzátora
+        zmizne;
+  \item evaporátor: zmizne nad 19~\si{\celsius}; v~pásme 17--19~\si{\celsius}
+        ostáva posledný stav;
+  \item generátor: zmizne, až keď obe štartovacie teploty držia 2~min;
+        výpadok vzorky ho nezmaže.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Teplotné warningy -- vznik a reakcia}
+  \label{tab:temp-warn}
+  \small
+  \begin{tabular}{@{}p{2.6cm}p{4.4cm}p{5.0cm}@{}}
+    \toprule
+    Warning & Kedy vznikne & Čo systém urobí \\
+    \midrule
+    \texttt{t\_gen\_in} nízka
+      & pod 79~\si{\celsius} súvisle 15~s
+      & mimo servisu STOP; autoštart po 2~min platných štart. teplôt;
+        v~servise len warning \\
+    \texttt{t\_evap\_in} nízka
+      & pod 17~\si{\celsius} súvisle 15~s
+      & mimo servisu STOP; autoštart nad 19~\si{\celsius} + ostatné
+        štart. podmienky 2~min; neplatná vzorka autoštart blokuje \\
+    \texttt{t\_cond\_in} vysoká
+      & nad 29~\si{\celsius} (resp.\ 31) súvisle 15~s
+      & mimo servisu STOP; obnova keď štart. podmienka 2~min
+        (štart ostáva pod 27~\si{\celsius}) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Automatický štart príde po STOPe od studeného evaporátora / generátora,
+horúceho kondenzátora, po kavitácii pri studenom generátore, alebo po
+zatvorení ventilu na 0\,\%. Pri ventile musí \texttt{t\_cond\_in} najprv
+prekročiť vypínaciu hranicu a až potom znova splniť štart. Parkovanie
+na 50\,\% štart nespustí. Ručný STOP, S4 a porucha meniča obnovu
+zrušia. Keď menič už stojí a teplota je mimo, warning sa ukáže, ale
+stroj sa sám nespustí.
+
+\subsection{Ventil a zatvorenie}
+
+0\,\% = úplne zatvorený, 100\,\% = úplne otvorený.
+Po každom STOP ide ventil na park \texttt{valve.park\_percent}
+(50\,\%). Do auto dolaďovania sa vráti, až keď menič znova beží a
+regulácia sedí pri žiadanom tlaku.
+
+Prah \texttt{valve.closed\_stop\_percent} (teraz 0\,\%): počas behu, ak
+skutočné otvorenie $\le$ prahu (čerstvá platná poloha), menič dostane
+STOP. Hodnota \texttt{na} tento stop vypne. Žiadaná poloha ani park
+na 50\,\% stop nespúšťajú. Obnova: \texttt{t\_cond\_in} nad 29~\si{\celsius},
+potom spolu s~\texttt{t\_gen\_in} štartovacia podmienka 2~min; nízka
+alebo chýbajúca \texttt{t\_evap\_in} aj tento štart blokuje.
+Ručný STOP, S4, porucha meniča a kavitácia obnovu zrušia.
+Blokujúci alarm ju len pozdrží (po Ack + odznení príčiny nabehne sám).
+Servisný beh pri zatvorenom ventile nestopuje.
+
+%==============================================================================
+\section{Alarmy, kavitácia a automatický štart}
+\label{sec:alarms-ops}
+%==============================================================================
+
+Modul \texttt{iot\_core/alarms/book.py} (AlarmBook) po každom cykle
+vyhodnocuje komunikačné výpadky, prúdové slučky, teploty, ventil a
+kavitáciu. Nové \textbf{červené} alarmy môžu ísť e-mailom
+(\texttt{mail/alarm\_mail.py}).
+
+\diagramfigure{04-alarmy-auto-start.pdf}{%
+  Vyhodnocovanie alarmov a logika automatického STOP / štartu.%
+}{fig:alarmy}
+
+Červený alarm je hore pod menu; kým nie je Ack a príčina trvá, bežné
+RUN nejde. Žltý warning je dole na karte.
+
+\subsection{Stavy a polia alarmu}
+\label{sec:alarm-states}
+
+Identita otvoreného hlásenia je trojica
+(\texttt{code}, \texttt{source}, \texttt{device\_id}) v~tabuľke
+\texttt{alarm\_state}. História je v~\texttt{alarm\_event}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Polia \texttt{alarm\_state} / \texttt{alarm\_event}}
+  \label{tab:alarm-fields}
+  \small
+  \begin{tabular}{@{}lp{8.4cm}@{}}
+    \toprule
+    Pole & Význam \\
+    \midrule
+    \texttt{code} & kód z~tab.~\ref{tab:alarm-codes} \\
+    \texttt{source} & napr.\ \texttt{invt\_gd20}, \texttt{ck\_3083es},
+      \texttt{ck\_7082e}, \texttt{em2rs\_556} \\
+    \texttt{device\_id} & slave ID, číslo slučky (6--8) alebo teplotný kanál \\
+    \texttt{class} & \texttt{ALARM} (červený) alebo \texttt{WARNING} (žltý) \\
+    \texttt{message} & text na HMI (aj v~maile) \\
+    \texttt{details} & voliteľný JSON (meranie, frekvencia, \ldots) \\
+    \texttt{condition\_on} & 1 = príčina ešte trvá; 0 = príčina odišla,
+      čaká sa na Ack (len latched ALARM) \\
+    \texttt{latched} & 1 = po odznení ostane, kým Ack; 0 = zmizne sám \\
+    \texttt{inhibit\_run} & 1 = blokuje bežný RUN, kým nie je Ack
+      \emph{a} príčina je preč \\
+    \texttt{release\_policy} & \texttt{ACK} (potvrdenie) alebo
+      \texttt{NONE} (warning bez Ack) \\
+    \texttt{raised\_ts} / \texttt{ack\_ts} / \texttt{cleared\_ts}
+      & časy vzniku, Ack a uzavretia \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Životný cyklus latched ALARM:
+
+\begin{enumerate}[leftmargin=*]
+  \item Vznik $\rightarrow$ riadok v~\texttt{alarm\_state} +
+        \texttt{alarm\_event}; mail len pri \texttt{class}=\texttt{ALARM}.
+  \item Príčina zmizne $\rightarrow$ \texttt{condition\_on}=0, riadok
+        ostáva (latched), kým nie je Ack.
+  \item Ack v~servise $\rightarrow$ ak už \texttt{condition\_on}=0,
+        záznam sa uzavrie (\texttt{cleared\_ts}); ak príčina ešte trvá,
+        zapíše sa len \texttt{ack\_ts} a bar ostáva.
+  \item Bežný RUN je blokovaný, kým existuje riadok s
+        \texttt{inhibit\_run}=1 a zároveň (\texttt{ack\_ts} je NULL
+        \emph{alebo} \texttt{condition\_on}=1).
+\end{enumerate}
+
+Warning (\texttt{latched}=0, \texttt{release\_policy}=\texttt{NONE})
+sa pri odznení príčiny hneď vymaže; Ack nepotrebuje.
+Mail pri warningu \textbf{neodchádza} -- len pri \texttt{ALARM}.
+Ak je otvorený latched ALARM a systém by chcel zapísať WARNING s~tým istým
+kódom, trieda ostane ALARM (nezníži sa).
+
+\subsection{Katalóg kódov}
+\label{sec:alarm-codes}
+
+Konštanty sú v~\texttt{iot\_core/alarms/book.py}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Kódy alarmov a warningov}
+  \label{tab:alarm-codes}
+  \small
+  \begin{tabular}{@{}llp{2.2cm}p{1.4cm}p{1.3cm}p{3.6cm}@{}}
+    \toprule
+    Kód & Source / device\_id & Class & Latch & Inhibit & Poznámka \\
+    \midrule
+    \texttt{COMM\_LOSS}
+      & podľa zariadenia / slave ID
+      & ALARM & áno & podľa zariadenia
+      & 3 cykly bez odpovede; text
+        \texttt{no reply from \ldots} \\
+    \texttt{GD20\_FAULT}
+      & \texttt{invt\_gd20} / 100
+      & ALARM & áno & áno
+      & FAULT status alebo nenulový
+        \texttt{fault\_code} \\
+    \texttt{EM2RS\_FAULT}
+      & \texttt{em2rs\_556} / 31
+      & ALARM & áno & \textbf{nie}
+      & text z~\texttt{alarm\_text};
+        čerpadlo nestopuje \\
+    \texttt{CAVITATION}
+      & \texttt{invt\_gd20} / 100
+      & ALARM & áno & áno
+      & AI2 + strop frekvencie;
+        mimo servisu STOP \\
+    \texttt{LOOP\_RANGE}
+      & \texttt{ck\_7082e} / 6, 7 alebo 8
+      & ALARM pri behu,
+        WARNING pri státí
+      & áno/nie & áno/nie
+      & prúd i$N$ mimo 3{,}5--21~mA \\
+    \texttt{T\_GEN\_LOW}
+      & \texttt{ck\_3083es} / 3
+      & WARNING & nie & nie
+      & \texttt{t\_gen\_in} pod stop hranou 15~s \\
+    \texttt{T\_COND\_HIGH}
+      & \texttt{ck\_3083es} / 6
+      & WARNING & nie & nie
+      & \texttt{t\_cond\_in} nad stop hranou 15~s \\
+    \texttt{T\_EVAP\_LOW}
+      & \texttt{ck\_3083es} / 1
+      & WARNING & nie & nie
+      & \texttt{t\_evap\_in} pod stop hranou 15~s \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\texttt{COMM\_LOSS} a blokovanie RUN podľa zariadenia
+(\texttt{\_LINK} v~masteri):
+
+\begin{table}[htbp]
+  \centering
+  \caption{\texttt{COMM\_LOSS} -- inhibit podľa zdroja}
+  \label{tab:comm-inhibit}
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    Source & Inhibit RUN \\
+    \midrule
+    \texttt{invt\_gd20}, \texttt{ck\_7082e} & áno \\
+    \texttt{ck\_3083es}, \texttt{em2rs\_556} & nie \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Príklady textov \texttt{message}:
+
+\begin{itemize}[leftmargin=*]
+  \item \texttt{no reply from invt\_gd20}
+  \item \texttt{GD20 fault 37} / \texttt{GD20 status FAULT}
+  \item \texttt{Cavitation: p\_gen\_prim\_from\_frq 251 kPa at 50.0 Hz}
+  \item \texttt{i6 2.10 mA outside 3.5–21}
+  \item \texttt{t\_gen\_in 18.8 °C below 79}
+  \item text poruchy ventilu z~EM2RS (napr.\ expected/actual move).
+\end{itemize}
+
+S4 (externý stop) \textbf{nie je} riadok v~\texttt{alarm\_state} --
+je to bit \texttt{external\_stop} v~GD20 stave; HMI ukáže EXT STOP.
+
+\subsection{Kavitácia}
+
+Rozhoduje \textbf{\texttt{p\_gen\_prim\_from\_frq}} (AI2 meniča).
+Slučkový \texttt{p\_gen\_prim} (i6) túto hranicu nespúšťa.
+\texttt{p\_evap\_prim} a \texttt{p\_cond\_prim} sa merajú, na štart ani
+kavitáciu sa nepoužívajú.
+
+Podmienky červeného alarmu Cavitation (súčasne):
+
+\begin{itemize}[leftmargin=*]
+  \item pohon beží, je online, bez vlastnej poruchy; vzorka $\le$ 15~s stará;
+  \item AI2 už v~tomto behu (alebo v~histórii 3~h) dosiahlo 750~kPa;
+  \item AI2 klesne pod 750~kPa a frekvencia je na strope 45~Hz
+        (krok registra 0{,}01~Hz -- už 44{,}98~Hz sa počíta);
+  \item oboje trvá \SI{10}{\second};
+  \item \texttt{t\_gen\_in} $\ge$ 80~\si{\celsius} (hystereza túto hranicu
+        neposúva; chýbajúca teplota = alarm pre obsluhu).
+\end{itemize}
+
+Mimo servisu: STOP + bar do Ack a vymiznutia príčiny; potom ručné RUN
+len pri platných teplotách.
+V~servise: alarm a mail zostávajú, pohon beží ďalej.
+Ak je \texttt{t\_gen\_in} pod 80~\si{\celsius}, červený alarm sa
+nevyvolá; mimo servisu sa pohon zastaví a po 2~minútach platného
+štartovacieho okna sa môže sám obnoviť.
+
+Rozbeh pod 750~kPa, kým frekvencia strop nedosiahla, alarm nie je.
+Po zastavení tlak spadne na dno -- to tiež nie je kavitácia.
+
+\subsection{Ostatné hlásenia (prehľad pre obsluhu)}
+
+Kódy a inhibit sú v~tab.~\ref{tab:alarm-codes}. Stručne:
+
+\begin{table}[htbp]
+  \centering
+  \caption{Ďalšie alarmy a stavy -- obsluha}
+  \label{tab:other-alarms}
+  \small
+  \begin{tabular}{@{}p{2.6cm}lp{3.6cm}p{4.4cm}@{}}
+    \toprule
+    Hlásenie & Kód & Kedy & Reakcia \\
+    \midrule
+    Výpadok komunikácie
+      & \texttt{COMM\_LOSS}
+      & 3 cykly bez odpovede ($\approx$ 15~s)
+      & ALARM; inhibit len GD20 a slučka \\
+    Porucha meniča
+      & \texttt{GD20\_FAULT}
+      & FAULT / nenulový kód
+      & ALARM + inhibit; Ack po vymiznutí \\
+    Slučky i6--i8
+      & \texttt{LOOP\_RANGE}
+      & mimo 3{,}5--21~mA, vek $\le$ 10~s
+      & pri behu ALARM+inhibit; pri státí WARNING \\
+    Porucha EM2RS
+      & \texttt{EM2RS\_FAULT}
+      & \texttt{alarm}=1 na pohone
+      & ALARM bez inhibit; čerpadlo beží \\
+    Externý stop S4
+      & --
+      & \texttt{external\_stop}=1
+      & nie je alarm; coast-to-stop; RUN nejde \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Alarmové maily}
+
+Červený alarm odíde \textbf{raz} v~okamihu vzniku. Žltý warning mail
+nespúšťa. Ten istý trvajúci alarm sa znova neposiela; keď sa warning
+zmení na alarm, mail odíde.
+
+Predmet: \texttt{ALARM}, meno stroja a kód. V~texte: zdroj, zariadenie,
+správa, detail, čas a či blokuje chod. Na správu sa neodpovedá.
+
+Príjemcovia: \texttt{config/emails.yaml} (teraz
+\texttt{remote.access.raspi@gmail.com}). SMTP v~\texttt{secrets.yaml}.
+Oba súbory sa čítajú pri odoslaní -- reštart netreba. Sú dva pokusy;
+keď pošta neprejde, alarm na karte ostane a chyba je v~denníku mastera.
+
+%==============================================================================
+\section{Manuál HMI}
+\label{sec:hmi-manual}
+%==============================================================================
+
+Táto kapitola je operátorský manuál k~webovému HMI. Dashboard
+(\texttt{app.py}, FastAPI + uvicorn) počúva na porte~8000.
+Na kiosku beží Chromium v~režime celej obrazovky
+(\texttt{start\_kiosk.sh}); vzdialene: \texttt{http://<pi>:8000}.
+Obnovovanie kariet je typicky \SI{2}{\second}
+(\texttt{hmi.refresh\_ms}).
+
+Obrázky sú screenshoty z~bežiaceho systému (adresár
+\texttt{docs/latex/figures/hmi-*.png}). Vzhľad závisí od aktuálnych
+meraní a alarmov.
+
+\subsection{Režimy: operátor a servis}
+
+\begin{description}[leftmargin=*]
+  \item[Operátor] vidí karty \textbf{Main}, \textbf{Assistant} a
+        \textbf{Graph}. Môže spustiť/zastaviť pohon tlačidlom RUN/STOP,
+        ak to limity dovolia, a pýtať sa poradňu Assistant.
+        Servisné karty sú skryté.
+  \item[Servis] po zadaní hesla (tlačidlo \textbf{Service} na Main)
+        pribudnú karty Temp, Loop, INVT~GD20, Step-Driver, Setup-Agent
+        a tlačidlo \textbf{Close service}. Assistant z~menu zmizne. Heslo je v~\texttt{secrets.yaml}
+        (\texttt{hmi.service\_password}). Po nečinnosti
+        (\texttt{service\_idle\_min}, predvolene 30~min) sa servis sám
+        ukončí a HMI sa vráti na Main.
+\end{description}
+
+\subsection{Spoločné prvky}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Navigácia} -- odkazy na karty; aktívna má podčiarknutie.
+  \item \textbf{Alarmový pruh} (červený) -- aktívne ALARM; v~servise
+        tlačidlo \textbf{Ack}.
+  \item \textbf{Varovania} (žltý pruh dole na karte) -- Warning, bez Ack.
+  \item \textbf{Meta riadok} -- Auto refresh, Last update, stav DB
+        (zelené \texttt{OK} / červené \texttt{ERR}), čas posledného
+        zápisu do databázy.
+  \item \textbf{Stavové pilulky} -- ONLINE/OFFLINE, RUN/STOP, FAULT,
+        READY/NOT READY a pod.
+\end{itemize}
+
+\subsection{Main -- hlavná karta}
+
+Hlavná karta zobrazuje teploty evaporátora (\texttt{t\_evap\_in},
+\texttt{t\_evap\_out}), stav meniča a tlačidlá riadenia.
+
+\hmifigure{hmi-01-main.png}{%
+  Karta Main (operátor): alarmy, teploty evaporátora, stav READY/ONLINE,
+  tlačidlá RUN a Service.%
+}{fig:hmi-main}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{RUN} -- zaradí príkaz štartu meniča. Mimo servisu je
+        tlačidlo vypnuté, kým nie sú teploty READY, alebo je otvorené
+        externé S4 (\texttt{EXT STOP}), alebo blokuje alarm.
+  \item Počas behu sa tlačidlo zmení na \textbf{STOP}.
+  \item V~servise (pozri obr.~\ref{fig:hmi-main-svc}) je nápis
+        \textbf{RUN in service mode} -- servisný beh ignoruje
+        automatické teplotné / ventilové stop-limity; ukončí sa STOP.
+  \item Text pod tlačidlami vysvetľuje dôvod (napr.\ \enquote{Temperatures
+        do not allow start yet.}).
+  \item \textbf{Service} otvorí pole hesla; \textbf{Open} potvrdí,
+        \textbf{Cancel} zruší.
+\end{itemize}
+
+\hmifigure{hmi-02-main-service.png}{%
+  Main v~servisnom režime: rozšírená navigácia a Close service.%
+}{fig:hmi-main-svc}
+
+\subsection{Temp -- teploty (CK-3083ES)}
+
+Karta \textbf{Temp} (iba servis) zobrazuje všetky PT100 kanály t1--t8
+a čas posledného zápisu. Slúži na diagnostiku teplôt, nie na priame
+riadenie pohonu.
+
+\hmifigure{hmi-03-temp.png}{%
+  Karta Temp: tabuľka teplôt z~modulu CK-3083ES\_8CH.%
+}{fig:hmi-temp}
+
+\subsection{Loop -- prúdové slučky a konverzia (CK-7082E)}
+
+Karta \textbf{Loop} (iba servis) má dva stĺpce: namerané prúdy 4--20~mA
+a skonvertované veličiny (prietoky, tlaky). Alarmy na slučkách
+sledujú hlavne tlakové kanály i6--i8.
+
+\hmifigure{hmi-04-loop.png}{%
+  Karta Loop: prúdy a skonvertované hodnoty (prietok, tlak).%
+}{fig:hmi-loop}
+
+\subsection{INVT GD20 -- frekvenčný menič}
+
+Karta meniča (iba servis) umožňuje nastaviť setpoint tlaku, spustiť
+servisný beh a zastaviť pohon. Zobrazuje setpoint, AI2
+(\texttt{p\_gen\_prim\_from\_frq}), PID feedback, frekvenciu, prúd,
+napätie a DC bus.
+
+\hmifigure{hmi-05-gd20.png}{%
+  Karta INVT GD20: setpoint, RUN in service mode / STOP a monitorovanie.%
+}{fig:hmi-gd20}
+
+\begin{itemize}[leftmargin=*]
+  \item Pole \textbf{Setpoint kPa} + \textbf{SET} -- zápis žiadaného
+        tlaku (rozsah podľa konfigurácie zariadenia).
+  \item \textbf{RUN in service mode} / \textbf{STOP} -- rovnaký API
+        príkaz ako z~Main, so značkou servisného behu.
+  \item Pri aktívnych červených alarmoch je v~servise dostupný
+        \textbf{Ack} v~hornom pruhu.
+\end{itemize}
+
+\subsection{Step-Driver -- ETS ventil (EM2RS-556)}
+
+Karta ventilu (iba servis): režim Manual/Auto, Homing, poloha 0--100\,\%
+a setpoint tlaku p7 (trim).
+
+\hmifigure{hmi-06-em2rs.png}{%
+  Karta Step-Driver: Manual/Auto, Homing, poloha ventilu a setpoint p7.%
+}{fig:hmi-em2rs}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Manual} -- ručné nastavenie polohy; \textbf{Auto} --
+        automatika podľa setpointu p7.
+  \item \textbf{Homing} -- referenčný pohyb (podľa konfigurácie zariadenia).
+  \item \textbf{Position 0--100\,\%} so šípkami $-$/$+$ a \textbf{SET}.
+  \item \textbf{Setpoint \ldots{} kPa} + \textbf{SET} -- cieľ pre p7 trim
+        (ukladá sa do riadiaceho stavu, nie do YAML).
+  \item \textbf{Clear alarm} -- reset alarmu krokového pohonu.
+  \item Tabuľka: Mode, Requested/Actual, Homing, Phase, väzba na INVT.
+\end{itemize}
+
+Pripomienka: 0\,\% = zatvorený, 100\,\% = otvorený. Po STOP/poruche ide
+ventil do park polohy (typicky 50\,\%).
+
+\subsection{Graph -- história a LIVE}
+
+Karta \textbf{Graph} je dostupná aj operátorovi. Zaškrtnú sa kanály
+(Temp / Loop / GD20), zvolí sa rozsah času, stlačí \textbf{Load}.
+\textbf{LIVE} obnovuje krátke okná (5~min--1~h; pri dlhších rozsahoch
+ukazuje posledných 10~min). Tlačidlá \textbf{Autoscale} upravujú osi
+kPa a~\si{\celsius}.
+
+\hmifigure[0.62\textheight]{hmi-08-graph.png}{%
+  Karta Graph: výber kanálov, rozsah, Load / LIVE a graf.%
+}{fig:hmi-graph}
+
+\subsection{Assistant -- poradňa (bez zápisu)}
+\label{sec:manual-info}
+
+Karta Assistant (\texttt{/manual-info}) je v~navigácii
+\textbf{operátora} (na mobile aj na kiosku). Pri otvorenom servise ju
+menu skryje. Obsluha sa po slovensky pýta, ako
+systém funguje (teploty, tlaky, alarmy, ventil, menič). Agent odpovedá
+podľa \texttt{docs/agent/manual\_info.md} a podkladov z~manuálov /
+opisu systému; \textbf{nezapisuje} YAML, nereštartuje služby a neposiela
+Modbus príkazy. Zmeny parametrov patria na kartu Setup-Agent v~servise.
+
+\hmifigure{hmi-09-manual-info.png}{%
+  Karta Assistant: chat poradne, Usage a OpenAI náklady.%
+}{fig:hmi-manual-info}
+
+\diagramfigure{10-manual-info.pdf}{%
+  Tok karty Assistant: otázka $\rightarrow$ denný limit $\rightarrow$ agent
+  (bez zápisu) $\rightarrow$ pri zmene parametrov odkaz na Setup-Agent.%
+}{fig:manual-info}
+
+\begin{itemize}[leftmargin=*]
+  \item nastavenie: \texttt{manual\_info\_agent} v~\texttt{common.yaml}
+        (model, \texttt{daily\_limit}, \ldots); limit je oddelený od Setup-Agent
+        (\texttt{var/manual-info-usage.json});
+  \item rovnaký OpenAI project kľúč ako Setup-Agent
+        (\texttt{openai.api\_key} v~secrets);
+  \item panel Usage / Costs -- rovnaké OpenAI billing údaje ako Setup-Agent;
+  \item agent môže dostať aktuálne whitelist hodnoty (len na vysvetlenie)
+        a stav, či menič beží.
+\end{itemize}
+
+\subsection{Setup-Agent -- zmena konfigurácie (prehľad)}
+
+Karta Setup-Agent (iba servis, nie na mobile) obsahuje chat s~AI asistentom
+a zoznam Recent changes. Detailný tok zápisu je v~kap.~\ref{sec:setup}
+a na diagrame obr.~\ref{fig:setup}.
+
+\hmifigure{hmi-07-setup.png}{%
+  Karta Setup-Agent: zadanie požiadavky, Send, história zmien a Revert.%
+}{fig:hmi-setup}
+
+\subsection{Alarmy a potvrdenie (Ack)}
+
+\begin{itemize}[leftmargin=*]
+  \item Červený pruh = ALARM (napr.\ kavitácia, chyba pohybu ventilu).
+  \item Žltý pruh = Warning (napr.\ teplota mimo medze).
+  \item \textbf{Ack} je len v~servise a len pri ALARM. Po Ack zostáva
+        bar, kým príčina nevyprchá; niektoré alarmy blokujú bežný RUN.
+  \item Mimo servisu operátor alarmy vidí, ale nepotvrdzuje.
+\end{itemize}
+
+\subsection{Rýchly návod operátora}
+
+\begin{enumerate}[leftmargin=*]
+  \item Skontrolujte Main: DB~\texttt{OK}, menič ONLINE, bez EXT STOP.
+  \item Ak je READY a nie je blokujúci alarm, stlačte \textbf{RUN}.
+  \item Beh ukončíte \textbf{STOP}.
+  \item Históriu sledujte na \textbf{Graph} (Load alebo LIVE).
+  \item Otázky o správaní systému: karta \textbf{Assistant}
+        (nezmení parametre).
+  \item Servisné zásahy (setpoint, ventil, Ack, Setup-Agent) vyžadujú
+        heslo cez \textbf{Service}.
+\end{enumerate}
+
+%==============================================================================
+\section{Karta Setup-Agent}
+\label{sec:setup}
+%==============================================================================
+
+Karta \texttt{/setup} je určená pre servis (screenshot
+obr.~\ref{fig:hmi-setup}). Zákazník v~slovenčine napíše, čo chce zmeniť.
+Model OpenAI (\texttt{setup\_agent}, predvolene \texttt{gpt-4.1-mini})
+odpovedá podľa manuálu \texttt{docs/agent/pravidla.md} a môže navrhnúť
+hodnoty \textbf{len} pre whitelistované kľúče
+(\texttt{iot\_core/setup/keys.py}). Iný kľúč agent nezapíše.
+
+\diagramfigure{07-setup-karta.pdf}{%
+  Tok karty Setup-Agent: otázka $\rightarrow$ model $\rightarrow$ validácia
+  $\rightarrow$ Accept $\rightarrow$ atomický zápis YAML.%
+}{fig:setup}
+
+\subsection{Čo Setup-Agent môže upravovať}
+\label{sec:setup-keys}
+
+Každý povolený kľúč má typ, \enquote{rozumný} (soft) a tvrdý (hard) rozsah.
+Hodnota mimo soft vyžaduje druhé potvrdenie; mimo hard sa zamietne.
+Zmeny v~\texttt{emails.yaml} platia hneď; všetky ostatné vyžadujú
+reštart služieb (tlačidlo Restart na karte, len keď GD20 stojí).
+
+\subsubsection*{Teplotné limity a časy
+(\texttt{ck\_3083es\_8ch.yaml})}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Setup-Agent -- teploty a hold časy}
+  \label{tab:setup-temp}
+  \small
+  \begin{tabular}{@{}llp{5.6cm}@{}}
+    \toprule
+    Kľúč & Soft rozsah & Význam \\
+    \midrule
+    \texttt{start.hold\_s} & 30--600~s & trvanie štartovacieho okna / obnovy \\
+    \texttt{start.stop\_hold\_s} & 5--120~s & trvanie stop hrany (musí byť $<$ hold\_s) \\
+    \texttt{channels.t3.ready\_min} & 60--110~\si{\celsius} & stred \texttt{t\_gen\_in} \\
+    \texttt{channels.t3.ready\_hyst} & 0--10~K & hystereza generátora \\
+    \texttt{channels.t6.ready\_max} & 15--40~\si{\celsius} & stred \texttt{t\_cond\_in} \\
+    \texttt{channels.t6.ready\_max\_stable} & 15--40~\si{\celsius} & stred pri stabilnom INVT
+      (musí byť $>$ \texttt{ready\_max}) \\
+    \texttt{channels.t6.ready\_hyst} & 0--10~K & hystereza kondenzátora \\
+    \texttt{channels.t1.ready\_min} & 5--35~\si{\celsius} & stred \texttt{t\_evap\_in} \\
+    \texttt{channels.t1.ready\_hyst} & 0--10~K & hystereza evaporátora \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsubsection*{Kavitácia (\texttt{invt\_gd20.yaml})}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Setup-Agent -- kavitácia}
+  \label{tab:setup-cav}
+  \small
+  \begin{tabular}{@{}llp{5.8cm}@{}}
+    \toprule
+    Kľúč & Soft rozsah & Význam \\
+    \midrule
+    \texttt{cavitation.enabled} & áno/nie & zapnutie sledovania kavitácie \\
+    \texttt{cavitation.min\_kpa} & 200--1400~kPa & prah AI2 \\
+    \texttt{cavitation.confirm\_s} & 5--120~s & potvrdenie podmienky \\
+    \texttt{cavitation.frequency\_limit\_hz} & 20--50~Hz & frekvenčný strop \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsubsection*{Alarmy a HMI (\texttt{common.yaml})}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Setup-Agent -- alarmy a idle servisu}
+  \label{tab:setup-alarms}
+  \small
+  \begin{tabular}{@{}llp{5.4cm}@{}}
+    \toprule
+    Kľúč & Soft rozsah & Význam \\
+    \midrule
+    \texttt{alarms.loop\_low\_ma} & 0--4~mA & dolná medza slučky \\
+    \texttt{alarms.loop\_high\_ma} & 15--25~mA & horná medza (musí byť $>$ low) \\
+    \texttt{alarms.loop\_max\_age\_s} & 5--60~s & max.\ vek vzorky slučky \\
+    \texttt{alarms.ready\_max\_age\_s} & 5--60~s & vek teploty / polohy ventilu \\
+    \texttt{alarms.ready\_max\_gap\_s} & 5--60~s & medzera medzi vzorkami pri hold \\
+    \texttt{alarms.cavitation\_max\_age\_s} & 5--60~s & vek vzorky meniča pri kavitácii \\
+    \texttt{alarms.cavitation\_arm\_lookback\_s} & 600--86400~s & história AI2 pre \enquote{arm} \\
+    \texttt{alarms.comm\_fail\_cycles} & 2--10 & cykly bez odpovede $\rightarrow$ alarm \\
+    \texttt{hmi.service\_idle\_min} & 5--240~min & timeout servisnej relácie \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsubsection*{Expanzný ventil (\texttt{em2rs\_556.yaml})}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Setup-Agent -- ventil}
+  \label{tab:setup-valve}
+  \small
+  \begin{tabular}{@{}llp{5.8cm}@{}}
+    \toprule
+    Kľúč & Soft rozsah & Význam \\
+    \midrule
+    \texttt{valve.park\_percent} & 0--100\,\% & poloha po STOP / poruche \\
+    \texttt{valve.closed\_stop\_percent} & 0--10\,\% alebo \texttt{na}
+      & automatický STOP pri zatvorení; \texttt{na} vypne túto medzu \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsubsection*{Názvy kariet a kanálov, e-maily}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Alias kariet} (max.\ 24 znakov, unikátne):
+        \texttt{card.ck\_3083es\_8ch}, \texttt{card.ck\_7082e\_8ch},
+        \texttt{card.invt\_gd20}, \texttt{card.em2rs\_556}
+        -- text v~navigácii HMI (Temp, Loop, INVT~GD20, Step-Driver).
+  \item \textbf{Popisky kanálov} \texttt{channels.t1\ldots t7.label}
+        a \texttt{channels.p4\ldots p8.label} -- zobrazené mená na
+        kartách a v~grafe (na jednej karte musia byť unikátne;
+        nie prázdne / \texttt{NA}).
+  \item \textbf{Príjemcovia alarmov} \texttt{recipients}
+        (\texttt{emails.yaml}) -- zoznam e-mailov (1--20 adries);
+        \textbf{bez reštartu}.
+\end{itemize}
+
+\subsubsection*{Čo Setup-Agent nemení}
+
+Setup-Agent \textbf{nevie} meniť napríklad: Modbus adresy a registre, mapovanie
+slave ID, heslá a API kľúče (\texttt{secrets.yaml}), databázové porty,
+schému DB, PID parametre meniča mimo whitelistu, konverzné krivky a/b
+slučiek, ani ľubovoľné NEAKTÍVNE kľúče v~YAML. Setpoint p7 ventilu a
+setpoint GD20 z~HMI idú cez API kariet, nie cez Setup-Agent.
+
+Dôležité vlastnosti procesu:
+
+\begin{itemize}[leftmargin=*]
+  \item nič sa nezapisuje, kým operátor nestlačí \textbf{Prijať}
+        (Accept);
+  \item hodnota mimo soft rozsahu vyžaduje druhé potvrdenie;
+  \item zápis mení len príslušný riadok, zachová komentáre, overí, že
+        sa nezmenili iné kľúče, a súbor nahradí atomicky;
+  \item záloha do \texttt{var/setup-backup/} (posledných 50), log zmien
+        \texttt{var/setup-changes.jsonl};
+  \item \textbf{Revert} zostaví návrh zo záznamu zmien;
+  \item denný limit otázok (\texttt{daily\_limit}); Apply/Revert sa
+        nerátajú;
+  \item náklady OpenAI (Costs API) sa zobrazujú na karte; admin kľúč je
+        oddelený od project API kľúča.
+\end{itemize}
+
+Master OpenAI neimportuje -- Setup-Agent aj Assistant bežia výhradne
+v~dashboarde.
+
+%==============================================================================
+\section{Watchdog a odolnosť}
+%==============================================================================
+
+Služba \texttt{iot-kiosk-watchdog} periodicky kontroluje:
+
+\begin{itemize}[leftmargin=*]
+  \item či beží \texttt{iot-master} (prípadne reštart);
+  \item či dashboard odpovedá cez HTTP (po limitoch reštart dashboardu,
+        prípadne \texttt{mariadb-hot}, zatvorenie kiosku na nové načítanie);
+  \item či beží grafická session a Chromium kiosk;
+  \item pri opakovaných zlyhaniach obmedzený reboot s~cooldownom.
+\end{itemize}
+
+\diagramfigure{08-kiosk-watchdog.pdf}{%
+  Logika watchdogu: master, dashboard, grafická session a kiosk.%
+}{fig:watchdog}
+
+Cieľom je, aby po výpadku procesu alebo zaseknutí kiosku systém sám
+obnovil operátorské rozhranie bez zásahu na mieste.
+
+%==============================================================================
+\section{Štruktúra softvéru}
+%==============================================================================
+
+\diagramfigure{09-struktura-projektu.pdf}{%
+  Prehľad adresárov a modulov: konfigurácia, \texttt{iot\_core}, HMI,
+  systemd a zbernica.%
+}{fig:struktura}
+
+Hlavné časti repozitára:
+
+\begin{description}[leftmargin=*]
+  \item[\texttt{config/}] \texttt{settings.yaml} spája
+        \texttt{common.yaml} a \texttt{devices/*.yaml};
+        \texttt{secrets.yaml} a \texttt{emails.yaml} sa načítajú oddelene;
+  \item[\texttt{iot\_core/}] jadro -- \texttt{runners/}, \texttt{devices/},
+        \texttt{alarms/}, \texttt{modbus/}, \texttt{db/}, \texttt{mail/},
+        \texttt{setup/}, \texttt{manual\_info/}, \texttt{billing/},
+        \texttt{hostinfo.py}, \texttt{ready.py};
+  \item[\texttt{app.py}] FastAPI HMI;
+  \item[\texttt{db/}] SQL schéma a migrácie;
+  \item[\texttt{systemd/}] unit súbory;
+  \item[\texttt{templates/}, \texttt{static/}] front-end;
+  \item[\texttt{tests/}] automatické testy (zariadenia, alarmy, Setup-Agent, \ldots);
+  \item[\texttt{docs/}] manuály, agent pravidlá, diagramy, tento LaTeX.
+\end{description}
+
+%==============================================================================
+\section{Konfigurácia YAML}
+\label{sec:yaml}
+%==============================================================================
+
+Všetky verejné limity a mapovanie kanálov sú v~\texttt{config/}.
+Tajomstvá sú v~\texttt{secrets.yaml} (nie v~gite). Runtime stav Pi
+sa zapisuje do \texttt{var/info.yaml}.
+
+\subsection{Ako sa súbory načítajú}
+
+\begin{itemize}[leftmargin=*]
+  \item \texttt{settings.yaml} obsahuje len zoznam \texttt{include}.
+        \texttt{load\_settings()} zlúči súbory v~tom poradí
+        (\texttt{iot\_core/core/config.py}). Konflikt rovnakého kľúča
+        s~rôznou hodnotou je chyba.
+  \item \texttt{iot-master}, \texttt{iot-dashboard} a
+        \texttt{iot-db-archive} načítajú zlúčenú konfiguráciu
+        \textbf{pri štarte} procesu. Zmena \texttt{common.yaml} alebo
+        \texttt{devices/*.yaml} platí až po reštarte.
+  \item \texttt{emails.yaml} a \texttt{secrets.yaml} sa čítajú
+        \textbf{pri použití} (mail, HMI login, OpenAI) -- reštart
+        netreba.
+  \item Prednosť pre DB: premenné prostredia
+        (\texttt{EJECTOR\_DB\_*}) $\rightarrow$ \texttt{secrets.yaml}
+        $\rightarrow$ hodnoty v~\texttt{common.yaml}.
+  \item Kľúče označené v~súboroch ako \textbf{NEAKTÍVNE} Python
+        nečíta; ostávajú ako poznámka / plán.
+  \item Zmeny cez Setup-Agent zostávajú lokálne; \texttt{update.sh} zastaví
+        \texttt{git pull}, kým sú v~\texttt{config/} necommitnuté zmeny.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Prehľad YAML súborov}
+  \label{tab:yaml-overview}
+  \small
+  \begin{tabular}{@{}llp{5.8cm}@{}}
+    \toprule
+    Súbor & Verzovaný & Úloha \\
+    \midrule
+    \texttt{settings.yaml} & áno & zoznam \texttt{include} \\
+    \texttt{common.yaml} & áno & Modbus, DB porty, archív, HMI,
+      alarmy, AI agenti, billing \\
+    \texttt{devices/ck\_3083es\_8ch.yaml} & áno & teploty Temp \\
+    \texttt{devices/ck\_7082e\_8ch.yaml} & áno & slučky Loop, konverzia \\
+    \texttt{devices/invt\_gd20.yaml} & áno & menič GD20 \\
+    \texttt{devices/em2rs\_556.yaml} & áno & ventil EM2RS \\
+    \texttt{emails.yaml} & áno & príjemcovia alarmových mailov \\
+    \texttt{secrets.yaml} & \textbf{nie} & heslá, API kľúče, SMTP \\
+    \texttt{var/info.yaml} & nie (generovaný) & Tailscale, Pi, commit,
+      hash config súborov \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{\texttt{settings.yaml}}
+
+Jediný kľúč:
+
+\begin{verbatim}
+include:
+  - common.yaml
+  - devices/ck_3083es_8ch.yaml
+  - devices/ck_7082e_8ch.yaml
+  - devices/invt_gd20.yaml
+  - devices/em2rs_556.yaml
+\end{verbatim}
+
+Súbor so zoznamom \texttt{include} nesmie mať ďalšie kľúče.
+Cesty sú relatívne voči \texttt{config/}.
+
+\subsection{\texttt{common.yaml}}
+
+\subsubsection*{Modbus RTU}
+
+\begin{table}[htbp]
+  \centering
+  \caption{common.yaml -- \texttt{modbus}}
+  \label{tab:yaml-modbus}
+  \small
+  \begin{tabular}{@{}lp{8.2cm}@{}}
+    \toprule
+    Kľúč & Význam \\
+    \midrule
+    \texttt{method} & typ zbernice (\texttt{rtu}) \\
+    \texttt{port} & sériový port (odporúčané
+      \texttt{/dev/serial/by-id/\ldots}) \\
+    \texttt{baudrate} & prenosová rýchlosť (9600) \\
+    \texttt{parity} / \texttt{stopbits} & parita N, 1 stop bit \\
+    \texttt{timeout\_sec} & timeout jednej Modbus transakcie \\
+    \texttt{poll\_period\_s} & spoločná perióda poll cyklu
+      (rovnaký timestamp pre všetky zariadenia) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsubsection*{Databázy a archív}
+
+\begin{table}[htbp]
+  \centering
+  \caption{common.yaml -- DB a \texttt{archive\_sync}}
+  \label{tab:yaml-db}
+  \small
+  \begin{tabular}{@{}lp{8.0cm}@{}}
+    \toprule
+    Kľúč & Význam \\
+    \midrule
+    \texttt{database} & RAM inštancia: \texttt{host}, \texttt{port}
+      (3307), \texttt{name}; user/heslo z~secrets \\
+    \texttt{database\_hot} & rovnaká RAM ako \texttt{database}
+      (pre archive\_sync) \\
+    \texttt{database\_archive} & SD archív: port 3306, meno DB \\
+    \texttt{archive\_sync.interval\_s} & interval synchronizácie RAM$\to$SD \\
+    \texttt{archive\_sync.batch\_rows} & max.\ riadkov v~dávke \\
+    \texttt{archive\_sync.sync\_state} & sync stavových tabuliek \\
+    \texttt{archive\_sync.hot\_retention\_hours} & uchovanie v~RAM \\
+    \texttt{archive\_sync.archive\_retention\_days} & uchovanie na SD \\
+    \texttt{archive\_sync.purge\_archive} & mazanie starých riadkov na SD \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsubsection*{Funkcie, HMI, AI, alarmy}
+
+\begin{table}[htbp]
+  \centering
+  \caption{common.yaml -- features, HMI, agenti, alarmy}
+  \label{tab:yaml-common-rest}
+  \small
+  \begin{tabular}{@{}lp{7.8cm}@{}}
+    \toprule
+    Kľúč & Význam \\
+    \midrule
+    \texttt{features.converter} & samostatný converter;
+      pri \texttt{false} konverziu robí master (žiadne duplicitné riadky) \\
+    \texttt{hmi.refresh\_ms} & interval obnovy HMI \\
+    \texttt{hmi.service\_idle\_min} & timeout servisnej relácie
+      (whitelist Setup-Agent) \\
+    \texttt{setup\_agent.*} & zapnutie, model, timeout, max.\ tokeny,
+      \texttt{daily\_limit} otázok Setup-Agent \\
+    \texttt{manual\_info\_agent.*} & rovnaké polia pre Assistant;
+      limit oddelený (\texttt{var/manual-info-usage.json}) \\
+    \texttt{openai\_billing.*} & Costs API: enabled, \texttt{project\_id},
+      poll interval, \texttt{tracking\_start\_utc}, currency \\
+    \texttt{alarms.comm\_fail\_cycles} & cykly bez odpovede $\rightarrow$ alarm \\
+    \texttt{alarms.loop\_low\_ma} / \texttt{loop\_high\_ma}
+      & medze 4--20~mA slučiek; pod low sa netvorí tlak/prietok \\
+    \texttt{alarms.loop\_channels} & kanály slučiek (napr.\ 6,7,8) \\
+    \texttt{alarms.loop\_max\_age\_s} & max.\ vek vzorky slučky \\
+    \texttt{alarms.ready\_max\_age\_s} & čerstvosť teploty / polohy \\
+    \texttt{alarms.ready\_max\_gap\_s} & medzera medzi vzorkami pri hold \\
+    \texttt{alarms.cavitation\_max\_age\_s} & vek vzorky meniča \\
+    \texttt{alarms.cavitation\_arm\_lookback\_s}
+      & história AI2 pre \enquote{arm} kavitácie \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{\texttt{devices/ck\_3083es\_8ch.yaml} (Temp)}
+
+\begin{table}[htbp]
+  \centering
+  \caption{CK-3083ES -- štruktúra}
+  \label{tab:yaml-temp}
+  \small
+  \begin{tabular}{@{}lp{7.8cm}@{}}
+    \toprule
+    Blok / kľúč & Význam \\
+    \midrule
+    \texttt{ck\_3083es\_8ch.alias} & názov karty v~HMI (Setup-Agent:
+      \texttt{card.ck\_3083es\_8ch}) \\
+    \texttt{start.hold\_s} & súvislé držanie teplôt pred štartom /
+      obnovou \\
+    \texttt{start.stop\_hold\_s} & držanie mimo stop hrany
+      (musí byť $<$ hold\_s) \\
+    \texttt{modbus.slaves} & mapa meno zariadenia $\rightarrow$ slave ID
+      (CK-3083ES = 2) \\
+    \texttt{modbus.registers} & holding registers: adresa, count, scale,
+      signed \\
+    \texttt{channels.t1\ldots t8} & teplotné kanály \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Polia kanála: \texttt{name} (logika, nemení sa), \texttt{label}
+(zobrazenie, Setup-Agent), \texttt{unit}, voliteľne \texttt{ready\_min},
+\texttt{ready\_max}, \texttt{ready\_max\_stable}, \texttt{ready\_hyst}.
+Kanál s~\texttt{name: NA} nie je zapojený.
+
+\begin{table}[htbp]
+  \centering
+  \caption{CK-3083ES -- kanály (aktuálne mapovanie)}
+  \label{tab:yaml-temp-ch}
+  \small
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Kanál & \texttt{name} & Ready limity \\
+    \midrule
+    t1 & \texttt{t\_evap\_in} & \texttt{ready\_min} + hyst \\
+    t2 & \texttt{t\_gen\_out} & -- \\
+    t3 & \texttt{t\_gen\_in} & \texttt{ready\_min} + hyst \\
+    t4 & \texttt{t\_control} & -- \\
+    t5 & \texttt{t\_cond\_out} & -- \\
+    t6 & \texttt{t\_cond\_in} & \texttt{ready\_max},
+      \texttt{ready\_max\_stable} + hyst \\
+    t7 & \texttt{t\_evap\_out} & -- \\
+    t8 & NA & nepoužitý \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{\texttt{devices/ck\_7082e\_8ch.yaml} (Loop)}
+
+\begin{table}[htbp]
+  \centering
+  \caption{CK-7082E -- štruktúra}
+  \label{tab:yaml-loop}
+  \small
+  \begin{tabular}{@{}lp{7.8cm}@{}}
+    \toprule
+    Blok / kľúč & Význam \\
+    \midrule
+    \texttt{ck\_7082e\_8ch.alias} & názov karty (Loop) \\
+    \texttt{modbus.slaves} / \texttt{registers}
+      & slave ID~3; holding od adresy 96, scale 0{,}001, signed \\
+    \texttt{channels.p1\ldots p8} & prevedené hodnoty (kPa, l/s) \\
+    \texttt{channels.i1\ldots i8} & surové prúdy 4--20~mA \\
+    \texttt{conversion.interval\_sec} & len pre samostatný converter
+      (pri \texttt{features.converter: false} neaktívne) \\
+    \texttt{conversion.channels.p*} & \texttt{source} (iN), \texttt{a}
+      (pri 4~mA), \texttt{b} (pri 20~mA);
+      $p = a + (i-4)\,(b-a)/16$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Aktívne senzory: p4/i4 condenser\_flow, p5/i5 evaporator\_flow,
+p6/i6 p\_gen\_prim (0--1500~kPa), p7/i7 p\_evap\_prim (0--220~kPa),
+p8/i8 p\_cond\_prim (0--400~kPa). p1--p3 sú zástupné.
+
+\subsection{\texttt{devices/invt\_gd20.yaml} (INVT GD20)}
+
+\begin{table}[htbp]
+  \centering
+  \caption{INVT GD20 -- hlavné bloky}
+  \label{tab:yaml-gd20}
+  \small
+  \begin{tabular}{@{}lp{7.6cm}@{}}
+    \toprule
+    Blok & Význam \\
+    \midrule
+    \texttt{invt\_gd20.alias} / \texttt{enabled} / \texttt{slave\_id}
+      & karta, zapnutie, Modbus ID (100) \\
+    \texttt{polling.history\_interval\_s} & interval zápisu histórie GD20
+      (čítanie ide v~\texttt{poll\_period\_s}) \\
+    \texttt{pressure} & rozsah kPa, 4--20~mA, AI report (V$\leftrightarrow$mA);
+      \texttt{feedback\_input} je NEAKTÍVNE \\
+    \texttt{pid\_defaults} & NEAKTÍVNE -- PID v~meniči sa pri štarte
+      neprepíše \\
+    \texttt{stability.max\_age\_s} & čerstvosť vzorky pre EM2RS trim
+      a stop hranu \texttt{t\_cond\_in} \\
+    \texttt{cavitation} & enabled, \texttt{min\_kpa}, \texttt{confirm\_s},
+      \texttt{frequency\_limit\_hz} (Setup-Agent) \\
+    \texttt{setup} & pri štarte mastera zápis
+      \texttt{required\_value}; \texttt{stop\_only} parametre len keď
+      motor stojí \\
+    \texttt{external\_stop} & S4/COM, bit polarity, active\_value \\
+    \texttt{commands.control} & RUN/STOP/coast/fault\_reset (0x2000) \\
+    \texttt{commands.pid\_reference} & setpoint 0x2002
+      (\% $\leftrightarrow$ kPa) \\
+    \texttt{commands.pid\_feedback\_command} & NEAKTÍVNE
+      (\texttt{enabled: false}) \\
+    \texttt{monitoring} & status word 0x2100, frekvencia, napätia,
+      prúd, PID, AI1/AI2, fault \\
+    \texttt{parameters} & mapa P00/P05/P09/P14: adresa, scale,
+      \texttt{required\_value} kde treba \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Master pri štarte zapisuje len parametre zo zoznamu
+\texttt{setup.parameters}, a len keď sa líšia od meniča.
+P00.01 a P05.04 zapíše až keď menič stojí.
+P00.11 (rozbeh, ramp up) a P00.12 (dobeh) sa dajú zapísať aj za chodu.
+Master zapisuje \texttt{required\_value} z YAML. To nie je limit.
+Dovolený rozsah podľa manuálu meniča je 0,0--3600,0~s, krok 0,1~s.
+Slovo registra je počet desatín sekundy, takže 5,1~s je slovo 51.
+Setup-Agent tieto dve hodnoty mení kľúčmi \texttt{drive.acceleration\_s}
+a \texttt{drive.deceleration\_s}. Mimo 1--60~s treba druhé potvrdenie.
+Do meniča sa dostanú po reštarte mastera.
+Čas je z 0~Hz na maximálnu frekvenciu P00.03 a späť.
+Samotnú P00.03 master nezapisuje.
+Ostatné \texttt{parameters.*} slúžia ako referencia a offline test
+(\texttt{scripts/test\_gd20\_pid.py}); beh ich nemení.
+AI2 (\texttt{p\_gen\_prim\_from\_frq}) je spätná väzba PID v~meniči.
+
+\subsection{\texttt{devices/em2rs\_556.yaml} (Step-Driver)}
+
+\begin{table}[htbp]
+  \centering
+  \caption{EM2RS-556 -- hlavné bloky}
+  \label{tab:yaml-em2rs}
+  \small
+  \begin{tabular}{@{}lp{7.6cm}@{}}
+    \toprule
+    Blok & Význam \\
+    \midrule
+    \texttt{em2rs\_556.alias} / \texttt{enabled} / \texttt{slave\_id}
+      & karta, zapnutie, Modbus ID (31) \\
+    \texttt{polling.interval\_s} & NEAKTÍVNE -- poll ide spoločne \\
+    \texttt{safety.motion\_writes\_enabled} & Manual smie hýbať aj pri
+      bežiacom INVT; pri STOP/FAULT/POFF park \\
+    \texttt{safety.scaling\_confirmed} & NEAKTÍVNE (poznámka) \\
+    \texttt{manual.max\_steps} & NEAKTÍVNE; beh berie
+      \texttt{valve.max\_position\_steps} \\
+    \texttt{startup\_check.parameters} & očakávané slová (Pr0.00, Pr5.00,
+      Path0\ldots); policy \texttt{check\_only} \\
+    \texttt{valve.pulses\_per\_revolution} & 200 P/R \\
+    \texttt{valve.full\_travel\_steps} / \texttt{max\_position\_steps}
+      & prevádzkový zdvih (600) \\
+    \texttt{valve.homing\_steps} / \texttt{homing\_direction}
+      & homing bez koncoviek (650 BACKWARD/CLOSE) \\
+    \texttt{valve.park\_percent} & poloha po STOP / poruche (Setup-Agent) \\
+    \texttt{valve.closed\_stop\_percent} & STOP meniča pri zatvorení;
+      \texttt{na} vypne (Setup-Agent) \\
+    \texttt{valve.pressure\_interlock} & NEAKTÍVNE (plán poistky) \\
+    \texttt{valve.p7\_trim} & dorovnanie p7 zdvihom: $k$, max.\ otvorenie,
+      pásma INVT, settle tabuľka \\
+    \texttt{motion.default\_speed\_rpm} & rýchlosť pohybu \\
+    \texttt{modbus.registers} / \texttt{commands}
+      & mapa adries Path0, poloha, alarmy; povely start/homing/stop \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Žiadaný p7 \textbf{nie je} v~YAML -- beh číta
+\texttt{control\_state.em2rs\_p7\_setpoint\_kpa} z~karty ventilu.
+Po reboote Pi: najprv homing, potom \texttt{park\_percent}.
+
+\subsection{\texttt{emails.yaml}}
+
+\begin{verbatim}
+recipients:
+  - remote.access.raspi@gmail.com
+\end{verbatim}
+
+Zoznam 1--20 adries (whitelist Setup-Agent). Odosielateľ a SMTP heslo sú
+v~\texttt{secrets.yaml}. Číta sa pri odoslaní mailu; zmena platí bez
+reštartu. Warning mail nespúšťa -- len červený ALARM pri vzniku.
+
+\subsection{\texttt{secrets.yaml} (neversované)}
+
+Vzor: \texttt{config/secrets.yaml.example}, práva súboru 600.
+
+\begin{table}[htbp]
+  \centering
+  \caption{secrets.yaml -- sekcie}
+  \label{tab:yaml-secrets}
+  \small
+  \begin{tabular}{@{}lp{7.8cm}@{}}
+    \toprule
+    Sekcia & Význam \\
+    \midrule
+    \texttt{database.user} / \texttt{password}
+      & účet aplikácie (RAM aj SD, ak nie je prepísané) \\
+    \texttt{archive\_readonly.user} / \texttt{password}
+      & DBeaver na porte 3306 -- len SELECT \\
+    \texttt{hmi.service\_password} & heslo servisu; prázdne = stačí Enter \\
+    \texttt{hmi.session\_secret} & podpis cookie relácie \\
+    \texttt{smtp.*} & host, port, user, password (app heslo), from \\
+    \texttt{openai.api\_key} & project kľúč (\texttt{sk-proj-\ldots})
+      pre Setup-Agent a Assistant \\
+    \texttt{openai.admin\_key} & organizačný Admin key pre Costs API
+      (alebo \texttt{OPENAI\_ADMIN\_KEY}) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Do gitu nepatrí; Setup-Agent tieto kľúče \textbf{nemôže} meniť.
+
+\subsection{\texttt{var/info.yaml} (generovaný)}
+
+Zapisuje \texttt{iot\_core/hostinfo.py} (dashboard). Nie je
+konfigurácia -- stav:
+
+\begin{itemize}[leftmargin=*]
+  \item \texttt{updated\_at} -- čas zápisu;
+  \item \texttt{tailscale} -- IPv4, DNS meno, online, error;
+  \item \texttt{pi} -- model, revision, OS, kernel, RAM;
+  \item \texttt{app} -- git commit / describe;
+  \item \texttt{config.files} -- SHA-256 hash každého verzovaného
+        YAML v~\texttt{config/} (detekcia zmeny súborov).
+\end{itemize}
+
+Detail kľúčov z~whitelistu Setup-Agent a ich soft/hard rozsahov je v~kap.~\ref{sec:setup-keys}.
+
+%==============================================================================
+\section{Prevádzkové poznámky}
+%==============================================================================
+
+\begin{itemize}[leftmargin=*]
+  \item Ručný beh mastera: najprv \texttt{systemctl stop iot-master},
+        potom
+        \texttt{PYTHONPATH=. .venv/bin/python -u iot\_core/runners/modbus\_master.py}
+        (\texttt{PYTHONPATH} musí ukazovať na koreň repozitára).
+  \item Diagnostika GD20 (iba čítanie): \texttt{scripts/test\_gd20\_pid.py}
+        pri voľnom sériovom porte.
+  \item Operátorský list teplôt/tlakov/alarmov:
+        \texttt{docs/manuals/prevadzka-teploty-tlaky-alarmy.pdf}
+        (generuje sa skriptom s~reportlab).
+  \item Detailný návod k~DB: \texttt{docs/pripojenie-db.txt}.
+\end{itemize}
+
+%==============================================================================
+\section{Vzdialený prístup cez Tailscale}
+\label{sec:tailscale}
+%==============================================================================
+
+Pi \texttt{ejector-lozorno} nie je z~bežnej LAN/Wi-Fi otvorené na MariaDB
+ani na administráciu. Archív (port~3306) počúva len na
+\texttt{127.0.0.1} a na Tailscale adrese Pi. RAM databáza (port~3307)
+počúva \textbf{výhradne} localhost -- z~iného PC sa na ňu nedá pripojiť.
+
+Aktuálna Tailscale IPv4 Pi (overiť príkazom \texttt{tailscale ip -4}
+na zariadení):
+
+\begin{center}
+\texttt{100.126.38.37}\\
+\small MagicDNS: \texttt{ejector-lozorno.tail98ab84.ts.net}
+\end{center}
+
+Počítač alebo telefón musí byť v~\textbf{rovnakej Tailscale sieti}
+(tailnet) ako Pi. Potom platí:
+
+\begin{itemize}[leftmargin=*]
+  \item HMI: \texttt{http://100.126.38.37:8000}
+        (alebo MagicDNS názov namiesto IP);
+  \item MariaDB archív (DBeaver): host \texttt{100.126.38.37}, port~3306.
+\end{itemize}
+
+\subsection{Aktivácia Tailscale na PC}
+
+\begin{enumerate}[leftmargin=*]
+  \item Stiahnite klient z~\url{https://tailscale.com/download}
+        (Windows, macOS alebo Linux).
+  \item Nainštalujte a spustite aplikáciu Tailscale.
+  \item Prihláste sa účtom, ktorý má prístup do tailnetu projektu
+        (rovnaký účet / pozvánka ako ostatné zariadenia
+        \texttt{remote.access.raspi@\ldots}).
+  \item Zapnite prepínač \textbf{Connect} / \textbf{Connected}
+        (stav \enquote{Connected}).
+  \item Overenie: v~aplikácii by malo byť viditeľné zariadenie
+        \texttt{ejector-lozorno}; z~príkazového riadku:
+        \texttt{ping 100.126.38.37} alebo
+        \texttt{tailscale status}.
+\end{enumerate}
+
+Na Linuxe po inštalácii balíka: \texttt{sudo tailscale up}
+(otvorí prihlásenie v~prehliadači).
+
+\subsection{Aktivácia Tailscale na mobile}
+
+\begin{enumerate}[leftmargin=*]
+  \item Android: Google Play -- aplikácia \textbf{Tailscale}.\\
+        iPhone / iPad: App Store -- \textbf{Tailscale}.
+  \item Otvorte aplikáciu a prihláste sa tým istým účtom / pozvánkou
+        do tailnetu.
+  \item Zapnite VPN prepínač (Connected). Systém môže vypýtať povolenie
+        na VPN profil -- potvrďte.
+  \item V~prehliadači na telefóne otvorte
+        \texttt{http://100.126.38.37:8000} (HMI).
+        Karta Setup-Agent na mobile nie je dostupná; Main, Assistant a Graph áno.
+\end{enumerate}
+
+Keď je Tailscale vypnutý alebo ste mimo tailnetu, DBeaver aj HMI
+z~externého zariadenia zlyhajú (timeout / connection refused).
+LAN adresa Pi (napr.\ 192.168.x.x) na MariaDB \textbf{nepočúva}.
+
+%==============================================================================
+\section{Pripojenie k databáze (DBeaver)}
+\label{sec:dbeaver}
+%==============================================================================
+
+Z~externého PC sa pripája \textbf{len na archív} (SD, port~3306),
+a to cez Tailscale. Posledné minúty môžu v~archíve chýbať
+(sync približne každých \SI{200}{\second}). Záznamy staršie ako 90~dní
+sa mažú.
+
+\subsection{Účty}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Účty MariaDB}
+  \label{tab:db-creds}
+  \begin{tabular}{@{}lllp{4.2cm}@{}}
+    \toprule
+    Účet & Host & Port & Účel \\
+    \midrule
+    \texttt{dbeaver} & Tailscale
+      (\texttt{100.\%}) & 3306 & len \textbf{SELECT} z~externého PC \\
+    \texttt{dbapp} & localhost & 3306 a 3307
+      & zápis master / HMI / sync; \textbf{nie} zvonka \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Heslá sú len v~\texttt{config/secrets.yaml}
+(\texttt{archive\_readonly} / \texttt{database}) a v~návode
+\texttt{docs/pripojenie-db.txt}, ktorý nie je v~gite. Pri zmene hesla
+\texttt{dbeaver} treba na Pi vykonať \texttt{ALTER USER} a upraviť
+secrets.
+
+Účet \texttt{dbeaver@'100.\%'} musí existovať (Tailscale rozsah).
+Ak ešte nie je, na Pi (archív, socket $\rightarrow$ 3306):
+
+\begin{verbatim}
+sudo mysql <<'SQL'
+CREATE USER IF NOT EXISTS 'dbeaver'@'100.%' IDENTIFIED BY '<HESLO>';
+ALTER USER 'dbeaver'@'100.%' IDENTIFIED BY '<HESLO>';
+GRANT SELECT ON ejector.* TO 'dbeaver'@'100.%';
+FLUSH PRIVILEGES;
+SQL
+\end{verbatim}
+
+Overenie z~Pi:
+
+\begin{verbatim}
+mysql -h 100.126.38.37 -P 3306 -u dbeaver -p ejector -e "SELECT 1;"
+\end{verbatim}
+
+\subsection{Nastavenie spojenia v~DBeaver}
+
+\begin{enumerate}[leftmargin=*]
+  \item Na PC musí bežať Tailscale (Connected).
+  \item DBeaver: New Database Connection $\rightarrow$ \textbf{MariaDB}.
+  \item Vyplňte:
+        \begin{itemize}
+          \item Host: \texttt{100.126.38.37}
+                (alebo MagicDNS \texttt{ejector-lozorno.tail98ab84.ts.net})
+          \item Port: \texttt{3306}
+          \item Database: \texttt{ejector}
+          \item Username: \texttt{dbeaver}
+          \item Password: zo \texttt{secrets.yaml}
+                (\texttt{archive\_readonly.password})
+        \end{itemize}
+  \item Driver vlastnosti nechajte predvolené; SSL nie je potrebné
+        (tunel je Tailscale).
+  \item Test Connection -- musí prejsť.
+\end{enumerate}
+
+Príklad čítania:
+
+\begin{verbatim}
+SELECT ts, t1, t2, t3, t4, t5, t6, t7, t8
+FROM temperature
+ORDER BY ts DESC
+LIMIT 20;
+\end{verbatim}
+
+\texttt{INSERT}/\texttt{UPDATE}/\texttt{DELETE} účet \texttt{dbeaver}
+odmietne -- zámerne len čítanie. Živý stav a posledné sekundy sú
+v~RAM (:3307) a zvonka nie sú dostupné; HMI ich číta lokálne na Pi.
+
+Z~príkazového riadku na PC s~Tailscale:
+
+\begin{verbatim}
+mysql -h 100.126.38.37 -P 3306 -u dbeaver -p ejector
+\end{verbatim}
+
+(Heslo si \texttt{mysql} vypýta.)
+
+%==============================================================================
+\section{Záver}
+%==============================================================================
+
+Riadiaci systém pre ejektorové chladenie spája terénne merania a akčné
+členy na jednej zbernici RS485 s~lokálnym riadením na Raspberry~Pi,
+dvojvrstvovou databázou (RAM + SD) a operátorským HMI. Automatické
+limity (teploty, ventil, kavitácia), watchdog a servisná karta Setup-Agent
+zvyšujú odolnosť prevádzky a zjednodušujú údržbu parametrov.
+
+Vývojové diagramy jednotlivých tokov sú v~\texttt{docs/diagrams/projekt.drawio};
+po exporte do \texttt{docs/latex/figures/} sa obrázky v~tomto dokumente
+samy doplnia (pozri \texttt{figures/README.md}).
+
+\appendix
+\section{Mapovanie obrázkov}
+\label{app:figures}
+
+\subsection{Diagramy z~\texttt{projekt.drawio}}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Strany draw.io $\rightarrow$ súbory vo \texttt{figures/}}
+  \label{tab:figmap}
+  \begin{tabular}{@{}cll@{}}
+    \toprule
+    Strana & Súbor & Štítok v~texte \\
+    \midrule
+    1 Architektúra          & \texttt{01-architektura.pdf}       & \ref{fig:architektura} \\
+    2 Štart systému         & \texttt{02-start-systemu.pdf}      & \ref{fig:start} \\
+    3 Modbus master         & \texttt{03-modbus-master.pdf}      & \ref{fig:master} \\
+    4 Alarmy a auto štart   & \texttt{04-alarmy-auto-start.pdf}  & \ref{fig:alarmy} \\
+    5 RUN/STOP z~HMI        & \texttt{05-run-stop-hmi.pdf}       & \ref{fig:runstop} \\
+    6 Archív RAM SD         & \texttt{06-archiv-ram-sd.pdf}      & \ref{fig:archiv} \\
+    7 Karta Setup-Agent     & \texttt{07-setup-karta.pdf}        & \ref{fig:setup} \\
+    8 Kiosk watchdog        & \texttt{08-kiosk-watchdog.pdf}     & \ref{fig:watchdog} \\
+    9 Štruktúra projektu    & \texttt{09-struktura-projektu.pdf} & \ref{fig:struktura} \\
+    10 Assistant          & \texttt{10-manual-info.pdf}      & \ref{fig:manual-info} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Screenshoty HMI}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Screenshoty kariet HMI vo \texttt{figures/}}
+  \label{tab:hmimap}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Karta & Súbor & Štítok \\
+    \midrule
+    Main (operátor)     & \texttt{hmi-01-main.png}          & \ref{fig:hmi-main} \\
+    Main (servis)       & \texttt{hmi-02-main-service.png}  & \ref{fig:hmi-main-svc} \\
+    Temp                & \texttt{hmi-03-temp.png}          & \ref{fig:hmi-temp} \\
+    Loop                & \texttt{hmi-04-loop.png}          & \ref{fig:hmi-loop} \\
+    INVT GD20           & \texttt{hmi-05-gd20.png}          & \ref{fig:hmi-gd20} \\
+    Step-Driver         & \texttt{hmi-06-em2rs.png}         & \ref{fig:hmi-em2rs} \\
+    Setup-Agent               & \texttt{hmi-07-setup.png}         & \ref{fig:hmi-setup} \\
+    Graph               & \texttt{hmi-08-graph.png}         & \ref{fig:hmi-graph} \\
+    Assistant         & \texttt{hmi-09-manual-info.png}   & \ref{fig:hmi-manual-info} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\end{document}

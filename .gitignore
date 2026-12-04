@@ -18,6 +18,13 @@ var/
 config/secrets.yaml
 docs/pripojenie-db.txt
 
+# LaTeX build (make -C docs/latex pdf)
+docs/latex/*.aux
+docs/latex/*.log
+docs/latex/*.out
+docs/latex/*.toc
+docs/latex/*.pdf
+
 # IDE
 .vscode/
 .idea/

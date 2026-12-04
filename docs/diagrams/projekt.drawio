@@ -1,0 +1,1523 @@
+<mxfile host="app.diagrams.net" type="device" version="24.0.0">
+  <diagram id="1_Architektúra" name="1 Architektúra">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1700" pageHeight="1000" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="n1" value="Ejektor Lozorno – architektúra systému" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="700" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="n2" value="Pole – zbernica RS485, Modbus RTU 9600 Bd" style="swimlane;whiteSpace=wrap;html=1;startSize=28;fillColor=#f9f9f9;strokeColor=#999999;fontStyle=1;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="20" y="70" width="280" height="560" as="geometry" />
+        </mxCell>
+        <mxCell id="n3" value="&lt;b&gt;CK-3083ES_8CH&lt;/b&gt; (slave 2)&lt;br&gt;PT100, teploty t1–t8" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="n2">
+          <mxGeometry x="20" y="50" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n4" value="&lt;b&gt;CK-7082E_8CH&lt;/b&gt; (slave 3)&lt;br&gt;prúdové slučky 4–20 mA i1–i8&lt;br&gt;i4–i5 prietok, i6–i8 tlak" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="n2">
+          <mxGeometry x="20" y="150" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n5" value="&lt;b&gt;EM2RS-556&lt;/b&gt; (slave 31)&lt;br&gt;krokový motor, ETS ventil&lt;br&gt;0 % zatvorený, 100 % otvorený" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="n2">
+          <mxGeometry x="20" y="260" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n6" value="&lt;b&gt;INVT GD20-EU&lt;/b&gt; (slave 100)&lt;br&gt;menič čerpadla, vlastný PID&lt;br&gt;spätná väzba AI2, S4 = externý stop" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="n2">
+          <mxGeometry x="20" y="370" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n7" value="Opta (PWM_PID/) nie je súčasťou nasadenia" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;fontColor=#999999;dashed=1;" vertex="1" parent="n2">
+          <mxGeometry x="20" y="480" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n8" value="Raspberry Pi" style="swimlane;whiteSpace=wrap;html=1;startSize=28;fillColor=#f9f9f9;strokeColor=#999999;fontStyle=1;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="360" y="70" width="900" height="790" as="geometry" />
+        </mxCell>
+        <mxCell id="n9" value="&lt;b&gt;config/&lt;/b&gt;&lt;br&gt;common.yaml, devices/*.yaml,&lt;br&gt;secrets.yaml, emails.yaml" style="shape=document;whiteSpace=wrap;html=1;boundedLbl=1;size=0.2;fillColor=#fffde7;strokeColor=#b0a000;" vertex="1" parent="n8">
+          <mxGeometry x="20" y="50" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n10" value="&lt;b&gt;iot-master&lt;/b&gt;&lt;br&gt;runners/modbus_master.py&lt;br&gt;cyklus 5 s" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" vertex="1" parent="n8">
+          <mxGeometry x="320" y="50" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n11" value="&lt;b&gt;AlarmBook&lt;/b&gt; (alarms/book.py)&lt;br&gt;alarmy, auto STOP / štart,&lt;br&gt;kavitácia, teploty, ventil" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="n8">
+          <mxGeometry x="630" y="50" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n12" value="iot_core/devices/*&lt;br&gt;ck_3083es, ck_7082e,&lt;br&gt;invt_gd20, em2rs_556" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="n8">
+          <mxGeometry x="320" y="170" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n13" value="mail/alarm_mail.py" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="n8">
+          <mxGeometry x="630" y="170" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n14" value="&lt;b&gt;iot-db-warm&lt;/b&gt;&lt;br&gt;archive_sync.py --backfill&lt;br&gt;(raz pri štarte)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" vertex="1" parent="n8">
+          <mxGeometry x="20" y="290" width="220" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n15" value="&lt;b&gt;mariadb-hot&lt;/b&gt;&lt;br&gt;RAM (tmpfs), port 3307&lt;br&gt;stav + posledných 24 h" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="n8">
+          <mxGeometry x="320" y="290" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="n16" value="&lt;b&gt;iot-kiosk-watchdog&lt;/b&gt;&lt;br&gt;kiosk_watchdog.sh" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" vertex="1" parent="n8">
+          <mxGeometry x="20" y="440" width="220" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n17" value="&lt;b&gt;iot-db-archive&lt;/b&gt;&lt;br&gt;archive_sync.py&lt;br&gt;každých 200 s" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" vertex="1" parent="n8">
+          <mxGeometry x="320" y="440" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n18" value="&lt;b&gt;iot-dashboard&lt;/b&gt;&lt;br&gt;FastAPI app.py, uvicorn :8000&lt;br&gt;HMI stránky + /api/*" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" vertex="1" parent="n8">
+          <mxGeometry x="630" y="440" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n19" value="iot-converter (converter_db.py)&lt;br&gt;VYPNUTÉ, nepoužívať" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;fontColor=#999999;dashed=1;" vertex="1" parent="n8">
+          <mxGeometry x="20" y="570" width="220" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n20" value="&lt;b&gt;mariadb&lt;/b&gt; (SD karta)&lt;br&gt;port 3306, archív 90 dní" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="n8">
+          <mxGeometry x="320" y="570" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="n21" value="Karta Setup-Agent: setup/agent.py, keys.py,&lt;br&gt;yaml_edit.py, services.py&lt;br&gt;&lt;i&gt;po Prijať zapisuje config/*.yaml&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="n8">
+          <mxGeometry x="630" y="540" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n21b" value="Assistant: manual_info/agent.py&lt;br&gt;/manual-info – poradňa, &lt;b&gt;bez zápisu&lt;/b&gt;&lt;br&gt;manual_info.md + manuály" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="n8">
+          <mxGeometry x="630" y="625" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n22" value="&lt;b&gt;var/&lt;/b&gt;&lt;br&gt;setup-backup/, setup-changes.jsonl,&lt;br&gt;setup-usage.json, manual-info-usage.json,&lt;br&gt;openai-costs.json, info.yaml" style="shape=document;whiteSpace=wrap;html=1;boundedLbl=1;size=0.2;fillColor=#fffde7;strokeColor=#b0a000;" vertex="1" parent="n8">
+          <mxGeometry x="630" y="710" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n23" value="&lt;b&gt;SMTP&lt;/b&gt;&lt;br&gt;alarmové e-maily" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="1320" y="235" width="220" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n24" value="&lt;b&gt;Kiosk&lt;/b&gt;&lt;br&gt;Chromium na displeji Pi&lt;br&gt;(lightdm, start_kiosk.sh)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="1320" y="420" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n25" value="&lt;b&gt;Prehliadač / mobil&lt;/b&gt;&lt;br&gt;http://pi:8000" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="1320" y="540" width="220" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n26" value="&lt;b&gt;OpenAI API&lt;/b&gt;&lt;br&gt;chat model (gpt-4.1-mini)&lt;br&gt;+ Costs API (náklady)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="1320" y="640" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n27" value="Modbus RTU&lt;br&gt;čítanie / zápis registrov" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.366;entryX=0;entryY=0.5;startArrow=block;startFill=1;" edge="1" parent="1" source="n2" target="n12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n28" value="execute()" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n10" target="n12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n29" value="observe()" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n10" target="n11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n30" value="load_config()&lt;br&gt;(master, dashboard, archive)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n9" target="n10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n31" value="nový alarm" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n11" target="n13">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n32" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n13" target="n23">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n33" value="stav + história" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n12" target="n15">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n34" value="alarm_state, alarm_event,&lt;br&gt;control (STOP / RUN)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0;exitY=0.8;entryX=1;entryY=0.3;" edge="1" parent="1" source="n11" target="n15">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="960" y="184" />
+              <mxPoint x="960" y="387" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n35" value="SELECT /api/latest, /api/history&lt;br&gt;INSERT control (príkazy)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.7;entryX=0.5;entryY=0;startArrow=block;startFill=1;" edge="1" parent="1" source="n15" target="n18">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1110" y="423" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n36" value="naplní RAM" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.4;" edge="1" parent="1" source="n14" target="n15">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n37" value="nové riadky" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n15" target="n17">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n38" value="INSERT, purge RAM &amp;gt; 24 h" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n17" target="n20">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n39" value="posledných 24 h + stav" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=0.9;entryY=1;" edge="1" parent="1" source="n20" target="n14">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="620" y="685" />
+              <mxPoint x="620" y="450" />
+              <mxPoint x="578" y="450" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n40" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n18" target="n21">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n40b" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n18" target="n21b">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n41" value="záloha, log, usage" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n21" target="n22">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n41b" value="usage" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n21b" target="n22">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n42" value="otázka / návrh zmien" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.35;" edge="1" parent="1" source="n21" target="n26">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n42b" value="otázka / odpoveď (bez zápisu)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.65;" edge="1" parent="1" source="n21b" target="n26">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n43" value="HTTP" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=1;entryY=0.3;" edge="1" parent="1" source="n24" target="n18">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n44" value="HTTP" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=1;entryY=0.8;" edge="1" parent="1" source="n25" target="n18">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n45" value="reštart, ak nebeží" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.3;entryX=0.1;entryY=1;dashed=1;" edge="1" parent="1" source="n16" target="n10">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="630" y="531" />
+              <mxPoint x="630" y="220" />
+              <mxPoint x="704" y="220" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n46" value="HTTP kontrola / reštart" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0;entryY=0.75;dashed=1;" edge="1" parent="1" source="n16" target="n18">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="490" y="610" />
+              <mxPoint x="960" y="610" />
+              <mxPoint x="960" y="570" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n47" value="znovu spustí kiosk" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=1;entryY=0.5;dashed=1;" edge="1" parent="1" source="n16" target="n24">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="340" y="545" />
+              <mxPoint x="340" y="900" />
+              <mxPoint x="1600" y="900" />
+              <mxPoint x="1600" y="460" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n48" value="Plné čiary = tok dát, prerušované = riadenie / reštart.&lt;br&gt;Strany 2–8 = toky; 9 = štruktúra; 10 = Assistant." style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#fffde7;strokeColor=#b0a000;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="20" y="920" width="520" height="50" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="2_Štart_systému" name="2 Štart systému">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="1500" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="n1" value="Štart systému (systemd) – po zapnutí alebo výpadku napätia" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="900" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="n2" value="Zapnutie Raspberry Pi" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="340" y="70" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n3" value="&lt;b&gt;mariadb-hot&lt;/b&gt; ExecStartPre:&lt;br&gt;mariadb-hot-prepare.sh (tmpfs datadir)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="340" y="150" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n4" value="mariadbd --defaults-file=mariadb-hot.cnf&lt;br&gt;port 3307" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="340" y="240" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n5" value="Datadir v RAM&lt;br&gt;prázdny?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="370" y="330" width="180" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="n6" value="mariadb-hot-schema.sh:&lt;br&gt;schema_v1.0.0.sql + migrácie,&lt;br&gt;heslo zo secrets.yaml" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="660" y="345" width="260" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n7" value="&lt;b&gt;mariadb&lt;/b&gt; (SD, port 3306) beží" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="340" y="460" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n8" value="&lt;b&gt;iot-db-warm&lt;/b&gt;&lt;br&gt;archive_sync.py --backfill" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="340" y="540" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n9" value="Beží master, dashboard&lt;br&gt;alebo archive?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="370" y="630" width="180" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="n10" value="backfill error&lt;br&gt;(RAM sa nemaže)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="660" y="650" width="220" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n11" value="Vymaž RAM tabuľky; zo SD skopíruj&lt;br&gt;posledných 24 h histórie&lt;br&gt;(+ otvorené alarmy) a celý stav;&lt;br&gt;ulož watermarky" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="340" y="770" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="n12" value="" style="line;strokeWidth=4;html=1;fillColor=#000000;strokeColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="120" y="900" width="820" height="10" as="geometry" />
+        </mxCell>
+        <mxCell id="n13" value="&lt;b&gt;iot-master&lt;/b&gt;&lt;br&gt;apply_setup GD20 + EM2RS,&lt;br&gt;potom cyklus 5 s (strana 3)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="120" y="950" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n14" value="&lt;b&gt;iot-dashboard&lt;/b&gt;&lt;br&gt;uvicorn app:app :8000" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="410" y="950" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n15" value="&lt;b&gt;iot-db-archive&lt;/b&gt;&lt;br&gt;sync RAM → SD (strana 6)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="700" y="950" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n16" value="graphical.target → lightdm&lt;br&gt;→ start_kiosk.sh (Chromium kiosk)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="410" y="1080" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n17" value="&lt;b&gt;iot-kiosk-watchdog&lt;/b&gt;&lt;br&gt;stráži master, dashboard, kiosk&lt;br&gt;(strana 8)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="410" y="1190" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n18" value="iot-converter – zostáva vypnutý" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;fontColor=#999999;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="700" y="1090" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n19" value="local-fs.target" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n2" target="n3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n20" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n3" target="n4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n21" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n4" target="n5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n22" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n5" target="n6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n23" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n5" target="n7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n24" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" edge="1" parent="1" source="n6" target="n7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n25" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n7" target="n8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n26" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n8" target="n9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n27" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n9" target="n10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n28" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n9" target="n11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n29" value="Requires: mariadb-hot + iot-db-warm" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n11" target="n12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n30" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.15;exitY=1;" edge="1" parent="1" source="n12" target="n13">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n31" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n12" target="n14">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n32" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.85;exitY=1;" edge="1" parent="1" source="n12" target="n15">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n33" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n14" target="n16">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n34" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n16" target="n17">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="3_Modbus_master" name="3 Modbus master">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1700" pageHeight="1900" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="n1" value="iot-master – hlavná slučka (iot_core/runners/modbus_master.py)" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="900" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="n2" value="Štart iot-master" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="300" y="70" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n3" value="load_config()&lt;br&gt;common.yaml + devices/*.yaml + secrets" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="300" y="150" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n4" value="get_connection()&lt;br&gt;RAM MariaDB :3307" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="300" y="240" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n5" value="wait_for_client()&lt;br&gt;otvorí RS485 (FTDI), pokus každých 5 s" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;fixedSize=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="300" y="320" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n6" value="Vytvor CK-3083ES (2), CK-7082E (3)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="300" y="410" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n7" value="invt_gd20&lt;br&gt;enabled?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="330" y="490" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n8" value="pridaj GD20 (100)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="620" y="505" width="200" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n9" value="em2rs_556&lt;br&gt;enabled?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="330" y="600" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n10" value="pridaj EM2RS (31),&lt;br&gt;boot id, väzba na stabilitu GD20" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="620" y="610" width="220" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n11" value="apply_setup()&lt;br&gt;zapíš parametre GD20 a EM2RS" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;fixedSize=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="300" y="710" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n12" value="Nový cyklus&lt;br&gt;ts = spoločný čas pre všetky zariadenia" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="300" y="810" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n13" value="db.ping(reconnect)&lt;br&gt;pri chybe nové pripojenie" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="300" y="900" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n14" value="Ďalšie zariadenie v poradí:&lt;br&gt;CK-3083ES → CK-7082E → GD20 → EM2RS&lt;br&gt;&lt;b&gt;device.execute(client, db, ts)&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="290" y="990" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n15" value="Úspech?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="330" y="1100" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n16" value="note_link: link OK" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="620" y="1115" width="200" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n17" value="note_link: link FAIL&lt;br&gt;reconnect_client()" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="20" y="1110" width="220" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n18" value="pauza 30 ms (RTU medzera)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="300" y="1220" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n19" value="Ďalšie&lt;br&gt;zariadenie?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="330" y="1300" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n20" value="&lt;b&gt;AlarmBook.observe(db, ts)&lt;/b&gt;&lt;br&gt;alarmy, auto STOP/štart, mail&lt;br&gt;(strana 4)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="300" y="1420" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n21" value="Cyklus kratší&lt;br&gt;ako 5 s?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="330" y="1520" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n22" value="sleep(zvyšok do 5 s)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="620" y="1535" width="200" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n23" value="log „Cycle overrun“" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="20" y="1535" width="220" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n24" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n2" target="n3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n25" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n3" target="n4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n26" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n4" target="n5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n27" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n5" target="n6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n28" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n6" target="n7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n29" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n7" target="n8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n30" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n7" target="n9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n31" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" edge="1" parent="1" source="n8" target="n9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n32" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n9" target="n10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n33" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n9" target="n11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n34" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" edge="1" parent="1" source="n10" target="n11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n35" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n11" target="n12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n36" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n12" target="n13">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n37" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n13" target="n14">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n38" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n14" target="n15">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n39" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n15" target="n16">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n40" value="nie / výnimka" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n15" target="n17">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n41" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" edge="1" parent="1" source="n16" target="n18">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n42" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0;entryY=0.5;" edge="1" parent="1" source="n17" target="n18">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n43" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n18" target="n19">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n44" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="n19" target="n14">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="820" y="1340" />
+              <mxPoint x="820" y="1030" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n45" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n19" target="n20">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n46" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n20" target="n21">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n47" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n21" target="n22">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n48" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n21" target="n23">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n49" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="n22" target="n12">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="880" y="1560" />
+              <mxPoint x="880" y="840" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n50" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="n23" target="n12">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="0" y="1560" />
+              <mxPoint x="0" y="840" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n51" value="Čo robí execute() jednotlivých zariadení" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="980" y="70" width="600" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="n52" value="&lt;b&gt;CK-3083ES_8CH&lt;/b&gt;&lt;br&gt;čítaj t1–t8 (PT100) → INSERT &lt;i&gt;temperature&lt;/i&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="980" y="130" width="600" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n53" value="&lt;b&gt;CK-7082E_8CH&lt;/b&gt;&lt;br&gt;čítaj i1–i8 (signed int16) → mA → INSERT &lt;i&gt;current_loop&lt;/i&gt;&lt;br&gt;prepočet na p kanály → INSERT &lt;i&gt;conversion_table&lt;/i&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="980" y="210" width="600" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n54" value="&lt;b&gt;INVT GD20-EU&lt;/b&gt;: čítaj blok monitoringu + AI2 + fault + status + DI (S4)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="980" y="310" width="600" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n55" value="Odpoveď?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="1190" y="380" width="180" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n56" value="invt_gd20_state.online = 0&lt;br&gt;return False" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="1400" y="390" width="180" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n57" value="ak treba apply_setup(); run_blocked = porucha meniča alebo blokujúci alarm" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="980" y="470" width="600" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n58" value="_apply_pending_command(): nový &lt;i&gt;control_state.gd20_run&lt;/i&gt; → RUN / STOP (strana 5)" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;fixedSize=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="980" y="540" width="600" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n59" value="_apply_pending_setpoint(): zápis žiadaného tlaku PID" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;fixedSize=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="980" y="610" width="600" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n60" value="UPSERT &lt;i&gt;invt_gd20_state&lt;/i&gt;, INSERT &lt;i&gt;invt_gd20&lt;/i&gt; (história, ak je čas)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="980" y="680" width="600" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n61" value="&lt;b&gt;EM2RS-556&lt;/b&gt;: čítaj snapshot registrov, kontrola parametrov (PR0, PR5, rýchlosť …)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="980" y="770" width="600" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n62" value="Odpoveď?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="1190" y="840" width="180" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n63" value="em2rs_556_state.online = 0&lt;br&gt;return False" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="1400" y="850" width="180" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n64" value="načítaj stabilitu GD20 (|feedback − setpoint| ≤ 50 kPa)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="980" y="930" width="600" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n65" value="_poll_motion(): režim, homing, polohovanie, p7 trim,&lt;br&gt;park na 50 % po STOP / poruche / výpadku" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;fixedSize=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="980" y="1000" width="600" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n66" value="UPSERT &lt;i&gt;em2rs_556_state&lt;/i&gt;, história &lt;i&gt;em2rs_556&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="980" y="1080" width="600" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n67" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n52" target="n53">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n68" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n53" target="n54">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n69" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n54" target="n55">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n70" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n55" target="n56">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n71" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n55" target="n57">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n72" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n57" target="n58">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n73" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n58" target="n59">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n74" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n59" target="n60">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n75" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n60" target="n61">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n76" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n61" target="n62">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n77" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n62" target="n63">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n78" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n62" target="n64">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n79" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n64" target="n65">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n80" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n65" target="n66">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="4_Alarmy_a_auto_štart" name="4 Alarmy a auto štart">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1700" pageHeight="1900" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="n1" value="AlarmBook.observe() – po každom cykle mastera (iot_core/alarms/book.py)" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="1000" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="n2" value="observe(db, ts)" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="300" y="70" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n3" value="GD20 online&lt;br&gt;a porucha meniča?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="320" y="150" width="200" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="n4" value="&lt;b&gt;GD20_FAULT&lt;/b&gt; ALARM&lt;br&gt;latched, blokuje RUN, Ack" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="620" y="165" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n5" value="EM2RS online&lt;br&gt;a alarm?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="320" y="280" width="200" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="n6" value="&lt;b&gt;EM2RS_FAULT&lt;/b&gt; ALARM&lt;br&gt;latched, Ack, RUN neblokuje" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="620" y="295" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n7" value="Drží servisný&lt;br&gt;beh?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="320" y="410" width="200" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="n8" value="zruš temp / valve recovery&lt;br&gt;(servis obchádza limity)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="620" y="425" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n9" value="načítaj teploty t_gen_in, t_cond_in, t_evap_in" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="300" y="540" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n10" value="&lt;b&gt;Kavitácia&lt;/b&gt; (detail vpravo)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="300" y="630" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n11" value="&lt;b&gt;Teploty&lt;/b&gt;: mimo stop hrany 15 s počas behu&lt;br&gt;→ WARNING, STOP, arm temp recovery" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="300" y="710" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n12" value="&lt;b&gt;Zatvorený ventil&lt;/b&gt;: poloha ≤ closed_stop_percent&lt;br&gt;počas behu → STOP, arm valve recovery" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="300" y="810" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n13" value="&lt;b&gt;Obnova po teplote&lt;/b&gt;: štartové hrany&lt;br&gt;platia hold_s 120 s → požiadavka RUN" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="300" y="910" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n14" value="&lt;b&gt;Obnova po ventile&lt;/b&gt;: t_cond_in &gt; 29 °C&lt;br&gt;+ štartové okno → požiadavka RUN" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="300" y="1010" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n15" value="Vzorka slučiek&lt;br&gt;čerstvá?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="320" y="1110" width="200" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="n16" value="i6–i8 mimo&lt;br&gt;loop_low – loop_high?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="320" y="1240" width="200" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="n17" value="&lt;b&gt;LOOP_RANGE&lt;/b&gt;&lt;br&gt;beží → ALARM (blokuje RUN, Ack)&lt;br&gt;stojí → WARNING" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="620" y="1250" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n18" value="zruš LOOP_RANGE" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="20" y="1260" width="200" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n19" value="koniec observe()" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="300" y="1380" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n20" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n2" target="n3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n21" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n3" target="n4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n22" value="nie (zruš GD20_FAULT)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n3" target="n5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n23" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" edge="1" parent="1" source="n4" target="n5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n24" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n5" target="n6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n25" value="nie (zruš EM2RS_FAULT)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n5" target="n7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n26" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" edge="1" parent="1" source="n6" target="n7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n27" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n7" target="n8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n28" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n7" target="n9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n29" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" edge="1" parent="1" source="n8" target="n9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n30" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n9" target="n10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n31" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n10" target="n11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n32" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n11" target="n12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n33" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n12" target="n13">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n34" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n13" target="n14">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n35" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n14" target="n15">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n36" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="n15" target="n19">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="250" y="1155" />
+              <mxPoint x="250" y="1405" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n37" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n15" target="n16">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n38" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n16" target="n17">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n39" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n16" target="n18">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n40" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" edge="1" parent="1" source="n17" target="n19">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n41" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0;entryY=0.5;" edge="1" parent="1" source="n18" target="n19">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n42" value="Kavitácia (signál p_gen_prim_from_frq = AI2 meniča)" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="70" width="650" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="n43" value="Kontrola kavitácie" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1200" y="130" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n44" value="Beží, online,&lt;br&gt;bez poruchy,&lt;br&gt;vzorka ≤ 15 s?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="1210" y="210" width="220" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="n45" value="odzbroj, zruš CAVITATION" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="980" y="240" width="200" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n46" value="AI2 ≥ 750 kPa?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="1210" y="350" width="220" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="n47" value="ozbroj, reset časovača,&lt;br&gt;zruš CAVITATION" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="1470" y="365" width="200" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n48" value="f ≥ 45 Hz&lt;br&gt;(tolerancia 0,02)?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="1210" y="470" width="220" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="n49" value="reset časovača&lt;br&gt;(rampa nie je kavitácia)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="980" y="485" width="200" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n50" value="Ozbrojené?&lt;br&gt;(≥ 750 kPa v behu&lt;br&gt;alebo v histórii 3 h)" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="1210" y="590" width="220" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="n51" value="nič" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="980" y="620" width="200" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n52" value="Trvá ≥ 10 s?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="1210" y="730" width="220" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="n53" value="čakaj na ďalší cyklus" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1470" y="745" width="200" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n54" value="t_gen_in &amp;lt; 80 °C&lt;br&gt;(studený generátor)?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="1210" y="850" width="220" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="n55" value="bez červeného alarmu:&lt;br&gt;mimo servisu STOP + arm temp recovery&lt;br&gt;(auto štart po 2 min teplôt)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="940" y="870" width="250" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n56" value="&lt;b&gt;CAVITATION&lt;/b&gt; červený ALARM + e-mail&lt;br&gt;latched, blokuje RUN, Ack" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="1200" y="990" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n57" value="Servisný beh?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="1210" y="1080" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n58" value="menič beží ďalej" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1470" y="1095" width="200" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n59" value="request_gd20_stop()&lt;br&gt;INSERT control gd20_run = 0" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="1200" y="1200" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n60" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n43" target="n44">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n61" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n44" target="n45">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n62" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n44" target="n46">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n63" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n46" target="n47">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n64" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n46" target="n48">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n65" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n48" target="n49">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n66" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n48" target="n50">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n67" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n50" target="n51">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n68" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n50" target="n52">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n69" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n52" target="n53">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n70" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n52" target="n54">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n71" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n54" target="n55">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n72" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n54" target="n56">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n73" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n56" target="n57">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n74" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n57" target="n58">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n75" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n57" target="n59">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n76" value="Každý nový alarm: INSERT alarm_event + alarm_state → schedule_alarm_mail()&lt;br&gt;(príjemcovia v config/emails.yaml, SMTP zo secrets.yaml).&lt;br&gt;Ack z HMI: POST /api/alarms/ack. Blokujúci alarm drží RUN, kým nie je Ack a príčina zmizla." style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#fffde7;strokeColor=#b0a000;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="940" y="1320" width="730" height="80" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="5_Príkaz_RUN_STOP_z_HMI" name="5 Príkaz RUN STOP z HMI">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1500" pageHeight="1500" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="n1" value="Príkaz RUN / STOP meniča GD20 z HMI" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="900" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="n2" value="Operátor stlačí RUN / STOP&lt;br&gt;(gd20.html, hmi.js)" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="340" y="70" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n3" value="POST /api/gd20/command&lt;br&gt;{run, service}" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;fixedSize=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="340" y="160" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n4" value="RUN?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="370" y="250" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n5" value="Servisný RUN&lt;br&gt;bez servisnej&lt;br&gt;session?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="370" y="360" width="180" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="n6" value="401 service session required" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="660" y="385" width="220" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n7" value="S4 externý stop&lt;br&gt;aktívny?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="370" y="490" width="180" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="n8" value="409 external stop is active" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="660" y="510" width="220" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n9" value="Servisný RUN?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="370" y="610" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n10" value="vynuluj gd20_temp_recover&lt;br&gt;a gd20_valve_recover" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="40" y="625" width="220" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n11" value="Blokujúci alarm?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="370" y="720" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n12" value="409 alarm inhibits run" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="660" y="735" width="220" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n13" value="start_allowed()&lt;br&gt;teploty pripravené?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="370" y="830" width="180" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="n14" value="409 temperatures are not ready" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="660" y="850" width="220" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n15" value="INSERT &lt;i&gt;control&lt;/i&gt; (gd20_run, 0/1, zdroj)&lt;br&gt;REPLACE &lt;i&gt;control_state&lt;/i&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="340" y="960" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n16" value="iot-master, ďalší cyklus GD20:&lt;br&gt;_apply_pending_command()&lt;br&gt;nový updated_ts v control_state?" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="340" y="1060" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n17" value="Znova skontroluj:&lt;br&gt;S4, alarm, teploty&lt;br&gt;(servis obchádza)" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="370" y="1160" width="180" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="n18" value="príkaz zahodený&lt;br&gt;(log „RUN blocked …“)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="660" y="1185" width="220" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n19" value="Zápis registra control GD20&lt;br&gt;RUN forward / STOP" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;fixedSize=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="340" y="1290" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n20" value="HMI vidí nový stav cez /api/latest" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="340" y="1380" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n21" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n2" target="n3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n22" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n3" target="n4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n23" value="nie (STOP)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="n4" target="n15">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="300" y="290" />
+              <mxPoint x="300" y="990" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n24" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n4" target="n5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n25" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n5" target="n6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n26" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n5" target="n7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n27" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n7" target="n8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n28" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n7" target="n9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n29" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n9" target="n10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n30" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n9" target="n11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n31" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0;entryY=0.3;" edge="1" parent="1" source="n10" target="n15">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="150" y="978" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n32" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n11" target="n12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n33" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n11" target="n13">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n34" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n13" target="n14">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n35" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n13" target="n15">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n36" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n15" target="n16">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n37" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n16" target="n17">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n38" value="blokované" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n17" target="n18">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n39" value="OK" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n17" target="n19">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n40" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n19" target="n20">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n41" value="Rovnakou cestou (tabuľka control) posiela STOP / RUN aj AlarmBook&lt;br&gt;(kavitácia, teploty, zatvorený ventil, automatická obnova).&lt;br&gt;Žiadaný tlak: POST /api/gd20/setpoint → _apply_pending_setpoint().&lt;br&gt;Ventil: /api/em2rs/mode, setpoint, homing, position, alarm-reset." style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#fffde7;strokeColor=#b0a000;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="900" y="960" width="520" height="100" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="6_Archív_RAM_SD" name="6 Archív RAM SD">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="1200" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="n1" value="iot-db-archive – synchronizácia RAM → SD (iot_core/runners/archive_sync.py)" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="1000" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="n2" value="Štart iot-db-archive" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="340" y="70" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n3" value="load_config(), interval_s = 200" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="340" y="150" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n4" value="pripoj hot (RAM :3307) a archive (SD :3306)" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="340" y="230" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n5" value="zarovnaj AUTO_INCREMENT, ensure_state_table" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="340" y="320" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n6" value="História po dávkach 5000 od watermarku:&lt;br&gt;temperature, current_loop, conversion_table,&lt;br&gt;invt_gd20, em2rs_556, control, alarm_event" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="320" y="400" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n7" value="sync_state?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="370" y="510" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n8" value="skopíruj stav: control_state, invt_gd20_state,&lt;br&gt;em2rs_556_state, alarm_state, device_link" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="660" y="520" width="300" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n9" value="purge_hot: zmaž z RAM riadky staršie ako 24 h&lt;br&gt;(len už archivované)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="340" y="620" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n10" value="purge_archive?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="370" y="720" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n11" value="zmaž zo SD staršie ako 90 dní" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="660" y="735" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n12" value="commit oboch DB" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="340" y="830" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n13" value="výnimka → rollback,&lt;br&gt;log „archive sync error“" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="40" y="830" width="220" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n14" value="sleep(zvyšok do 200 s, min. 1 s)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="340" y="920" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n15" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n2" target="n3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n16" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n3" target="n4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n17" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n4" target="n5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n18" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n5" target="n6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n19" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n6" target="n7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n20" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n7" target="n8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n21" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n7" target="n9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n22" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" edge="1" parent="1" source="n8" target="n9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n23" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n9" target="n10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n24" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n10" target="n11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n25" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n10" target="n12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n26" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" edge="1" parent="1" source="n11" target="n12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n27" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n12" target="n14">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n28" value="chyba" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=0.5;entryY=0;dashed=1;" edge="1" parent="1" source="n6" target="n13">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n29" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0;entryY=0.5;" edge="1" parent="1" source="n13" target="n14">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n30" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="n14" target="n3">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1060" y="945" />
+              <mxPoint x="1060" y="175" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n31" value="Opačný smer (SD → RAM) robí iot-db-warm raz pri štarte, pozri stranu 2.&lt;br&gt;Migrácie db/migrate_*.sql treba aplikovať aj na SD archív,&lt;br&gt;inak chýbajúca tabuľka zastaví sync." style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#fffde7;strokeColor=#b0a000;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="20" y="1020" width="560" height="70" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="7_Setup_karta" name="7 Karta Setup-Agent">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1500" pageHeight="1700" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="n1" value="Karta Setup-Agent – zmena nastavení cez OpenAI (/setup)" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="900" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="n2" value="Servis otvorí /setup&lt;br&gt;(servisná session, nie na mobile)" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="340" y="70" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n3" value="Zákazník napíše požiadavku po slovensky" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;fixedSize=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="340" y="160" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n4" value="POST /api/setup/chat" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="340" y="240" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n5" value="Denný limit&lt;br&gt;otázok vyčerpaný?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="370" y="320" width="180" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="n6" value="503 chyba agenta" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="660" y="340" width="200" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n7" value="agent.ask(): pravidla.md + aktuálne hodnoty&lt;br&gt;+ program_sheet + výňatky z manuálov&lt;br&gt;→ OpenAI (gpt-4.1-mini)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="320" y="440" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n8" value="Odpoveď: vysvetlenie a/alebo návrh zmien;&lt;br&gt;keys.check(): whitelist, rozsahy, vzťahy kľúčov" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="320" y="550" width="280" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n9" value="Je návrh&lt;br&gt;zmien?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="370" y="650" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n10" value="karta zobrazí len odpoveď" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="660" y="665" width="220" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n11" value="Karta zobrazí návrh, nič nie je zapísané" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="340" y="760" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n12" value="Prijať?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="370" y="840" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n13" value="bez zmeny" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="660" y="855" width="200" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n14" value="Mimo rozumného&lt;br&gt;rozsahu bez&lt;br&gt;2. potvrdenia?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="370" y="950" width="180" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="n15" value="400, treba druhé kliknutie" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="660" y="975" width="220" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n16" value="POST /api/setup/apply&lt;br&gt;yaml_edit.apply(): zmena len na riadku,&lt;br&gt;komentáre ostávajú, atómový zápis" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;fixedSize=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="320" y="1080" width="280" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n17" value="záloha do var/setup-backup/ (posledných 50)&lt;br&gt;log do var/setup-changes.jsonl" style="shape=document;whiteSpace=wrap;html=1;boundedLbl=1;size=0.2;fillColor=#fffde7;strokeColor=#b0a000;" vertex="1" parent="1">
+          <mxGeometry x="320" y="1180" width="280" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n18" value="Zmena v device&lt;br&gt;YAML / common.yaml?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="370" y="1270" width="180" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="n19" value="emails.yaml platí hneď" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="660" y="1295" width="220" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n20" value="Menič stojí&lt;br&gt;(čerstvá vzorka)?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="370" y="1400" width="180" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="n21" value="tlačidlo Restart neaktívne (409)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="660" y="1420" width="220" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n22" value="POST /api/setup/restart → sudo systemctl restart&lt;br&gt;iot-master, iot-db-archive, iot-dashboard" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="320" y="1520" width="280" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n23" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n2" target="n3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n24" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n3" target="n4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n25" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n4" target="n5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n26" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n5" target="n6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n27" value="nie (počet +1)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n5" target="n7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n28" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n7" target="n8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n29" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n8" target="n9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n30" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n9" target="n10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n31" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n9" target="n11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n32" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n11" target="n12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n33" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n12" target="n13">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n34" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n12" target="n14">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n35" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n14" target="n15">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n36" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n14" target="n16">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n37" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n16" target="n17">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n38" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n17" target="n18">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n39" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n18" target="n19">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n40" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n18" target="n20">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n41" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n20" target="n21">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n42" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n20" target="n22">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n43" value="Vrátiť (POST /api/setup/revert) vytvorí z logu nový návrh so starými hodnotami – prejde rovnakou cestou cez Prijať.&lt;br&gt;Pod chatom: počet otázok dnes / daily_limit a náklady OpenAI (billing/costs.py, Costs API, admin key).&lt;br&gt;update.sh sa zastaví pred git pull, kým má config/ lokálne zmeny." style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#fffde7;strokeColor=#b0a000;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="900" y="1080" width="540" height="110" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="8_Kiosk_watchdog" name="8 Kiosk watchdog">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1500" pageHeight="1500" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="n1" value="iot-kiosk-watchdog – kontrola po výpadku (kiosk_watchdog.sh)" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="900" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="n2" value="Štart watchdogu" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="340" y="70" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n3" value="check_once()&lt;br&gt;načítaj počítadlá chýb zo stavu" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="340" y="150" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n4" value="iot-master&lt;br&gt;beží?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="370" y="240" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n5" value="systemctl restart iot-master" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="660" y="255" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n6" value="dashboard aktívny&lt;br&gt;a HTTP OK?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="370" y="350" width="180" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="n7" value="http_fails +1; po limite: ak treba&lt;br&gt;reštart mariadb-hot, potom iot-dashboard,&lt;br&gt;zavri kiosk (načíta sa znova)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="660" y="360" width="290" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n8" value="grafická session&lt;br&gt;(Wayland) beží?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="370" y="470" width="180" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="n9" value="wayland_fails +1; po limite reštart lightdm,&lt;br&gt;pri ďalšom zlyhaní reboot (obmedzený)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="660" y="480" width="290" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n10" value="Chromium&lt;br&gt;kiosk beží?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="370" y="590" width="180" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="n11" value="kiosk_fails +1; po limite relaunch kiosku;&lt;br&gt;opakované zlyhanie → reboot (obmedzený)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="660" y="600" width="290" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n12" value="Všetko zdravé?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="370" y="710" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n13" value="po čase zdravia vynuluj počítadlo rebootov,&lt;br&gt;občas log „ok“" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="660" y="720" width="290" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n14" value="healthy_since = 0" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="60" y="725" width="200" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n15" value="ulož počítadlá, sleep CHECK_SEC" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="340" y="830" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n16" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n2" target="n3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n17" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n3" target="n4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n18" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n4" target="n5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n19" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n4" target="n6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n20" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" edge="1" parent="1" source="n5" target="n6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n21" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n6" target="n7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n22" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n6" target="n8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n23" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" edge="1" parent="1" source="n7" target="n8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n24" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n8" target="n9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n25" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n8" target="n10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n26" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=1;entryY=0.3;" edge="1" parent="1" source="n9" target="n12">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="805" y="570" />
+              <mxPoint x="650" y="570" />
+              <mxPoint x="650" y="734" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n27" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n10" target="n11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n28" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n10" target="n12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n29" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" edge="1" parent="1" source="n11" target="n12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n30" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n12" target="n13">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n31" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n12" target="n14">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n32" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" edge="1" parent="1" source="n13" target="n15">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n33" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0;entryY=0.5;" edge="1" parent="1" source="n14" target="n15">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n34" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="n15" target="n3">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="20" y="855" />
+              <mxPoint x="20" y="180" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n35" value="Kiosk sa kontroluje len vtedy, keď beží grafická session.&lt;br&gt;Reboot má limit a cooldown, aby sa stroj nezacyklil." style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#fffde7;strokeColor=#b0a000;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="20" y="930" width="520" height="50" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="9_Štruktúra_projektu" name="9 Štruktúra projektu">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1700" pageHeight="1200" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="n1" value="Štruktúra projektu – vrstvy, moduly a HMI" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="800" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="n2" value="Vstup / konfigurácia" style="swimlane;whiteSpace=wrap;html=1;startSize=28;fillColor=#f9f9f9;strokeColor=#999999;fontStyle=1;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="20" y="70" width="320" height="280" as="geometry" />
+        </mxCell>
+        <mxCell id="n3" value="&lt;b&gt;config/&lt;/b&gt;&lt;br&gt;settings.yaml → common.yaml&lt;br&gt;devices/*.yaml&lt;br&gt;secrets.yaml, emails.yaml&lt;br&gt;mariadb-hot.cnf" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fffde7;strokeColor=#b0a000;align=left;spacingLeft=8;" vertex="1" parent="n2">
+          <mxGeometry x="20" y="50" width="280" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="n4" value="&lt;b&gt;db/&lt;/b&gt;&lt;br&gt;schema_v1.0.0.sql&lt;br&gt;migrate_*.sql, init.sql" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fffde7;strokeColor=#b0a000;align=left;spacingLeft=8;" vertex="1" parent="n2">
+          <mxGeometry x="20" y="170" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n5" value="iot_core – jadro" style="swimlane;whiteSpace=wrap;html=1;startSize=28;fillColor=#f9f9f9;strokeColor=#999999;fontStyle=1;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="380" y="70" width="720" height="420" as="geometry" />
+        </mxCell>
+        <mxCell id="n6" value="&lt;b&gt;runners/&lt;/b&gt;&lt;br&gt;modbus_master.py&lt;br&gt;archive_sync.py" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;align=left;spacingLeft=8;" vertex="1" parent="n5">
+          <mxGeometry x="20" y="50" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n7" value="&lt;b&gt;devices/&lt;/b&gt;&lt;br&gt;ck_3083es_8ch&lt;br&gt;ck_7082e_8ch&lt;br&gt;invt_gd20&lt;br&gt;em2rs_556" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;spacingLeft=8;" vertex="1" parent="n5">
+          <mxGeometry x="200" y="50" width="160" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="n8" value="&lt;b&gt;alarms/&lt;/b&gt;&lt;br&gt;book.py&lt;br&gt;+ ready.py&lt;br&gt;service_mode.py" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;spacingLeft=8;" vertex="1" parent="n5">
+          <mxGeometry x="380" y="50" width="160" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="n9" value="&lt;b&gt;modbus/&lt;/b&gt;&lt;br&gt;client.py&lt;br&gt;compat.py" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;align=left;spacingLeft=8;" vertex="1" parent="n5">
+          <mxGeometry x="560" y="50" width="140" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n10" value="&lt;b&gt;db/&lt;/b&gt;&lt;br&gt;connection.py" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;align=left;spacingLeft=8;" vertex="1" parent="n5">
+          <mxGeometry x="20" y="160" width="160" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n11" value="&lt;b&gt;mail/&lt;/b&gt;&lt;br&gt;alarm_mail.py" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;spacingLeft=8;" vertex="1" parent="n5">
+          <mxGeometry x="200" y="190" width="160" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n12" value="&lt;b&gt;setup/&lt;/b&gt;&lt;br&gt;agent, keys, yaml_edit,&lt;br&gt;services, manuals, program" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;spacingLeft=8;" vertex="1" parent="n5">
+          <mxGeometry x="380" y="170" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n13" value="&lt;b&gt;billing/&lt;/b&gt;&lt;br&gt;costs.py (OpenAI)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;spacingLeft=8;" vertex="1" parent="n5">
+          <mxGeometry x="560" y="160" width="140" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n14" value="&lt;b&gt;core/&lt;/b&gt; config.py&lt;br&gt;&lt;b&gt;hmi/&lt;/b&gt; session.py&lt;br&gt;&lt;b&gt;manual_info/&lt;/b&gt; agent" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;spacingLeft=8;" vertex="1" parent="n5">
+          <mxGeometry x="20" y="250" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n15" value="Tok: runners → devices → modbus (RS485)&lt;br&gt;a zároveň → db (RAM :3307). AlarmBook observe() po cykle.&lt;br&gt;Setup-Agent, Assistant a billing bežia cez dashboard (app.py), nie master." style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#fffde7;strokeColor=#b0a000;align=left;spacingLeft=6;" vertex="1" parent="n5">
+          <mxGeometry x="200" y="280" width="500" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="n16" value="HMI (FastAPI + front)" style="swimlane;whiteSpace=wrap;html=1;startSize=28;fillColor=#f9f9f9;strokeColor=#999999;fontStyle=1;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="1140" y="70" width="320" height="420" as="geometry" />
+        </mxCell>
+        <mxCell id="n17" value="&lt;b&gt;app.py&lt;/b&gt;&lt;br&gt;uvicorn :8000&lt;br&gt;HTML + /api/*" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;align=left;spacingLeft=8;" vertex="1" parent="n16">
+          <mxGeometry x="20" y="50" width="280" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n18" value="&lt;b&gt;templates/&lt;/b&gt;&lt;br&gt;home, graph, monitor,&lt;br&gt;em2rs, gd20, setup,&lt;br&gt;manual_info, header" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;spacingLeft=8;" vertex="1" parent="n16">
+          <mxGeometry x="20" y="140" width="280" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="n19" value="&lt;b&gt;static/js/&lt;/b&gt;&lt;br&gt;main, home, graph, hmi,&lt;br&gt;alarms, setup, manual_info" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;spacingLeft=8;" vertex="1" parent="n16">
+          <mxGeometry x="20" y="250" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n20" value="static/css/style.css" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;align=left;spacingLeft=8;" vertex="1" parent="n16">
+          <mxGeometry x="20" y="350" width="280" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="n21" value="systemd služby" style="swimlane;whiteSpace=wrap;html=1;startSize=28;fillColor=#f9f9f9;strokeColor=#999999;fontStyle=1;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="20" y="520" width="700" height="280" as="geometry" />
+        </mxCell>
+        <mxCell id="n22" value="mariadb-hot&lt;br&gt;:3307 RAM" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" vertex="1" parent="n21">
+          <mxGeometry x="20" y="50" width="140" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n23" value="iot-db-warm&lt;br&gt;backfill" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" vertex="1" parent="n21">
+          <mxGeometry x="180" y="50" width="140" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n24" value="iot-master&lt;br&gt;cyklus 5 s" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" vertex="1" parent="n21">
+          <mxGeometry x="340" y="50" width="140" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n25" value="iot-dashboard&lt;br&gt;:8000" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" vertex="1" parent="n21">
+          <mxGeometry x="500" y="50" width="140" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n26" value="iot-db-archive&lt;br&gt;→ SD :3306" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" vertex="1" parent="n21">
+          <mxGeometry x="20" y="140" width="140" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n27" value="iot-kiosk-watchdog" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" vertex="1" parent="n21">
+          <mxGeometry x="180" y="140" width="140" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n28" value="iot-converter&lt;br&gt;VYPNUTÉ" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;fontColor=#999999;dashed=1;" vertex="1" parent="n21">
+          <mxGeometry x="340" y="140" width="140" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n29" value="install_services.sh · restart_all.sh · update.sh · start_kiosk.sh" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;spacingLeft=8;" vertex="1" parent="n21">
+          <mxGeometry x="20" y="220" width="620" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="n30" value="Zbernica a zariadenia" style="swimlane;whiteSpace=wrap;html=1;startSize=28;fillColor=#f9f9f9;strokeColor=#999999;fontStyle=1;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="760" y="520" width="700" height="280" as="geometry" />
+        </mxCell>
+        <mxCell id="n31" value="RS485 Modbus RTU 9600 Bd" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;" vertex="1" parent="n30">
+          <mxGeometry x="20" y="50" width="660" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="n32" value="ID 2&lt;br&gt;CK-3083ES&lt;br&gt;t1–t8" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="n30">
+          <mxGeometry x="20" y="110" width="140" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n33" value="ID 3&lt;br&gt;CK-7082E&lt;br&gt;i1–i8 → p" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="n30">
+          <mxGeometry x="180" y="110" width="140" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n34" value="ID 31&lt;br&gt;EM2RS-556&lt;br&gt;ETS ventil" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="n30">
+          <mxGeometry x="340" y="110" width="140" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n35" value="ID 100&lt;br&gt;INVT GD20&lt;br&gt;PID / AI2" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="n30">
+          <mxGeometry x="500" y="110" width="140" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n36" value="PWM_PID/ (Opta) – len referencia, nie je v poll cykle" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;fontColor=#999999;dashed=1;" vertex="1" parent="n30">
+          <mxGeometry x="20" y="200" width="660" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="n37" value="Strany 1–8: architektúra … watchdog; 9 = štruktúra; 10 = Assistant (poradňa bez zápisu).&lt;br&gt;Otvor v diagrams.net / draw.io: File → Open → docs/diagrams/projekt.drawio" style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#fffde7;strokeColor=#b0a000;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="20" y="840" width="700" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n38" value="load_config" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.35;entryX=0;entryY=0.3;" edge="1" parent="1" source="n2" target="n5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n39" value="HMI API" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.4;" edge="1" parent="1" source="n5" target="n16">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n40" value="spúšťa" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="n5" target="n21">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n41" value="Modbus" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.85;entryX=0;entryY=0.3;" edge="1" parent="1" source="n21" target="n30">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="10_Manual_Info" name="10 Assistant">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="1200" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="n1" value="Assistant – poradňa bez zápisu (/manual-info)" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="900" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="n2" value="Operátor otvorí /manual-info&lt;br&gt;v navigácii Main / Assistant / Graph (v servise skryté)" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="340" y="70" width="280" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n3" value="Otázka po slovensky&lt;br&gt;(ako systém funguje, limity, alarmy…)" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;fixedSize=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="340" y="160" width="280" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n4" value="POST /api/manual-info/chat" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="340" y="250" width="280" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n5" value="Denný limit&lt;br&gt;(manual-info-usage) vyčerpaný?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="380" y="330" width="200" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="n6" value="503 / limit" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="680" y="355" width="180" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n7" value="manual_info.agent.ask():&lt;br&gt;manual_info.md + aktuálne KEYS hodnoty&lt;br&gt;+ system_doc / manuals / program_sheet&lt;br&gt;→ OpenAI (gpt-4.1-mini)&lt;br&gt;odpoveď len JSON { reply }" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="320" y="460" width="320" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="n8" value="Karta zobrazí odpoveď&lt;br&gt;&lt;b&gt;žiadny YAML, reštart ani Modbus&lt;/b&gt;" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="340" y="600" width="280" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n9" value="Zmena parametrov?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="390" y="700" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n10" value="Agent odkáže na Setup-Agent&lt;br&gt;v servisnom režime (strana 7)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="680" y="715" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n11" value="Koniec – len vysvetlenie" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="340" y="820" width="280" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n12" value="Usage: var/manual-info-usage.json (oddelené od Setup-Agent).&lt;br&gt;Costs: rovnaké openai_billing ako Setup-Agent. Spec: docs/agent/manual_info.md.&lt;br&gt;Nesmie navrhovať zápis ani heslá / registre / slave ID." style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#fffde7;strokeColor=#b0a000;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="20" y="900" width="600" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;" edge="1" parent="1" source="n2" target="n3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;" edge="1" parent="1" source="n3" target="n4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;" edge="1" parent="1" source="n4" target="n5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;" edge="1" parent="1" source="n5" target="n6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;" edge="1" parent="1" source="n5" target="n7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;" edge="1" parent="1" source="n7" target="n8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;" edge="1" parent="1" source="n8" target="n9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" value="áno" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;" edge="1" parent="1" source="n9" target="n10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" value="nie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;" edge="1" parent="1" source="n9" target="n11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
