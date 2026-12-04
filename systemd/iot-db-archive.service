@@ -15,6 +15,8 @@ Environment=PYTHONPATH=/home/pi/iot-dashboard-ejector-lozorno
 ExecStart=/home/pi/iot-dashboard-ejector-lozorno/.venv/bin/python -u iot_core/runners/archive_sync.py
 Restart=always
 RestartSec=5
+# Po SIGTERM ešte jeden prepis stavu na SD, kým mariadb-hot ešte beží.
+TimeoutStopSec=60
 StandardOutput=journal
 StandardError=journal
 

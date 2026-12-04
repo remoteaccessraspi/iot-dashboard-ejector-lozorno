@@ -9,6 +9,7 @@ from iot_core.mail.alarm_mail import schedule_alarm_mail
 from iot_core.db.connection import get_connection
 from iot_core.modbus.client import timeout_sec, wait_for_client
 
+from iot_core.devices.base_device import DB_WRITE_FAILED
 from iot_core.devices.ck_3083es_8ch import Ck3083es8chDevice
 from iot_core.devices.ck_7082e_8ch import Ck7082e8chDevice
 from iot_core.devices.invt_gd20 import InvtGd20Device
@@ -139,14 +140,17 @@ def service_cycle(devices, client, db_conn, book, ts, frame_delay_s=0.03):
 
             print(f"Polling {name}")
 
-            ok = device.execute(client, db_conn, ts) is True
-            note_link(book, db_conn, device, ok, ts)
-
+            result = device.execute(client, db_conn, ts)
             latency = (time.monotonic() - start) * 1000
 
-            if ok:
+            # Chyba zápisu do DB nie je výpadok zbernice: COMM_LOSS by klámalo.
+            if result is DB_WRITE_FAILED:
+                print(f"{name} DB WRITE FAILED {latency:.1f} ms")
+            elif result is True:
+                note_link(book, db_conn, device, True, ts)
                 print(f"{name} OK {latency:.1f} ms")
             else:
+                note_link(book, db_conn, device, False, ts)
                 print(f"{name} FAIL {latency:.1f} ms")
 
         except Exception as e:
@@ -243,6 +247,12 @@ def main():
                 stability.get("max_age_s", 10),
                 lost_after_s=int((cfg.get("alarms") or {}).get("comm_fail_cycles", 3))
                 * float(modbus_cfg["poll_period_s"]),
+                running_values=(
+                    ((gd20_cfg.get("monitoring") or {}).get("status_word") or {}).get(
+                        "running_values"
+                    )
+                    or (1, 2)
+                ),
             )
         devices.append(em2rs)
 

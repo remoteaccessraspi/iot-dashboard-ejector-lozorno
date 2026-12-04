@@ -586,8 +586,8 @@ class HmiRouteTests(unittest.TestCase):
         now = datetime.now()
         stopped = {"online": 1, "updated_ts": now, "status_code": 0}
         running = {"online": 1, "updated_ts": now, "status_code": 1}
-        valid = {"mode": "MANUAL", "running": 0, "alarm": 0, "position_valid": 1}
-        missing = {"mode": "MANUAL", "running": 0, "alarm": 0, "position_valid": 0}
+        valid = {"mode": "MANUAL", "running": 0, "alarm": 0, "position_valid": 1, "online": 1}
+        missing = {"mode": "MANUAL", "running": 0, "alarm": 0, "position_valid": 0, "online": 1}
 
         def post(path, body, em2rs, gd20):
 
@@ -611,6 +611,55 @@ class HmiRouteTests(unittest.TestCase):
         while_running, _conn = post("/api/em2rs/homing", {}, valid, running)
         self.assertEqual(while_running.status_code, 200)
 
+    def test_lost_or_offline_drive_blocks_a_move_with_valid_position(self):
+
+        self.client.cookies.set(
+            "hmi_service",
+            sign_session("test-secret", int(time.time()) + 60),
+        )
+        now = datetime.now()
+        lost = {"online": 0, "updated_ts": now, "status_code": 1}
+        valid = {"mode": "MANUAL", "running": 0, "alarm": 0, "position_valid": 1, "online": 1}
+        missing = {"mode": "MANUAL", "running": 0, "alarm": 0, "position_valid": 0, "online": 1}
+
+        def post(path, body, em2rs, gd20):
+
+            conn = _MotionConn(em2rs, gd20)
+            with patch.object(dashboard, "db_connect", return_value=conn):
+                return self.client.post(path, json=body), conn
+
+        position, conn = post("/api/em2rs/position", {"position_pct": 40}, valid, lost)
+        self.assertEqual(position.status_code, 409)
+        self.assertEqual(position.json()["detail"], "drive is offline")
+        self.assertFalse(any(params and params[0] == "em2rs_position_pct" for _sql, params in conn.calls))
+
+        homing, conn = post("/api/em2rs/homing", {}, valid, lost)
+        self.assertEqual(homing.status_code, 409)
+        self.assertEqual(homing.json()["detail"], "drive is offline")
+        self.assertFalse(any(params and params[0] == "em2rs_homing" for _sql, params in conn.calls))
+
+        first, conn = post("/api/em2rs/homing", {}, missing, lost)
+        self.assertEqual(first.status_code, 200)
+        self.assertTrue(any(params and params[0] == "em2rs_homing" for _sql, params in conn.calls))
+
+    def test_offline_valve_blocks_motion(self):
+
+        self.client.cookies.set(
+            "hmi_service",
+            sign_session("test-secret", int(time.time()) + 60),
+        )
+        now = datetime.now()
+        offline = {"mode": "MANUAL", "running": 0, "alarm": 0, "position_valid": 1, "online": 0}
+        running = {"online": 1, "updated_ts": now, "status_code": 1}
+        conn = _MotionConn(offline, running)
+
+        with patch.object(dashboard, "db_connect", return_value=conn):
+            position = self.client.post("/api/em2rs/position", json={"position_pct": 40})
+
+        self.assertEqual(position.status_code, 409)
+        self.assertEqual(position.json()["detail"], "driver is offline")
+        self.assertFalse(any(params and params[0] == "em2rs_position_pct" for _sql, params in conn.calls))
+
     def test_service_run_requires_the_service_session(self):
 
         response, _conn = self._command({"run": True, "service": True}, signed=False)
@@ -626,6 +675,82 @@ class HmiRouteTests(unittest.TestCase):
         self.assertFalse(any(params and params[0] == "gd20_run" for _sql, params in conn.calls))
 
 
+class Gd20RecoveryTests(unittest.TestCase):
+
+    def test_recovery_flag_follows_the_control_state(self):
+
+        self.assertEqual(dashboard.gd20_recovery("1", "0"), (1, "temperature"))
+        self.assertEqual(dashboard.gd20_recovery("0", "break"), (1, "valve"))
+        self.assertEqual(dashboard.gd20_recovery("0", "start"), (1, "valve"))
+        self.assertEqual(dashboard.gd20_recovery("0", "0"), (0, None))
+        self.assertEqual(dashboard.gd20_recovery(None, None), (0, None))
+
+    def test_home_shows_armed_recovery_and_keeps_stop(self):
+
+        text = (Path(dashboard.BASE_DIR) / "static/js/home.js").read_text(encoding="utf-8")
+
+        self.assertIn("recovering", text)
+        self.assertIn("AUTO START", text)
+        self.assertIn("Press STOP to cancel", text)
+        self.assertIn("homeRecovering", text)
+
+
+class Gd20PayloadTests(unittest.TestCase):
+
+    def test_offline_or_stale_row_does_not_keep_the_old_run(self):
+
+        now = datetime.now().replace(microsecond=0)
+        row = {
+            "device_id": 100,
+            "online": 0,
+            "running": 1,
+            "run_seconds": 3600,
+            "external_stop": 1,
+            "fault_code": 14,
+            "pid_setpoint_kpa": 800.0,
+            "pid_feedback_kpa": 800.0,
+            "ai2_kpa": 810.0,
+            "frequency_set_hz": 40.0,
+            "frequency_actual_hz": 40.0,
+            "output_current_a": 1.0,
+            "output_voltage_v": 230.0,
+            "dc_bus_voltage_v": 320.0,
+            "motor_speed_rpm": 1400,
+            "updated_ts": now,
+        }
+        cfg = {
+            "invt_gd20": {
+                "stability": {"max_age_s": 10},
+                "monitoring": {"ai2": {"alias": "p_gen_prim_from_frq"}},
+            }
+        }
+
+        offline = dashboard.gd20_payload(row, cfg=cfg)
+
+        self.assertEqual(offline["online"], 0)
+        self.assertIsNone(offline["running"])
+        self.assertIsNone(offline["external_stop"])
+        self.assertIsNone(offline["fault_code"])
+        self.assertIsNone(offline["frequency_actual_hz"])
+
+        stale = dict(row)
+        stale["online"] = 1
+        stale["updated_ts"] = now - timedelta(seconds=60)
+        aged = dashboard.gd20_payload(stale, cfg=cfg)
+
+        self.assertEqual(aged["online"], 1)
+        self.assertIsNone(aged["running"])
+        self.assertIsNone(aged["external_stop"])
+
+        live = dict(row)
+        live["online"] = 1
+        fresh = dashboard.gd20_payload(live, cfg=cfg)
+
+        self.assertEqual(fresh["running"], 1)
+        self.assertEqual(fresh["external_stop"], 1)
+        self.assertEqual(fresh["fault_code"], 14)
+
+
 class Em2rsMotionTests(unittest.TestCase):
 
     def test_homing_button_stays_on_until_the_position_is_valid(self):
@@ -637,6 +762,14 @@ class Em2rsMotionTests(unittest.TestCase):
         self.assertIn("position_valid", body)
         self.assertIsNotNone(assigned)
         self.assertNotEqual(assigned.group(1), "blocked")
+
+    def test_buttons_block_when_the_valve_or_drive_is_offline(self):
+
+        text = (Path(dashboard.BASE_DIR) / "static/js/main.js").read_text(encoding="utf-8")
+        body = text.split("function applyEm2rsButtons", 1)[1].split("async function sendEm2rs", 1)[0]
+
+        self.assertIn("online!==1", body)
+        self.assertIn("gd20_running!==1", body)
 
 
 class TemplateCallTests(unittest.TestCase):
@@ -811,7 +944,7 @@ class _CommandCursor:
     def fetchone(self):
 
         if "external_stop" in self.sql:
-            return {"external_stop": self.conn.external_stop}
+            return {"online": 1, "external_stop": self.conn.external_stop}
 
         return None
 

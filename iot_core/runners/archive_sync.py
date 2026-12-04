@@ -5,6 +5,7 @@ Watermark je MAX(id) už uložené na karte, takže existujúca história sa
 nekopíruje znova. Stavové tabuľky idú až keď je archive_sync.sync_state true.
 """
 
+import signal
 import subprocess
 import sys
 import time
@@ -562,6 +563,72 @@ def format_summary(copied, elapsed):
     return f"archive sync: {detail} ({elapsed:.2f}s)"
 
 
+def sleep_interval(seconds, should_stop=lambda: False, slice_s=0.5):
+
+    # Krátke úseky, aby SIGTERM nečakal celý archive_sync.interval_s.
+    deadline = time.monotonic() + max(0.0, float(seconds))
+
+    while not should_stop() and time.monotonic() < deadline:
+        time.sleep(min(float(slice_s), max(0.0, deadline - time.monotonic())))
+
+
+def run_service_loop(once=False, should_stop=None, install_signals=True):
+
+    # Pri reštarte mariadb-hot systemd najprv zastaví archív (After= sa pri stop
+    # otočí). Posledný run_once musí stihnúť zapísať stav na SD, inak warm
+    # backfill vráti control_state / alarm_state až o interval_s späť.
+    stop = {"flag": False}
+
+    def request_stop(signum=None, frame=None):
+        stop["flag"] = True
+
+    if should_stop is None:
+        should_stop = lambda: stop["flag"]
+
+    if install_signals:
+        signal.signal(signal.SIGTERM, request_stop)
+        signal.signal(signal.SIGINT, request_stop)
+
+    while True:
+        started = time.monotonic()
+        cfg = load_config()
+        interval = float(cfg["archive_sync"].get("interval_s", 200))
+
+        try:
+            copied = run_once(cfg)
+            print(format_summary(copied, time.monotonic() - started), flush=True)
+            failed = False
+
+        except Exception as exc:
+            print(f"archive sync error: {exc}", flush=True)
+            failed = True
+
+        if once:
+            return 1 if failed else 0
+
+        if should_stop():
+            break
+
+        remaining = interval - (time.monotonic() - started)
+        sleep_interval(max(1.0, remaining), should_stop=should_stop)
+
+        if should_stop():
+            break
+
+    started = time.monotonic()
+
+    try:
+        copied = run_once(load_config())
+        print(
+            format_summary(copied, time.monotonic() - started) + " (final)",
+            flush=True,
+        )
+        return 0
+    except Exception as exc:
+        print(f"archive sync final error: {exc}", flush=True)
+        return 1
+
+
 def main():
 
     once = "--once" in sys.argv
@@ -582,25 +649,7 @@ def main():
             return 1
         return 0
 
-    while True:
-        started = time.monotonic()
-        cfg = load_config()
-        interval = float(cfg["archive_sync"].get("interval_s", 200))
-
-        try:
-            copied = run_once(cfg)
-            print(format_summary(copied, time.monotonic() - started), flush=True)
-            failed = False
-
-        except Exception as exc:
-            print(f"archive sync error: {exc}", flush=True)
-            failed = True
-
-        if once:
-            return 1 if failed else 0
-
-        remaining = interval - (time.monotonic() - started)
-        time.sleep(max(1.0, remaining))
+    return run_service_loop(once=once)
 
 
 if __name__ == "__main__":

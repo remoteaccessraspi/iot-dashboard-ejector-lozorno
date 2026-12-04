@@ -228,8 +228,9 @@ in `secrets.yaml`. To change the password:
    `Requires=`, `iot-db-archive` through `PartOf=`. `iot-db-warm` refuses to
    load RAM while the archive runs, so the archive must stop too, otherwise
    the master and dashboard do not start. `iot-db-warm` reloads RAM from the
-   SD card. History written since the last archive pass, up to
-   `archive_sync.interval_s`, is lost.
+   SD card. On an orderly stop the archive writes one last pass (history and
+   state) before it exits. A hard power loss can still lose up to
+   `archive_sync.interval_s` of history and state from the SD copy.
 
 `config/common.yaml` and the device files are read once per process. A change
 there needs `./restart_all.sh`, which restarts `iot-master`, `iot-dashboard`

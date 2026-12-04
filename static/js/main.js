@@ -725,11 +725,12 @@ function em2rsPhaseLabel(em2rs){
 function applyEm2rsButtons(){
 
   const view=window.em2rsView;
-  const stopped = !view || view.mode==="AUTO" || view.running===1 || view.alarm===1;
-  const driveStopped = !!(view && view.gd20_running===0);
-  const blocked = stopped || driveStopped;
-  // Prvý homing ide aj pri stojacom meniči. Ďalší pohyb až s platnou polohou.
-  const homingBlocked = stopped || (driveStopped && view.position_valid===1);
+  // Offline ventil alebo neznámy/stojaci menič: HMI nesmie zaradiť pohyb, ktorý master zahodí.
+  const stopped = !view || view.online!==1 || view.mode==="AUTO" || view.running===1 || view.alarm===1;
+  const driveNotRunning = !!(view && view.gd20_running!==1);
+  const blocked = stopped || driveNotRunning;
+  // Prvý Homing ide aj pri stojacom alebo stratenom meniči. Ďalší pohyb až s platnou polohou.
+  const homingBlocked = stopped || (driveNotRunning && view.position_valid===1);
   const homing=document.getElementById("em2rsHoming");
   const setBtn=document.getElementById("em2rsSet");
   const down=document.getElementById("em2rsDown");

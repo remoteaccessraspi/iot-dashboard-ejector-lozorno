@@ -2,7 +2,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from iot_core.devices.base_device import BaseDevice
+from iot_core.devices.base_device import DB_WRITE_FAILED, BaseDevice
 from iot_core.devices.invt_gd20 import gd20_is_running, gd20_sample_age_s, gd20_stability
 from iot_core.modbus.compat import call_with_fallback
 
@@ -327,6 +327,8 @@ class Em2rs556Device(BaseDevice):
         self._gd20_tolerance_kpa = None
         self._gd20_max_age_s = None
         self._gd20_lost_after_s = None
+        self._gd20_running_values = (1, 2)
+        self._gd20_last_ok_ts = None
         self._gd20_offline_since = None
         self.gd20_stable = False
         self.gd20_error_kpa = None
@@ -348,11 +350,14 @@ class Em2rs556Device(BaseDevice):
         except Exception as e:
             print("EM2RS Modbus call failed:", e)
             self._set_offline(db_conn)
+            # Bez tohto by sa Homing/poloha zadané počas výpadku spustili po návrate.
+            self._ignore_motion_requests(db_conn)
             return False
 
         if snapshot is None:
             print("EM2RS OFFLINE")
             self._set_offline(db_conn)
+            self._ignore_motion_requests(db_conn)
             return False
 
         items = self._check_items(snapshot)
@@ -387,7 +392,7 @@ class Em2rs556Device(BaseDevice):
             self._upsert_state(db_conn, snapshot, status, ts)
         except Exception as e:
             print("EM2RS DB error:", e)
-            return False
+            return DB_WRITE_FAILED
 
         return True
 
@@ -598,6 +603,9 @@ class Em2rs556Device(BaseDevice):
             else:
                 self._set_enable(client, False)
                 self._maybe_reset_alarm(db_conn)
+                # Počas ALARM sa _accept_requests nevolá; bez tohto by sa starý Homing
+                # alebo poloha spustili v ďalšom cykle po Clear.
+                self._ignore_motion_requests(db_conn)
             return
 
         if running:
@@ -745,14 +753,14 @@ class Em2rs556Device(BaseDevice):
                 self.motion_phase = "IDLE"
                 self.position_check = None
 
-        if self.alarm or self.hmi_mode != "MANUAL":
-            return
-
-        if self.gd20_running is False and self.position_valid:
-            for name in ("em2rs_homing", "em2rs_position_pct"):
-                row = rows[name]
-                if row is not None:
-                    self._seen[name] = _request_key(row)
+        # V AUTO, pri alarme a pri stojacom meniči pohyb neberieme. Bez označenia
+        # by sa starý povel spustil až pri Manual alebo po Clear alarm.
+        if (
+            self.alarm
+            or self.hmi_mode != "MANUAL"
+            or (self.gd20_running is False and self.position_valid)
+        ):
+            self._mark_motion_requests(rows)
             return
 
         homing_row = rows["em2rs_homing"]
@@ -820,12 +828,14 @@ class Em2rs556Device(BaseDevice):
             self.alarm_text = "motion interrupted by restart"
             self.motion_phase = "ALARM"
 
-    def note_gd20(self, slave_id, tolerance_kpa, max_age_s, lost_after_s=None):
+    def note_gd20(self, slave_id, tolerance_kpa, max_age_s, lost_after_s=None, running_values=None):
 
         self._gd20_slave_id = None if slave_id is None else int(slave_id)
         self._gd20_tolerance_kpa = None if tolerance_kpa is None else float(tolerance_kpa)
         self._gd20_max_age_s = None if max_age_s is None else float(max_age_s)
         self._gd20_lost_after_s = None if lost_after_s is None else float(lost_after_s)
+        # Rovnaké running_values ako invt_gd20.yaml / HMI, inak by sa ventil a karta rozchádzali.
+        self._gd20_running_values = tuple(running_values) if running_values else (1, 2)
 
     def _read_gd20(self, db_conn, now):
 
@@ -866,16 +876,18 @@ class Em2rs556Device(BaseDevice):
         tolerance = self._trim_cfg().get("invt_tolerance_kpa", self._gd20_tolerance_kpa)
         self.gd20_running = self._known_gd20_running(online, status, age)
 
+        # Menič bez odpovede parkuje ventil ako po STOP. UPDATE online=0 by inak posunul
+        # updated_ts na prvý výpadok, preto meriame od posledného cyklu s online=1.
         if online:
+            self._gd20_last_ok_ts = now
             self._gd20_offline_since = None
         elif self._gd20_offline_since is None:
-            self._gd20_offline_since = now
+            self._gd20_offline_since = self._gd20_last_ok_ts or updated
 
-        # Menič bez odpovede parkuje ventil ako po STOP. updated_ts sa pri výpadku nemení,
-        # takže 15 s od poslednej dobrej vzorky je tretí vynechaný cyklus.
-        lost_for_s = age
-        if lost_for_s is None and self._gd20_offline_since is not None:
-            lost_for_s = (now - self._gd20_offline_since).total_seconds()
+        if not online and self._gd20_offline_since is not None:
+            lost_for_s = gd20_sample_age_s(self._gd20_offline_since, now)
+        else:
+            lost_for_s = age
 
         if (
             not online
@@ -994,7 +1006,7 @@ class Em2rs556Device(BaseDevice):
         if not fresh:
             return None
 
-        return gd20_is_running(status_code)
+        return gd20_is_running(status_code, self._gd20_running_values)
 
     def _start_park(self, client, actual_steps):
 
@@ -1292,6 +1304,20 @@ class Em2rs556Device(BaseDevice):
             return
 
         self._send_trim_step(client, actual_steps, step, p7)
+
+    def _mark_motion_requests(self, rows):
+
+        for name in ("em2rs_homing", "em2rs_position_pct"):
+            row = rows[name]
+            if row is not None:
+                self._seen[name] = _request_key(row)
+
+    def _ignore_motion_requests(self, db_conn):
+
+        rows = self._read_requests(db_conn)
+        if rows is None:
+            return
+        self._mark_motion_requests(rows)
 
     def _maybe_reset_alarm(self, db_conn):
 

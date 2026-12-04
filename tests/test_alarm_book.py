@@ -69,7 +69,17 @@ class SqlRepoDeviceTest(unittest.TestCase):
         self.assertIn("WHERE device_id = %s", gd20_sql)
         self.assertEqual(gd20_params, (7,))
         self.assertIn("WHERE device_id = %s", em2rs_sql)
-        self.assertEqual(em2rs_params, (9,))
+        self.assertEqual(em2rs_params, (9, 9))
+
+    def test_valve_freshness_comes_from_the_last_read_not_the_last_change(self):
+
+        conn = _SqlConn()
+
+        SqlRepo(gd20_id=7, em2rs_id=9).read_em2rs(conn)
+
+        (sql, _params), = conn.log
+        self.assertIn("FROM em2rs_556 WHERE device_id = %s ORDER BY id DESC LIMIT 1", sql)
+        self.assertIn("AS sample_ts", sql)
 
     def test_loop_read_covers_every_configurable_channel(self):
 
@@ -503,6 +513,27 @@ class CavitationTest(unittest.TestCase):
         self.book.acknowledge(None, CAVITATION, "invt_gd20", 100, stopped)
         self.assertFalse(self.book.blocks(None))
         self.assertIsNone(self.repo.get_state(None, CAVITATION, "invt_gd20", 100))
+
+    def test_sample_stamped_after_the_cycle_start_still_trips(self):
+
+        # Riadok meniča dostane čas z hodín DB pri zápise, cyklus má čas zo svojho začiatku.
+        lag = timedelta(seconds=1)
+        self.drive(NOW + lag)
+        self.book.observe(None, NOW)
+
+        below = NOW + timedelta(seconds=5)
+        self.drive(below + lag, ai2_kpa=720.0, frequency_actual_hz=50.0)
+        self.book.observe(None, below)
+        self.assertFalse(self.book.blocks(None))
+
+        tripped = below + timedelta(seconds=30)
+        self.drive(tripped + lag, ai2_kpa=720.0, frequency_actual_hz=50.0)
+        self.book.observe(None, tripped)
+
+        state = self.repo.get_state(None, CAVITATION, "invt_gd20", 100)
+        self.assertEqual(state["class"], "ALARM")
+        self.assertTrue(self.book.blocks(None))
+        self.assertEqual(self.repo.stops, 1)
 
     def test_gap_in_valid_samples_restarts_the_confirm_time(self):
 
@@ -1099,8 +1130,9 @@ class TemperatureRecoveryTest(unittest.TestCase):
             },
         }
 
-    def valve(self, ts, steps=0, valid=1, phase="IDLE", online=1):
+    def valve(self, ts, steps=0, valid=1, phase="IDLE", online=1, changed=None):
 
+        # updated_ts sa v DB pohne len pri zmene riadku, sample_ts je čas posledného čítania.
         self.repo.em2rs = {
             "device_id": 4,
             "online": online,
@@ -1109,7 +1141,8 @@ class TemperatureRecoveryTest(unittest.TestCase):
             "actual_position_steps": steps,
             "position_valid": valid,
             "motion_phase": phase,
-            "updated_ts": ts,
+            "updated_ts": ts if changed is None else changed,
+            "sample_ts": ts,
         }
 
     def stopped(self, ts, **overrides):
@@ -1181,6 +1214,21 @@ class TemperatureRecoveryTest(unittest.TestCase):
         self.assertEqual(state["message"], "t_cond_in 31.1 °C above 31")
         self.assertEqual(self.repo.stops, 1)
         self.assertEqual(int(self.repo.recover["armed"]), 1)
+
+    def test_drive_sample_stamped_after_the_cycle_start_is_still_stable(self):
+
+        # Riadok meniča dostane čas z hodín DB pri zápise, cyklus má čas zo svojho začiatku.
+        lag = timedelta(seconds=1)
+        self.condenser_band()
+        self.stable_drive(NOW + lag)
+        self.temps(NOW, cond=30.5)
+        self.book.observe(None, NOW)
+        later = NOW + timedelta(seconds=20)
+        self.stable_drive(later + lag)
+        self.temps(later, cond=30.5)
+        self.book.observe(None, later)
+        self.assertIsNone(self.repo.get_state(None, T_COND_HIGH, TEMP_SOURCE, 6))
+        self.assertEqual(self.repo.stops, 0)
 
     def test_losing_stability_returns_to_the_normal_condenser_stop(self):
 
@@ -1275,6 +1323,26 @@ class TemperatureRecoveryTest(unittest.TestCase):
         self.book.observe(None, go)
         self.assertEqual(self.repo.runs, 1)
         self.assertEqual(self.repo.run_command["source"], "valve")
+
+    def test_valve_resting_at_zero_for_weeks_still_stops_the_drive(self):
+
+        self.condenser_band()
+        self.drive(NOW)
+        self.temps(NOW, cond=20.0)
+        self.valve(NOW, steps=0, changed=NOW - timedelta(days=22))
+        self.book.observe(None, NOW)
+        self.assertEqual(self.repo.stops, 1)
+        self.assertEqual(self.repo.valve_recover["phase"], "break")
+
+    def test_valve_row_that_is_no_longer_read_does_not_stop_the_drive(self):
+
+        self.condenser_band()
+        self.drive(NOW)
+        self.temps(NOW, cond=20.0)
+        self.valve(NOW - timedelta(seconds=11), steps=0, changed=NOW)
+        self.book.observe(None, NOW)
+        self.assertEqual(self.repo.stops, 0)
+        self.assertIsNone(self.repo.valve_recover)
 
     def test_closed_valve_does_not_refresh_while_the_stop_is_pending(self):
 

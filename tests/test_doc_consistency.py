@@ -129,6 +129,47 @@ class BehaviourTextTests(unittest.TestCase):
         self.assertIn("Po STOP, poruche meniča alebo výpadku komunikácie", text)
         self.assertIn("Stabilná hrana", text)
 
+    def test_latex_matches_restart_and_parking(self):
+
+        text = _text("docs/latex/riadiaci-system-ejektorove-chladenie.tex")
+
+        self.assertNotIn(r"sudo ./restart\_all.sh", text)
+        self.assertIn(r"./restart\_all.sh", text)
+        self.assertNotIn("Po každom STOP ide ventil na park", text)
+        self.assertIn("platnú polohu", text)
+        self.assertIn("bez alarmu", text)
+
+    def test_setup_spec_matches_agent_messages_and_restart(self):
+
+        text = _text("docs/agent/zadanie.md")
+        common = _text("config/common.yaml")
+
+        self.assertIn("The agent is not configured. The key is missing.", text)
+        self.assertIn("The agent is unavailable. Try later.", text)
+        self.assertIn("The OpenAI key is not valid.", text)
+        self.assertIn("The OpenAI credit is used up.", text)
+        self.assertIn("Today's request limit is used up.", text)
+        self.assertIn(
+            "The agent replied unclearly. Try another sentence.", text
+        )
+        self.assertIn(
+            "The file changed in the meantime. Repeat the proposal.", text
+        )
+        self.assertIn("daemon", text)
+        self.assertIn("úryvky manuálov", text)
+        self.assertIn("program.py", text)
+        self.assertNotIn("slovenskou hláškou", text)
+        self.assertNotIn("Agent nie je nastavený, chýba kľúč.", text)
+        self.assertNotIn("odpojeným procesom", text)
+        self.assertNotIn("Súhlasom", text)
+        self.assertNotIn("10. Vrátiť ", text)
+        self.assertNotIn(
+            "Do modelu ide len `pravidla.md`, hodnoty povolených kľúčov",
+            text,
+        )
+        self.assertNotIn("Vrátiť sa nerátajú", common)
+        self.assertIn("Revert sa nerátajú", common)
+
 
 if __name__ == "__main__":
     unittest.main()

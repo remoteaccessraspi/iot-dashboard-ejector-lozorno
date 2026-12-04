@@ -559,6 +559,21 @@ def api_latest():
 
             cur.execute(
                 "SELECT value FROM control_state WHERE parameter = %s",
+                ("gd20_temp_recover",),
+            )
+            temp_recover = cur.fetchone()
+            cur.execute(
+                "SELECT value FROM control_state WHERE parameter = %s",
+                ("gd20_valve_recover",),
+            )
+            valve_recover = cur.fetchone()
+            gd20_recovering, gd20_recovery_kind = gd20_recovery(
+                None if temp_recover is None else temp_recover["value"],
+                None if valve_recover is None else valve_recover["value"],
+            )
+
+            cur.execute(
+                "SELECT value FROM control_state WHERE parameter = %s",
                 ("em2rs_p7_setpoint_kpa",),
             )
             em2rs_cmd = cur.fetchone()
@@ -591,6 +606,8 @@ def api_latest():
         i_last = None
         gd20_row = None
         gd20_setpoint_command = None
+        gd20_recovering = 0
+        gd20_recovery_kind = None
         em2rs_setpoint_command = None
         em2rs_row = None
         em2rs_sample_ts = None
@@ -603,6 +620,12 @@ def api_latest():
     t_names, t_units, t_ids = build_channel_cfg("t", cfg, ids=True)
     i_names, i_units = build_channel_cfg("i", cfg)
     p_names, p_units = build_channel_cfg("p", cfg)
+
+    gd20 = gd20_payload(gd20_row, gd20_setpoint_command, cfg)
+
+    if gd20 is not None:
+        gd20["recovering"] = gd20_recovering
+        gd20["recovery"] = gd20_recovery_kind
 
     return {
 
@@ -628,7 +651,7 @@ def api_latest():
         "ready": ready,
         "i_last_db": i_last.strftime("%Y-%m-%d %H:%M:%S") if i_last else None,
 
-        "gd20": gd20_payload(gd20_row, gd20_setpoint_command, cfg),
+        "gd20": gd20,
         "em2rs": _em2rs_with_gd20(
             em2rs_payload(em2rs_row, em2rs_sample_ts, em2rs_setpoint_command, cfg),
             gd20_row,
@@ -697,6 +720,17 @@ def _num(value):
     return float(value)
 
 
+def gd20_recovery(temp_value, valve_value):
+
+    if str(temp_value or "") == "1":
+        return 1, "temperature"
+
+    if str(valve_value or "") in ("break", "start"):
+        return 1, "valve"
+
+    return 0, None
+
+
 def gd20_payload(row, setpoint_command=None, cfg=None):
 
     if not row:
@@ -705,28 +739,38 @@ def gd20_payload(row, setpoint_command=None, cfg=None):
     updated = row.get("updated_ts")
     if cfg is None:
         cfg = current_cfg()
-    monitoring = (cfg.get("invt_gd20") or {}).get("monitoring") or {}
+    gd20_cfg = cfg.get("invt_gd20") or {}
+    monitoring = gd20_cfg.get("monitoring") or {}
     ai2_alias = (monitoring.get("ai2") or {}).get("alias") or "p_gen_prim_from_frq"
+    max_age_s = (gd20_cfg.get("stability") or {}).get("max_age_s", 10)
+    age = gd20_sample_age_s(updated, datetime.now())
+    # Po výpadku _set_offline necháva starý riadok. HMI nesmie ukázať starý RUN/FAULT/S4.
+    live = (
+        int(row.get("online") or 0) == 1
+        and age is not None
+        and max_age_s is not None
+        and age <= float(max_age_s)
+    )
 
     return {
         "device_id": int(row["device_id"]),
         "online": int(row["online"]),
-        "running": int(row["running"]),
+        "running": None if not live else int(row["running"]),
         "run_hours": gd20_run_hours(row.get("run_seconds")),
-        "external_stop": None if row.get("external_stop") is None else int(row["external_stop"]),
-        "fault_code": None if row["fault_code"] is None else int(row["fault_code"]),
-        "pid_setpoint_kpa": _num(row["pid_setpoint_kpa"]),
+        "external_stop": None if (not live or row.get("external_stop") is None) else int(row["external_stop"]),
+        "fault_code": None if (not live or row["fault_code"] is None) else int(row["fault_code"]),
+        "pid_setpoint_kpa": None if not live else _num(row["pid_setpoint_kpa"]),
         "setpoint_command_kpa": _num(setpoint_command),
-        "pid_feedback_kpa": _num(row["pid_feedback_kpa"]),
+        "pid_feedback_kpa": None if not live else _num(row["pid_feedback_kpa"]),
         "ai2_alias": ai2_alias,
-        "ai2_kpa": _num(row["ai2_kpa"]),
+        "ai2_kpa": None if not live else _num(row["ai2_kpa"]),
         "visible": gd20_row_visible(cfg),
-        "frequency_set_hz": _num(row["frequency_set_hz"]),
-        "frequency_actual_hz": _num(row["frequency_actual_hz"]),
-        "output_current_a": _num(row["output_current_a"]),
-        "output_voltage_v": _num(row["output_voltage_v"]),
-        "dc_bus_voltage_v": _num(row["dc_bus_voltage_v"]),
-        "motor_speed_rpm": None if row["motor_speed_rpm"] is None else int(row["motor_speed_rpm"]),
+        "frequency_set_hz": None if not live else _num(row["frequency_set_hz"]),
+        "frequency_actual_hz": None if not live else _num(row["frequency_actual_hz"]),
+        "output_current_a": None if not live else _num(row["output_current_a"]),
+        "output_voltage_v": None if not live else _num(row["output_voltage_v"]),
+        "dc_bus_voltage_v": None if not live else _num(row["dc_bus_voltage_v"]),
+        "motor_speed_rpm": None if (not live or row["motor_speed_rpm"] is None) else int(row["motor_speed_rpm"]),
         "updated_ts": updated.strftime("%Y-%m-%d %H:%M:%S") if updated else None,
     }
 
@@ -759,14 +803,15 @@ async def gd20_command(request: Request):
                 gd20_id = int((current_cfg().get("invt_gd20") or {}).get("slave_id", 100))
                 cur.execute(
                     """
-                    SELECT external_stop
+                    SELECT online, external_stop
                     FROM invt_gd20_state
                     WHERE device_id = %s
                     """,
                     (gd20_id,),
                 )
                 state = cur.fetchone()
-                if state and int(state["external_stop"] or 0) == 1:
+                # Staré S4 po výpadku meniča nesmie blokovať RUN; berieme len online riadok.
+                if state and int(state.get("online") or 0) == 1 and int(state.get("external_stop") or 0) == 1:
                     raise HTTPException(status_code=409, detail="external stop is active")
 
                 if not service_run:
@@ -999,7 +1044,7 @@ def _em2rs_blocks_motion():
 
             cur.execute(
                 """
-                SELECT mode, running, alarm, position_valid
+                SELECT mode, running, alarm, position_valid, online
                 FROM em2rs_556_state
                 WHERE device_id = %s
                 """,
@@ -1024,6 +1069,9 @@ def _em2rs_blocks_motion():
     if not row:
         return None
 
+    if not int(row.get("online") or 0):
+        return "driver is offline"
+
     if int(row.get("running") or 0):
         return "driver is running"
 
@@ -1033,12 +1081,14 @@ def _em2rs_blocks_motion():
     if str(row.get("mode") or "MANUAL").upper() == "AUTO":
         return "Auto mode"
 
-    # Platná poloha pri stojacom meniči by master zahodil. Prvý homing nie.
+    # Platná poloha pri stojacom alebo stratenom meniči by master zahodil. Prvý Homing nie.
     max_age_s = (gd20_cfg.get("stability") or {}).get("max_age_s", 10)
     drive_running = _gd20_running_flag(gd20_row, gd20_cfg, max_age_s)
 
-    if int(row.get("position_valid") or 0) and drive_running == 0:
-        return "drive is stopped"
+    if int(row.get("position_valid") or 0) and drive_running != 1:
+        if drive_running == 0:
+            return "drive is stopped"
+        return "drive is offline"
 
     return None
 

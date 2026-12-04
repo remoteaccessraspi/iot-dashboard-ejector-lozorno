@@ -2,7 +2,7 @@ import time
 
 from iot_core.alarms.book import AlarmBook, SqlRepo, drive_fault
 from iot_core.core.config import load_config
-from iot_core.devices.base_device import BaseDevice
+from iot_core.devices.base_device import DB_WRITE_FAILED, BaseDevice
 from datetime import datetime
 
 from iot_core.hmi.session import idle_seconds
@@ -445,7 +445,7 @@ class InvtGd20Device(BaseDevice):
                 db_conn.rollback()
             except Exception:
                 pass
-            return False
+            return DB_WRITE_FAILED
 
         return True
 
@@ -873,10 +873,15 @@ class InvtGd20Device(BaseDevice):
 
         try:
             with db_conn.cursor() as cur:
+                # updated_ts drží čas poslednej dobrej vzorky. Bez tohto by ON UPDATE
+                # posunul stĺpec na prvý výpadok a parkovanie ventilu by meškalo o cyklus.
+                # running ide na 0, inak by HMI po výpadku ukazovalo starý RUN.
                 cur.execute(
                     """
                     UPDATE invt_gd20_state
-                    SET online = 0
+                    SET online = 0,
+                        running = 0,
+                        updated_ts = updated_ts
                     WHERE device_id = %s
                     """,
                     (self.slave_id,),

@@ -52,7 +52,7 @@ hmi:
   service_idle_min: 30
 
 # AI agent karty Setup. Kľúč je v secrets.yaml (openai.api_key).
-# daily_limit je počet otázok na agenta za deň, zápis a Vrátiť sa nerátajú.
+# daily_limit je počet otázok na agenta za deň, zápis a Revert sa nerátajú.
 # Tokeny ani doláre sa tu nepočítajú. Účtovanie číta openai_billing.
 setup_agent:
   enabled: true

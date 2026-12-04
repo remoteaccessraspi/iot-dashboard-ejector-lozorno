@@ -82,6 +82,20 @@ class DatabaseOutageTests(unittest.TestCase):
 
         reconnect.assert_called_once()
 
+    def test_a_database_write_error_is_not_a_lost_link(self):
+
+        device = _Device(result=modbus_master.DB_WRITE_FAILED)
+        book = MagicMock()
+
+        with patch.object(modbus_master, "reconnect_client") as reconnect:
+            modbus_master.service_cycle(
+                [device], object(), _Up(), book, None, frame_delay_s=0,
+            )
+
+        reconnect.assert_not_called()
+        # note_link(...) sa nevolá, takže sa nezvýši fail_streak ani COMM_LOSS.
+        book.note_link.assert_not_called()
+
 
 class _Up:
 

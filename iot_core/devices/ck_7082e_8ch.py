@@ -1,4 +1,4 @@
-from iot_core.devices.base_device import BaseDevice
+from iot_core.devices.base_device import DB_WRITE_FAILED, BaseDevice
 from iot_core.modbus.compat import call_with_fallback
 
 
@@ -146,6 +146,6 @@ class Ck7082e8chDevice(BaseDevice):
                 db_conn.rollback()
             except Exception:
                 pass
-            return False
+            return DB_WRITE_FAILED
 
         return True

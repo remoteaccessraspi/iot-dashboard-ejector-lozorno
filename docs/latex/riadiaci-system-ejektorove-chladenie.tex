@@ -524,8 +524,9 @@ Táto kapitola a kap.~\ref{sec:alarms-ops} zhŕňajú operátorský list
 \texttt{docs/manuals/prevadzka-teploty-tlaky-alarmy.pdf}
 (zdroj: \texttt{prevadzka-teploty-tlaky-alarmy.py}). Cyklus čítania
 mastera je \SI{5}{\second}. Čísla sú v~YAML; po ich zmene
-\texttt{sudo ./restart\_all.sh} (heslá DB a SMTP sa čítajú pri použití
-a reštart nepotrebujú). Setup-Agent vie zmeniť väčšinu limít (kap.~\ref{sec:setup-keys}).
+\texttt{./restart\_all.sh} (skript sám volá sudo; heslá DB a SMTP sa čítajú
+pri použití a reštart nepotrebujú). Setup-Agent vie zmeniť väčšinu limít
+(kap.~\ref{sec:setup-keys}).
 
 \subsection{Príkazy RUN a STOP z~HMI}
 
@@ -712,9 +713,11 @@ stroj sa sám nespustí.
 \subsection{Ventil a zatvorenie}
 
 0\,\% = úplne zatvorený, 100\,\% = úplne otvorený.
-Po každom STOP ide ventil na park \texttt{valve.park\_percent}
-(50\,\%). Do auto dolaďovania sa vráti, až keď menič znova beží a
-regulácia sedí pri žiadanom tlaku.
+Po STOP, poruche meniča alebo výpadku komunikácie
+(\texttt{alarms.comm\_fail\_cycles} cyklov) ide ventil na
+\texttt{valve.park\_percent} (50\,\%), ak má platnú polohu po homingu,
+je bez alarmu a pohyb je ukončený. Do auto dolaďovania sa vráti, až keď
+menič znova beží a regulácia sedí pri žiadanom tlaku.
 
 Prah \texttt{valve.closed\_stop\_percent} (teraz 0\,\%): počas behu, ak
 skutočné otvorenie $\le$ prahu (čerstvá platná poloha), menič dostane

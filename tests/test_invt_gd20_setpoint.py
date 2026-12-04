@@ -371,6 +371,8 @@ class Gd20PartialReadTest(unittest.TestCase):
         upsert.assert_not_called()
         command.assert_not_called()
         self.assertTrue(any("SET online = 0" in sql for sql, _ in conn.log))
+        self.assertTrue(any("running = 0" in sql for sql, _ in conn.log))
+        self.assertTrue(any("updated_ts = updated_ts" in sql for sql, _ in conn.log))
 
     def test_missing_ai2_is_written_empty(self):
 

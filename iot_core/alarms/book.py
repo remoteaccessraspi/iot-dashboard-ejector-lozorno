@@ -345,9 +345,11 @@ class AlarmBook:
             self._cavitation_below_since = None
             return
 
-        age = (now - updated).total_seconds()
+        # Riadok meniča dostáva čas z hodín DB pri zápise, cyklus má čas zo svojho začiatku.
+        # Vzorka z toho istého cyklu preto vyjde o sekundu neskôr a je čerstvá.
+        age = max(0.0, (now - updated).total_seconds())
 
-        if age < 0 or age > self.cavitation_max_age_s:
+        if age > self.cavitation_max_age_s:
             self._cavitation_below_since = None
             return
 
@@ -885,12 +887,13 @@ class AlarmBook:
         if updated is None:
             return False
 
+        # Čas riadku dávajú hodiny DB pri zápise, takže vzorka z tohto cyklu vyjde o sekundu neskôr.
         try:
-            age = (now - updated).total_seconds()
+            age = max(0.0, (now - updated).total_seconds())
         except (TypeError, AttributeError):
             return False
 
-        if age < 0 or age > self.invt_stability_max_age_s:
+        if age > self.invt_stability_max_age_s:
             return False
 
         setpoint = gd20.get("pid_setpoint_kpa")
@@ -918,17 +921,19 @@ class AlarmBook:
         if str(em2rs.get("motion_phase") or "").startswith("HOMING"):
             return False
 
-        updated = em2rs.get("updated_ts")
+        # updated_ts sa pohne len pri zmene riadku, takže stojaci ventil by vyzeral ako stará vzorka.
+        # Čerstvosť dáva čas posledného čítania z histórie em2rs_556.
+        sampled = em2rs.get("sample_ts")
 
-        if updated is None:
+        if sampled is None:
             return False
 
         try:
-            age = (now - updated).total_seconds()
+            age = max(0.0, (now - sampled).total_seconds())
         except (TypeError, AttributeError):
             return False
 
-        if age < 0 or age > self.ready_max_age_s:
+        if age > self.ready_max_age_s:
             return False
 
         steps = em2rs.get("actual_position_steps")
@@ -1559,11 +1564,18 @@ class SqlRepo:
             cur.execute(
                 """
                 SELECT device_id, online, alarm, alarm_text,
-                       actual_position_steps, position_valid, motion_phase, updated_ts
+                       actual_position_steps, position_valid, motion_phase, updated_ts,
+                       (
+                           SELECT ts
+                           FROM em2rs_556
+                           WHERE device_id = %s
+                           ORDER BY id DESC
+                           LIMIT 1
+                       ) AS sample_ts
                 FROM em2rs_556_state
                 WHERE device_id = %s
                 """,
-                (self.em2rs_id,),
+                (self.em2rs_id, self.em2rs_id),
             )
             return cur.fetchone()
 

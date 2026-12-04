@@ -3,6 +3,7 @@ import time
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 from iot_core.core.config import load_config
 from iot_core.devices.em2rs_556 import (
@@ -592,6 +593,18 @@ class Em2rs556DeviceTest(unittest.TestCase):
         self.assertTrue(device.gd20_stable)
         self.assertAlmostEqual(device.gd20_error_kpa, -1.5)
 
+    def test_gd20_running_follows_yaml_running_values(self):
+
+        device = _fresh()
+        now = datetime(2026, 10, 12, 13, 55, 0)
+        device.note_gd20(100, 3, 10, running_values=(9,))
+
+        device._apply_gd20((1, 1, None, None, now, 1), now)
+        self.assertIs(device.gd20_running, False)
+
+        device._apply_gd20((1, 1, None, None, now, 9), now)
+        self.assertIs(device.gd20_running, True)
+
     def test_gd20_loss_counts_from_the_last_good_sample(self):
 
         device = _fresh()
@@ -605,6 +618,27 @@ class Em2rs556DeviceTest(unittest.TestCase):
         self.assertIsNone(device.gd20_running)
 
         device._apply_gd20((0, 1, None, None, last_ok, 0x0001), last_ok + timedelta(seconds=15))
+        self.assertIs(device.gd20_running, False)
+
+    def test_gd20_loss_still_parks_when_offline_refreshes_updated_ts(self):
+
+        # UPDATE online=0 spustí ON UPDATE current_timestamp, takže updated_ts skočí
+        # na čas prvého výpadku. Parkovanie musí ísť od poslednej dobrej vzorky.
+        device = _fresh()
+        last_ok = datetime(2026, 10, 12, 13, 55, 0)
+        device.note_gd20(100, 3, 10, lost_after_s=15)
+        device._apply_gd20((1, 1, 800.0, 800.0, last_ok, 0x0001), last_ok)
+
+        fail1 = last_ok + timedelta(seconds=5)
+        device._apply_gd20((0, 1, None, None, fail1, 0x0001), fail1)
+        self.assertIsNone(device.gd20_running)
+
+        fail2 = last_ok + timedelta(seconds=10)
+        device._apply_gd20((0, 1, None, None, fail1, 0x0001), fail2)
+        self.assertIsNone(device.gd20_running)
+
+        fail3 = last_ok + timedelta(seconds=15)
+        device._apply_gd20((0, 1, None, None, fail1, 0x0001), fail3)
         self.assertIs(device.gd20_running, False)
 
     def test_confirmed_gd20_loss_counts_as_stopped(self):
@@ -685,6 +719,84 @@ class Em2rs556DeviceTest(unittest.TestCase):
         device._poll_motion(client, conn, False, 0)
 
         self.assertEqual(client.writes, [])
+
+    def test_position_queued_while_offline_is_not_taken_after_reconnect(self):
+
+        device = _armed()
+        device.hmi_mode = "MANUAL"
+        device.position_valid = True
+        device.gd20_running = True
+        client = _drive()
+        pending = _ControlConn({"em2rs_position_pct": ("20", "click")})
+
+        with patch.object(device, "_read_snapshot", return_value=None):
+            self.assertFalse(device.execute(client, pending, datetime(2026, 10, 12, 15, 0, 0)))
+
+        self.assertEqual(device.motion_phase, "IDLE")
+        self.assertEqual(device._seen["em2rs_position_pct"], ("click", "20"))
+
+        client.writes.clear()
+        device._poll_motion(client, pending, False, 210)
+
+        self.assertEqual(device.motion_phase, "IDLE")
+        self.assertEqual(client.writes, [])
+
+    def test_position_queued_in_auto_is_not_taken_after_manual(self):
+
+        device = _armed()
+        device.hmi_mode = "AUTO"
+        device.position_valid = True
+        device.gd20_running = True
+        client = _drive()
+        pending = _ControlConn({"em2rs_position_pct": ("20", "click")})
+
+        device._poll_motion(client, pending, False, 210)
+
+        self.assertEqual(device.motion_phase, "IDLE")
+        self.assertEqual(client.writes, [])
+
+        later = _ControlConn({"em2rs_mode": ("MANUAL", "click"), "em2rs_position_pct": ("20", "click")})
+        device._poll_motion(client, later, False, 210)
+
+        self.assertEqual(device.hmi_mode, "MANUAL")
+        self.assertEqual(device.motion_phase, "IDLE")
+        self.assertEqual(client.writes, [])
+        self.assertEqual(device._seen["em2rs_position_pct"], ("click", "20"))
+
+    def test_homing_queued_during_alarm_is_not_taken_after_clear(self):
+
+        device = _armed()
+        device.hmi_mode = "MANUAL"
+        device.position_valid = True
+        device.gd20_running = True
+        device.alarm = True
+        device.alarm_text = "stuck"
+        device.motion_phase = "ALARM"
+        client = _drive()
+        old = datetime(2026, 10, 12, 12, 0, 0)
+        pending = _ControlConn({"em2rs_homing": ("1", old)})
+
+        device._poll_motion(client, pending, False, 210)
+
+        self.assertTrue(device.alarm)
+        self.assertEqual(device.motion_phase, "ALARM")
+        self.assertEqual(client.writes, [])
+
+        clear = _ControlConn({
+            "em2rs_homing": ("1", old),
+            "em2rs_alarm_reset": ("1", old + timedelta(hours=1)),
+        })
+        device._poll_motion(client, clear, False, 210)
+
+        self.assertFalse(device.alarm)
+        self.assertEqual(device.motion_phase, "IDLE")
+
+        client.writes.clear()
+        device._poll_motion(client, _ControlConn({"em2rs_homing": ("1", old)}), False, 210)
+
+        self.assertEqual(device.motion_phase, "IDLE")
+        self.assertEqual(client.writes, [])
+        self.assertEqual(device._seen["em2rs_homing"], (old, "1"))
 
     def test_homing_zeroes_only_after_the_expected_delta(self):
 

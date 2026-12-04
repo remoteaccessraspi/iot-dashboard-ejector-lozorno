@@ -94,7 +94,7 @@ Test overí, že každý kľúč zo zoznamu v YAML existuje, nie je označený N
 ## Zápis
 
 - Zámok súboru (`fcntl`), aby dva klienti nezapisovali naraz.
-- Pred zápisom znova prečítať súbor. Keď stará hodnota nesedí s tým, čo videl zákazník, zápis sa zruší s hláškou „Súbor sa medzitým zmenil“.
+- Pred zápisom znova prečítať súbor. Keď stará hodnota nesedí s tým, čo videl zákazník, zápis sa zruší s hláškou „The file changed in the meantime. Repeat the proposal.“.
 - Zmena sa robí v texte, len hodnota na riadku daného kľúča. Komentáre, poradie a odsadenie ostanú. PyYAML `dump` sa nepoužije, lebo by zmazal komentáre NEAKTÍVNE.
 - Po úprave sa starý aj nový text súboru načíta cez YAML. Musí sa zmeniť presne navrhnutý kľúč a nič iné. Inak sa nezapíše.
 - Zápis cez dočasný súbor a `os.replace`, aby výpadok napájania nenechal polovičný YAML.
@@ -107,7 +107,7 @@ Karta má zoznam posledných zmien s tlačidlom **Revert**. Vrátenie ide tou is
 
 Python vie z kľúča, či zmena potrebuje reštart `iot-master`, `iot-dashboard` a `iot-db-archive`. Karta drží banner, kým beží proces starší ako posledný zápis do súborov konfigurácie.
 
-Tlačidlo **Restart** v banneri je povolené len keď menič stojí. Backend stav overí znova tesne pred reštartom. Sudoers `systemd/sudoers-iot-ejector` už dovoľuje tieto reštarty bez hesla. Dashboard reštartuje sám seba posledný, odpojeným procesom, a stránka sa po návrate služby obnoví.
+Tlačidlo **Restart** v banneri je povolené len keď menič stojí. Backend stav overí znova tesne pred reštartom. Sudoers `systemd/sudoers-iot-ejector` už dovoľuje tieto reštarty bez hesla. Dashboard reštartuje sám seba posledný cez daemon vlákno po krátkom oneskorení, aby HTTP odpoveď stihla odísť, a stránka sa po návrate služby obnoví.
 
 ## Model a náklady
 
@@ -120,16 +120,16 @@ Tlačidlo **Restart** v banneri je povolené len keď menič stojí. Backend sta
 
 ## Chyby
 
-Každá chyba končí slovenskou hláškou v karte a žiadnym zápisom.
+Každá chyba končí anglickou hláškou z `iot_core/setup/agent.py` v karte a žiadnym zápisom.
 
 | Situácia | Hláška |
 |----------|--------|
-| chýba `openai.api_key` | Agent nie je nastavený, chýba kľúč. |
-| bez internetu, timeout | Agent je nedostupný. Skúste neskôr. |
-| 401 | Kľúč OpenAI neplatí. |
-| 429, `credit_balance_exhausted` | Kredit OpenAI je minutý. |
-| denný limit | Dnešný limit požiadaviek je vyčerpaný. |
-| neplatný JSON od modelu | Agent odpovedal nezrozumiteľne. Skúste vetu inak. |
+| chýba `openai.api_key` | The agent is not configured. The key is missing. |
+| bez internetu, timeout | The agent is unavailable. Try later. |
+| 401 | The OpenAI key is not valid. |
+| 429, `credit_balance_exhausted` / quota | The OpenAI credit is used up. |
+| denný limit | Today's request limit is used up. |
+| neplatný JSON od modelu | The agent replied unclearly. Try another sentence. |
 | kľúč mimo zoznamu | ten kľúč z návrhu vypadne a karta to povie |
 
 Karta bez agenta ostáva použiteľná: zoznam zmien a Revert fungujú aj offline.
@@ -137,7 +137,7 @@ Karta bez agenta ostáva použiteľná: zoznam zmien a Revert fungujú aj offlin
 ## Bezpečnosť
 
 - Kľúč OpenAI sa číta len v backende a nikdy nejde do prehliadača ani do logu.
-- Do modelu ide len `pravidla.md`, hodnoty povolených kľúčov, stav meniča a text zákazníka. Žiadne heslá, `secrets.yaml`, databáza ani registre.
+- Do modelu idú `pravidla.md`, hodnoty povolených kľúčov, stav meniča, úryvky manuálov, kapitoly z LaTeX-u, správa z `program.py`, história rozhovoru a text zákazníka (krok 2). Žiadne heslá, `secrets.yaml`, databáza ani registre.
 - Model nevolí súbor. Cesta sa berie len zo zoznamu kľúčov.
 - Veta zákazníka má najviac 1000 znakov.
 - Odpoveď modelu sa v prehliadači vkladá ako text, nie HTML.
@@ -166,10 +166,10 @@ Po implementácii sa v `pravidla.md` zmaže veta „Kým ten krok v karte nie je
 4. „Zavri ventil“ odmietne, je to povel obsluhy, nie kritérium.
 5. `hold_s` 900 s ukáže návrh s červeným druhým potvrdením.
 6. `stop_hold_s` väčší ako `hold_s` Python zamietne aj keby ho model navrhol.
-7. Ručná úprava súboru medzi návrhom a Súhlasom zruší zápis.
+7. Ručná úprava súboru medzi návrhom a Accept zruší zápis.
 8. Po zápise ostanú v súbore všetky komentáre a `git diff` ukáže jeden zmenený riadok.
-9. Bez internetu karta povie, že agent je nedostupný, a zoznam zmien funguje.
-10. Vrátiť obnoví pôvodnú hodnotu a zapíše záznam.
+9. Bez internetu karta povie „The agent is unavailable. Try later.“ a zoznam zmien funguje.
+10. Revert obnoví pôvodnú hodnotu a zapíše záznam.
 
 ## Rozhodnuté
 
