@@ -26,6 +26,7 @@ class Key:
     soft: tuple = None
     hard: tuple = None
     label: str = ""
+    step: float = None
 
     @property
     def restart(self):
@@ -33,9 +34,9 @@ class Key:
         return self.file != EMAILS
 
 
-def _k(key, file, path, type, soft=None, hard=None, label=""):
+def _k(key, file, path, type, soft=None, hard=None, label="", step=None):
 
-    return Key(key, file, tuple(path.split(".")), type, soft, hard, label)
+    return Key(key, file, tuple(path.split(".")), type, soft, hard, label, step)
 
 
 KEYS = {k.key: k for k in (
@@ -52,6 +53,8 @@ KEYS = {k.key: k for k in (
     _k("cavitation.min_kpa", GD20, "invt_gd20.cavitation.min_kpa", "float", (200, 1400), (0, 1500), "AI2 threshold, kPa"),
     _k("cavitation.confirm_s", GD20, "invt_gd20.cavitation.confirm_s", "int", (5, 120), (1, 3600), "cavitation confirm, s"),
     _k("cavitation.frequency_limit_hz", GD20, "invt_gd20.cavitation.frequency_limit_hz", "float", (20, 50), (1, 100), "cavitation frequency, Hz"),
+    _k("drive.acceleration_s", GD20, "invt_gd20.parameters.acceleration_time.required_value", "float", (1, 60), (0, 3600), "ramp up P00.11, s", step=0.1),
+    _k("drive.deceleration_s", GD20, "invt_gd20.parameters.deceleration_time.required_value", "float", (1, 60), (0, 3600), "ramp down P00.12, s", step=0.1),
     _k("alarms.loop_low_ma", COMMON, "alarms.loop_low_ma", "float", (0, 4), (0, 4), "loop low limit, mA"),
     _k("alarms.loop_high_ma", COMMON, "alarms.loop_high_ma", "float", (15, 25), (15, 25), "loop high limit, mA"),
     _k("alarms.loop_max_age_s", COMMON, "alarms.loop_max_age_s", "int", (5, 60), (1, 600), "loop sample age, s"),
@@ -182,7 +185,21 @@ def normalize(item, value):
     if item.type == "percent_or_na" and isinstance(value, str) and value.strip().lower() == "na":
         return "na"
 
-    return _number(value, item)
+    return _on_step(item, _number(value, item))
+
+
+def _on_step(item, value):
+
+    if not item.step:
+        return value
+
+    units = value / float(item.step)
+    nearest = round(units)
+
+    if abs(units - nearest) > 1e-6:
+        raise InvalidValue(f"{item.key}: step is {item.step}")
+
+    return round(nearest * float(item.step), 10)
 
 
 def _outside(value, bounds):

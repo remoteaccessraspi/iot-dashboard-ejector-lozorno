@@ -208,8 +208,10 @@ def _gd20_lines(cfg):
         spec = parameters.get(key) or {}
         label = spec.get("parameter") or key
         value = spec.get("required_value")
+        unit = spec.get("unit")
+        shown = _comma(value) if not unit else f"{_comma(value)} {unit}"
         when = "len keď menič stojí" if key in stop_only else "aj keď menič beží"
-        lines.append(f"- {label} = {value}, {when}. {_gd20_meaning(label, value)}")
+        lines.append(f"- {label} = {shown}, {when}. {_gd20_meaning(label, value)}")
 
     for key, spec in parameters.items():
         if key in written or not isinstance(spec, dict) or "required_value" not in spec:
@@ -225,6 +227,12 @@ def _gd20_lines(cfg):
 
 
 def _gd20_meaning(label, value):
+
+    if label == "P00.11":
+        return "Zapísaná hodnota času rozbehu z 0 Hz na maximálnu frekvenciu P00.03, nie dovolený rozsah."
+
+    if label == "P00.12":
+        return "Zapísaná hodnota času dobehu z maximálnej frekvencie P00.03 na 0 Hz, nie dovolený rozsah."
 
     if label == "P00.01" and value == 2:
         return "Príkaz chodu ide z komunikácie."

@@ -9,10 +9,25 @@ from unittest.mock import patch
 
 from iot_core.setup import agent, services
 from iot_core.setup.manuals import excerpts
-from iot_core.setup.keys import read_values
+from iot_core.setup.keys import EM2RS, GD20, read_values
+from iot_core.setup.yaml_edit import edit_text
 from iot_core.setup.program import code_sheet, program_sheet, runtime_sheet
+from iot_core.setup.system_doc import excerpts as system_excerpts
 
 ROOT = Path(__file__).resolve().parents[1]
+
+# Kľúče, ktoré zákazník mení cez Setup. Test nesmie závisieť od ich živej hodnoty.
+PINNED = {
+    "start.hold_s": 120,
+    "start.stop_hold_s": 15,
+    "channels.t3.ready_min": 80,
+    "channels.t3.ready_hyst": 1,
+    "recipients": ["service@example.com"],
+}
+RAMP = {
+    "invt_gd20.parameters.acceleration_time.required_value": 5.0,
+    "invt_gd20.parameters.deceleration_time.required_value": 5.0,
+}
 
 
 class _Client:
@@ -36,7 +51,7 @@ class SetupAgentTest(unittest.TestCase):
     def setUp(self):
 
         self.var = Path(tempfile.mkdtemp())
-        self.values = read_values(ROOT)
+        self.values = {**read_values(ROOT), **PINNED}
         self.secrets = patch.object(agent, "load_openai_secrets", return_value={"api_key": "test"})
         self.secrets.start()
 
@@ -170,6 +185,34 @@ class SetupAgentTest(unittest.TestCase):
         self.assertIn("absolútna poloha", text)
         self.assertNotIn("mechanický predpoklad", text)
 
+    def test_system_description_answers_behavior_and_hides_access(self):
+
+        text = system_excerpts("kedy system sam zastavi pri kavitacii")
+
+        self.assertIn("Kavitácia", text)
+        self.assertIn("p_gen_prim_from_frq", text)
+        self.assertIn("750", text)
+        self.assertNotIn("0x", text)
+        self.assertNotIn("password", text.lower())
+        self.assertNotIn("100.126", text)
+        self.assertNotIn("dbeaver", text.lower())
+        self.assertNotIn("@", text)
+
+    def test_system_description_ignores_an_unrelated_sentence(self):
+
+        self.assertEqual(system_excerpts("abcdef xyzzy"), "")
+
+    def test_behavior_question_reaches_the_model(self):
+
+        _, client = self._ask(
+            {"reply": "x", "understood": "", "question": True, "changes": []},
+            text="kedy system sam zastavi pri kavitacii",
+        )
+        sent = "\n".join(item["content"] for item in client.sent["messages"])
+
+        self.assertIn("Opis riadiaceho systému", sent)
+        self.assertNotIn("password", sent.lower())
+
     def test_criteria_sentence_attaches_no_manual(self):
 
         self.assertEqual(excerpts("hystereza generatora 2 stupne"), "")
@@ -192,12 +235,25 @@ class SetupAgentTest(unittest.TestCase):
 
     def test_code_sheet_says_what_the_master_writes(self):
 
-        text = code_sheet()
+        root = self.var / "root"
+
+        for name in (EM2RS, GD20):
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / name, root / name)
+
+        doc = (root / GD20).read_text(encoding="utf-8")
+        for path, value in RAMP.items():
+            doc = edit_text(doc, tuple(path.split(".")), value)
+        (root / GD20).write_text(doc, encoding="utf-8")
+
+        text = code_sheet(root)
 
         self.assertIn("Pr0.00 = 200 pulzov na otáčku", text)
         self.assertIn("Pr5.00 = 0,8 A (slovo 8)", text)
         self.assertIn("absolútna poloha", text)
         self.assertIn("P00.01 = 2, len keď menič stojí", text)
+        self.assertIn("P00.11 = 5 s, aj keď menič beží", text)
+        self.assertIn("P00.12 = 5 s, aj keď menič beží", text)
         self.assertIn("P00.06 required_value 7 master nezapisuje ani nečíta", text)
         self.assertIn("pressure_interlock", text)
         self.assertIn("pid_defaults", text)

@@ -20,6 +20,25 @@ SAMPLE = {
     "text": "Temp \"A\"",
 }
 
+# Kľúče, ktoré zákazník mení cez Setup. Test nesmie závisieť od ich živej hodnoty.
+PINNED = {
+    "start.hold_s": 120,
+    "start.stop_hold_s": 15,
+    "channels.t6.ready_max": 28,
+    "channels.t6.ready_max_stable": 30,
+    "channels.t6.ready_hyst": 1,
+    "valve.closed_stop_percent": 0,
+    "drive.acceleration_s": 5.0,
+    "drive.deceleration_s": 5.0,
+    "card.ck_3083es_8ch": "CK-3083ES_8CH",
+    "card.ck_7082e_8ch": "CK-7082E_8CH",
+    "card.invt_gd20": "INVT GD20",
+    "card.em2rs_556": "EM2RS-556",
+    "channels.t1.label": "t_evap_in",
+    "channels.t3.label": "t_gen_in",
+    "channels.p4.label": "condenser_flow",
+}
+
 
 def _copy_config(target):
 
@@ -154,13 +173,42 @@ class SetupCheckTest(unittest.TestCase):
 
     def setUp(self):
 
-        self.values = read_values(ROOT)
+        self.values = {**read_values(ROOT), **PINNED}
 
     def test_unknown_key_is_refused(self):
 
         accepted, errors, _ = check([{"key": "modbus.baudrate", "new": 19200}], self.values)
 
         self.assertEqual(accepted, {})
+        self.assertTrue(errors)
+
+    def test_ramp_times_follow_the_drive_range_and_step(self):
+
+        accepted, errors, confirm = check(
+            [{"key": "drive.acceleration_s", "new": "10,5"}],
+            self.values,
+        )
+        self.assertEqual(errors, [])
+        self.assertEqual(accepted, {"drive.acceleration_s": 10.5})
+        self.assertEqual(confirm, [])
+
+        accepted, errors, confirm = check(
+            [{"key": "drive.deceleration_s", "new": 0.5}],
+            self.values,
+        )
+        self.assertEqual(errors, [])
+        self.assertEqual(accepted, {"drive.deceleration_s": 0.5})
+        self.assertEqual(confirm, ["drive.deceleration_s"])
+
+        accepted, errors, _ = check([{"key": "drive.acceleration_s", "new": 12}], self.values)
+        self.assertEqual(errors, [])
+        self.assertIsInstance(accepted["drive.acceleration_s"], float)
+        self.assertEqual(yaml_edit.render(accepted["drive.acceleration_s"]), "12.0")
+
+        _, errors, _ = check([{"key": "drive.acceleration_s", "new": 5.05}], self.values)
+        self.assertTrue(any("step" in error for error in errors))
+
+        _, errors, _ = check([{"key": "drive.acceleration_s", "new": 3601}], self.values)
         self.assertTrue(errors)
 
     def test_hard_limit_refuses_and_soft_limit_asks(self):

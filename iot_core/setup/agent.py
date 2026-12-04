@@ -6,6 +6,7 @@ from iot_core.core.config import load_openai_secrets
 from iot_core.setup.keys import KEYS, ROOT, check, edges
 from iot_core.setup.manuals import excerpts as manual_excerpts
 from iot_core.setup.program import program_sheet
+from iot_core.setup.system_doc import excerpts as system_excerpts
 
 MANUAL_PATH = ROOT / "docs/agent/pravidla.md"
 MAX_TEXT = 1000
@@ -32,7 +33,9 @@ Odpovedáš len JSON objektom podľa schémy:
 
 Starú hodnotu, hrany ani potrebu reštartu do `changes` nepíš. Karta ich vypočíta a ukáže sama.
 Keď nič nemeníš, `changes` je prázdny zoznam. Pri odmietnutí je `changes` prázdne.
-Nenavrhuj kľúč, ktorého nová hodnota sa rovná súčasnej.
+Súčasná hodnota je len riadok v správe Aktuálne hodnoty. Číslo v tabuľke snímky ani v manuáli zariadenia ňou nie je.
+Nenavrhuj kľúč, ktorého nová hodnota sa rovná tejto súčasnej hodnote.
+Keď zákazník žiada iné číslo, `changes` musí obsahovať ten kľúč a novú hodnotu. Veta „navrhujem“ v `reply` s prázdnym `changes` je chyba.
 V `reply` nikdy netvrď, že je zmena urobená. Zapíše ju až zákazník tlačidlom Accept.
 """
 
@@ -103,6 +106,11 @@ def build_messages(text, history, values, drive):
 
     if manuals:
         messages.append({"role": "system", "content": manuals})
+
+    system = system_excerpts(text)
+
+    if system:
+        messages.append({"role": "system", "content": system})
 
     messages.append({"role": "system", "content": program_sheet()})
 

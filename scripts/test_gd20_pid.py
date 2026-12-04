@@ -18,6 +18,8 @@ from iot_core.modbus.compat import call_with_fallback
 PARAM_CODES = (
     "P00.01",
     "P00.06",
+    "P00.11",
+    "P00.12",
     "P01.21",
     "P05.04",
     "P05.10",
@@ -223,9 +225,13 @@ def main():
             line += f" ({meaning})"
 
         if "required_value" in reg:
-            required = int(reg["required_value"])
-            mark = "MATCH" if int(raw) == required else "DIFF"
-            line += f" | required {required} {mark}"
+            scale = float(reg["scale"]) if "scale" in reg else 1.0
+            expected = int(round(float(reg["required_value"]) / scale))
+            mark = "MATCH" if int(raw) == expected else "DIFF"
+            shown = reg["required_value"]
+            if "unit" in reg:
+                shown = f"{shown} {reg['unit']}"
+            line += f" | required {shown} {mark}"
 
         print(line)
 

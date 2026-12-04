@@ -93,8 +93,8 @@ def excerpts(question, limit=3, max_chars=9000):
 
     return (
         "Podklady z manuálov zariadení, ktoré sú na tejto zbernici. "
-        "Odpovedaj len z nich a z tabuľky Zapojenie. Čo v nich nie je, povedz a nevymýšľaj, "
-        "najmä nie sled tlačidiel na paneli.\n"
+        "Odpovedaj z nich, z tabuľky Zapojenie a z opisu systému, ak je priložený. "
+        "Čo v nich nie je, povedz a nevymýšľaj, najmä nie sled tlačidiel na paneli.\n"
         "Vysvetlenie nie je návrh, takže changes nechaj prázdne.\n"
         "Parameter meniča Pxx.yy uviesť smieš. Adresu registra a funkčný kód nie.\n"
         "Svorky tejto inštalácie ber z tabuľky Zapojenie, nie prepočtom z všeobecného manuálu.\n\n"

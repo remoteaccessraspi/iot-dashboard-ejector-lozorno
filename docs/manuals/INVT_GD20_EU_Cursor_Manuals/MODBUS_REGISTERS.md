@@ -53,7 +53,7 @@ Hodnota 2 je v stavovej tabuľke napísaná druhýkrát ako „Forward running�
 
 ## Parametre, ktoré má YAML (skupiny P00, P01, P05, P09, P14)
 
-Adresy sú podľa pravidla z kapitoly 7.4.1. Pri štarte mastera sa zapisujú len štyri parametre zo `setup.parameters`, a len keď sa od meniča líšia. P00.01 a P05.04 sa zapíšu, až keď menič stojí.
+Adresy sú podľa pravidla z kapitoly 7.4.1. Pri štarte mastera sa zapisujú len parametre zo `setup.parameters`, a len keď sa od meniča líšia. P00.01 a P05.04 sa zapíšu, až keď menič stojí. P00.11 a P00.12 sa dajú zapísať aj za chodu. `required_value` je v jednotke parametra: pri `scale` 0,1 je 5,0 s slovo 50.
 
 | Parameter | Adresa | PDF | YAML `required_value` | Program |
 |---|---|---|---|---|
@@ -62,8 +62,8 @@ Adresy sú podľa pravidla z kapitoly 7.4.1. Pri štarte mastera sa zapisujú le
 | P00.04 | `0x0004` | horný limit frekvencie, 0,01 Hz | — | nezapisuje |
 | P00.05 | `0x0005` | dolný limit frekvencie, 0,01 Hz | — | nezapisuje |
 | P00.06 | `0x0006` | zdroj frekvencie A; `7` = procesný PID (str. 40) | 7 | nečíta ani nezapisuje; sedmička v YAML je len očakávaná hodnota |
-| P00.11 | `0x000B` | rozbeh, 0,0–3600,0 s | — | nezapisuje |
-| P00.12 | `0x000C` | dobeh, 0,0–3600,0 s | — | nezapisuje |
+| P00.11 | `0x000B` | rozbeh, limit 0,0–3600,0 s, krok 0,1 s | číslo z YAML, nie limit | zápis pri štarte, aj za chodu |
+| P00.12 | `0x000C` | dobeh, limit 0,0–3600,0 s, krok 0,1 s | číslo z YAML, nie limit | zápis pri štarte, aj za chodu |
 | P01.21 | `0x0115` | reštart po výpadku; `0` vypnutý, `1` zapnutý (str. 50) | 0 | zápis pri štarte |
 | P05.04 | `0x0504` | funkcia S4; `6` = voľný dobeh (str. 62) | 6 | zápis pri štarte, len keď menič stojí |
 | P05.10 | `0x050A` | polarita vstupov; bit3 = S4, `1` = obrátená logika (str. 64) | 8 | zápis pri štarte |

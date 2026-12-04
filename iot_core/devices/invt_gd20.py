@@ -105,6 +105,40 @@ def gd20_is_running(status_code, running_values=(1, 2)):
     return code in {int(value) for value in running_values}
 
 
+def gd20_setup_word(spec):
+
+    """required_value je v jednotke parametra. scale 0,1 s znamená slovo 10 na 1 s."""
+
+    if not isinstance(spec, dict) or "address" not in spec or "required_value" not in spec:
+        return None, "missing required_value"
+
+    try:
+        scale = float(spec.get("scale", 1))
+        value = float(spec["required_value"])
+    except (TypeError, ValueError):
+        return None, "invalid required_value"
+
+    if scale <= 0:
+        return None, "invalid scale"
+
+    try:
+        if "min" in spec and value < float(spec["min"]):
+            return None, "below minimum"
+
+        if "max" in spec and value > float(spec["max"]):
+            return None, "above maximum"
+    except (TypeError, ValueError):
+        return None, "invalid range"
+
+    raw = value / scale
+    word = int(round(raw))
+
+    if abs(raw - word) > 1e-6 or word < 0 or word > 0xFFFF:
+        return None, "not a register step"
+
+    return word, None
+
+
 def gd20_setup_items(device_cfg):
 
     setup = (device_cfg or {}).get("setup") or {}
@@ -117,26 +151,16 @@ def gd20_setup_items(device_cfg):
     items = []
 
     for key in setup.get("parameters") or []:
-        spec = parameters.get(key)
-
-        if not isinstance(spec, dict) or "address" not in spec or "required_value" not in spec:
-            items.append({
-                "key": key,
-                "parameter": key,
-                "address": None,
-                "expected": None,
-                "stop_only": key in stop_only,
-                "error": "missing required_value",
-            })
-            continue
+        spec = parameters.get(key) or {}
+        word, error = gd20_setup_word(spec)
 
         items.append({
             "key": key,
             "parameter": spec.get("parameter") or key,
-            "address": int(spec["address"]),
-            "expected": int(spec["required_value"]),
+            "address": None if error else int(spec["address"]),
+            "expected": word,
             "stop_only": key in stop_only,
-            "error": None,
+            "error": error,
         })
 
     return items

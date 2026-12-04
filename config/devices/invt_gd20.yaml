@@ -53,11 +53,14 @@ invt_gd20:
   # P00.01 a P05.04 menič prijme len keď stojí. Bežiaci motor sa kvôli setupu nezastavuje;
   # tieto dva sa doplnia pri prvom STOP.
   # Polarita S4 je pred funkciou S4, aby zopnutý rozpínací kontakt nespustil dobeh.
+  # P00.11 a P00.12 sú sekundy z 0 Hz na P00.03 a späť. Dajú sa zapísať aj za chodu.
   setup:
     enabled: true
     parameters:
       - restart_after_power_off
       - input_terminal_polarity
+      - acceleration_time
+      - deceleration_time
       - run_command_source
       - s4_terminal_function
     stop_only:
@@ -302,6 +305,9 @@ invt_gd20:
       access: "read_write"
       scale: 0.1
       unit: "s"
+      min: 0.0
+      max: 3600.0
+      required_value: 5.0
 
     deceleration_time:
       alias: "deceleration_time_s"
@@ -310,6 +316,9 @@ invt_gd20:
       access: "read_write"
       scale: 0.1
       unit: "s"
+      min: 0.0
+      max: 3600.0
+      required_value: 5.0
 
     pid_reference_source:
       alias: "pid_reference_source"

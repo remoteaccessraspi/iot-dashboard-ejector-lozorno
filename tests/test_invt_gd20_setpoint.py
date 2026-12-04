@@ -266,6 +266,8 @@ class Gd20SetupTest(unittest.TestCase):
             [
                 ("P01.21", 0, False),
                 ("P05.10", 8, False),
+                ("P00.11", 50, False),
+                ("P00.12", 50, False),
                 ("P00.01", 2, True),
                 ("P05.04", 6, True),
             ],
@@ -277,6 +279,8 @@ class Gd20SetupTest(unittest.TestCase):
             0x2100: 3,
             0x0115: 1,
             0x050A: 0,
+            0x000B: 100,
+            0x000C: 50,
             0x0001: 2,
             0x0504: 0,
             0x0006: 0,
@@ -284,17 +288,28 @@ class Gd20SetupTest(unittest.TestCase):
 
         results = self.device.apply_setup(bus, frame_delay_s=0)
 
-        self.assertEqual(bus.writes, [(0x0115, 0, 100), (0x050A, 8, 100), (0x0504, 6, 100)])
+        self.assertEqual(
+            bus.writes,
+            [(0x0115, 0, 100), (0x050A, 8, 100), (0x000B, 50, 100), (0x0504, 6, 100)],
+        )
         self.assertEqual(
             [item["action"] for item in results],
-            ["WROTE", "WROTE", "SKIP", "WROTE"],
+            ["WROTE", "WROTE", "WROTE", "SKIP", "SKIP", "WROTE"],
         )
         self.assertTrue(self.device._setup_done)
         self.assertNotIn(0x0006, [address for address, _value, _slave in bus.writes])
 
     def test_setup_skips_a_matching_drive(self):
 
-        bus = _SetupBus({0x2100: 3, 0x0115: 0, 0x050A: 8, 0x0001: 2, 0x0504: 6})
+        bus = _SetupBus({
+            0x2100: 3,
+            0x0115: 0,
+            0x050A: 8,
+            0x000B: 50,
+            0x000C: 50,
+            0x0001: 2,
+            0x0504: 6,
+        })
 
         results = self.device.apply_setup(bus, frame_delay_s=0)
 
@@ -307,12 +322,23 @@ class Gd20SetupTest(unittest.TestCase):
 
     def test_stop_only_parameters_wait_until_the_drive_stops(self):
 
-        bus = _SetupBus({0x2100: 1, 0x0115: 0, 0x050A: 0, 0x0001: 0, 0x0504: 0})
+        bus = _SetupBus({
+            0x2100: 1,
+            0x0115: 0,
+            0x050A: 0,
+            0x000B: 0,
+            0x000C: 50,
+            0x0001: 0,
+            0x0504: 0,
+        })
 
         running = self.device.apply_setup(bus, frame_delay_s=0, running=1)
 
-        self.assertEqual(bus.writes, [(0x050A, 8, 100)])
-        self.assertEqual([item["action"] for item in running], ["SKIP", "WROTE", "DEFER", "DEFER"])
+        self.assertEqual(bus.writes, [(0x050A, 8, 100), (0x000B, 50, 100)])
+        self.assertEqual(
+            [item["action"] for item in running],
+            ["SKIP", "WROTE", "WROTE", "SKIP", "DEFER", "DEFER"],
+        )
         self.assertFalse(self.device._setup_done)
 
         bus.words[0x2100] = 3
@@ -320,9 +346,12 @@ class Gd20SetupTest(unittest.TestCase):
 
         self.assertEqual(
             bus.writes,
-            [(0x050A, 8, 100), (0x0001, 2, 100), (0x0504, 6, 100)],
+            [(0x050A, 8, 100), (0x000B, 50, 100), (0x0001, 2, 100), (0x0504, 6, 100)],
         )
-        self.assertEqual([item["action"] for item in stopped], ["SKIP", "SKIP", "WROTE", "WROTE"])
+        self.assertEqual(
+            [item["action"] for item in stopped],
+            ["SKIP", "SKIP", "SKIP", "SKIP", "WROTE", "WROTE"],
+        )
         self.assertTrue(self.device._setup_done)
 
 

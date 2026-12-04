@@ -22,6 +22,7 @@ Agent sa riadi manuálom `docs/agent/pravidla.md`. Toto zadanie popisuje kartu, 
    - systémová správa: celý `pravidla.md`
    - druhá systémová správa: aktuálne hodnoty všetkých povolených kľúčov priamo zo súborov na disku (nie z cache procesu) a stav meniča (beží / stojí)
    - úryvky manuálov nainštalovaných zariadení, keď sa otázka s nimi prekrýva
+   - kapitoly z `docs/latex/riadiaci-system-ejektorove-chladenie.tex`, keď sa otázka týka správania alebo nastavenia; heslá a vzdialené pripojenie sa neposielajú
    - správa z `iot_core/setup/program.py`: čo master pri štarte zapíše alebo len číta, ktoré YAML Python neberie, a posledná vzorka meniča a budiča z journalu `iot-master`
    - história rozhovoru z tejto relácie
    - veta zákazníka
