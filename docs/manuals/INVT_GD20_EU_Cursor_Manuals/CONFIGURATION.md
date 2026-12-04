@@ -1,6 +1,6 @@
 # Komunikácia a konfigurácia
 
-Zdroj: INVT V1.9, `docs/GD20-EU VFD Manual _V1.9.pdf`. Skupina P14 je na stranách 100–102, P00.01 na strane 37, P05.04 a P05.10 na stranách 62 a 64, P01.21 na strane 50. Čísla strán sú strany PDF súboru.
+Zdroj: INVT V1.9, `docs/manuals/GD20-EU VFD Manual _V1.9.pdf`. Skupina P14 je na stranách 100–102, P00.01 na strane 37, P05.04 a P05.10 na stranách 62 a 64, P01.21 na strane 50. Čísla strán sú strany PDF súboru.
 
 | Parameter | Adresa | PDF |
 |---|---|---|

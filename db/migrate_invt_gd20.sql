@@ -1,6 +1,8 @@
 -- Idempotentná migrácia INVT GD20 pre databázu ejector.
--- Vytvorí iba invt_gd20_state a invt_gd20.
--- Nemení a nemaže existujúce tabuľky ani ich dáta.
+-- Vytvorí invt_gd20_state a invt_gd20, doplní chýbajúce stĺpce a vloží
+-- predvolený riadok stavu. Iné tabuľky nemení.
+-- Pozor: zo starších inštalácií odstráni stĺpec ai2_value v oboch tabuľkách
+-- aj s jeho historickými hodnotami (AI2 je dnes v ai2_kpa).
 -- Bezpečné spustiť opakovane.
 
 CREATE TABLE IF NOT EXISTS invt_gd20_state (

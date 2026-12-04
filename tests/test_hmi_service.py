@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 import tempfile
 import time
 import unittest
@@ -401,7 +402,7 @@ class HmiRouteTests(unittest.TestCase):
         self.assertIn("Close service", home.text)
         self.assertIn(">RUN</button>", home.text)
         self.assertIn("home-actions-service", home.text)
-        self.assertIn("home.js?v=channel-label", home.text)
+        self.assertIn(f"home.js?v={dashboard.static_version('js/home.js')}", home.text)
         self.assertNotIn('id="serviceOpen"', home.text)
         self.assertIn('data-show-ack="1"', home.text)
         gd20 = self.client.get("/gd20", follow_redirects=False)
@@ -570,6 +571,28 @@ class HmiRouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 409)
         self.assertEqual(response.json()["detail"], "external stop is active")
         self.assertFalse(any(params and params[0] == "gd20_run" for _sql, params in conn.calls))
+
+
+class StaticVersionTests(unittest.TestCase):
+
+    def test_templates_use_the_derived_version(self):
+
+        for path in (Path(dashboard.BASE_DIR) / "templates").glob("*.html"):
+            text = path.read_text(encoding="utf-8")
+            with self.subTest(template=path.name):
+                self.assertNotRegex(text, r"\?v=[A-Za-z0-9_-]")
+
+    def test_version_follows_the_file(self):
+
+        with tempfile.TemporaryDirectory() as tmp:
+            asset = Path(tmp) / "a.js"
+            asset.write_text("1", encoding="utf-8")
+            first = dashboard.static_version("a.js", root=tmp)
+            stamp = asset.stat().st_mtime_ns + 1_000_000_000
+            os.utime(asset, ns=(stamp, stamp))
+
+            self.assertNotEqual(dashboard.static_version("a.js", root=tmp), first)
+            self.assertEqual(dashboard.static_version("missing.js", root=tmp), "0")
 
 
 class _CommandCursor:

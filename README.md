@@ -209,7 +209,6 @@ Recipients live in `config/emails.yaml`. `openai.api_key` in the same secrets
 file is used by the Setup-Agent and Assistant cards in the HMI. The master does not
 import `openai`.
 `docs/OPENAI.md` describes the Platform account and does not hold the key.
-`images/openai_wireframe.py`, named in that note, is not in this repository.
 
 The `EJECTOR_DB_*` variables apply in full to `database`. `database_hot` and
 `database_archive`, used by archive sync, take only `EJECTOR_DB_USER` and

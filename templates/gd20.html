@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <title>IOT HMI - {{ card_alias("invt_gd20") }}</title>
-  <link rel="stylesheet" href="{{ request.url_for('static', path='css/style.css') }}?v=service-run-label">
+  <link rel="stylesheet" href="{{ request.url_for('static', path='css/style.css') }}?v={{ static_version('css/style.css') }}">
 </head>
 <body>
 
@@ -45,7 +45,7 @@ const GD20_SETPOINT_MIN = {{ setpoint_min }};
 const GD20_SETPOINT_MAX = {{ setpoint_max }};
 </script>
 
-<script src="{{ request.url_for('static', path='js/main.js') }}?v=service-run-label"></script>
+<script src="{{ request.url_for('static', path='js/main.js') }}?v={{ static_version('js/main.js') }}"></script>
 
 </body>
 </html>

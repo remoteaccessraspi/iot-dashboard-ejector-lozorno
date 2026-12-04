@@ -221,12 +221,12 @@ Kľúč `alias` na začiatku súboru zariadenia je len text v hornej navigácii 
 
 | Kľúč karty | Zariadenie | Snímka |
 |------------|------------|--------|
-| `card.ck_3083es_8ch` | teploty, CK-3083ES | CK-3083ES_8CH |
-| `card.ck_7082e_8ch` | prúdové slučky a tlaky, CK-7082E | CK-7082E_8CH |
+| `card.ck_3083es_8ch` | teploty, CK-3083ES | Temp |
+| `card.ck_7082e_8ch` | prúdové slučky a tlaky, CK-7082E | Loop |
 | `card.invt_gd20` | menič čerpadla | INVT GD20 |
-| `card.em2rs_556` | expanzný ventil | EM2RS-556 |
+| `card.em2rs_556` | expanzný ventil | Step-Driver |
 
-„Kartu CK_3083_8CH premenuj na Temp“ je návrh `card.ck_3083es_8ch` = `Temp`. Názov má 1 až 24 znakov, nesmie byť prázdny, `NA` ani obsahovať `#`. Dve karty nesmú mať rovnaký názov. Hlavná karta Main a karty Graph, Assistant a Setup-Agent sa nepremenúvajú. Nový názov sa ukáže po reštarte.
+„Kartu Temp premenuj na Teploty“ je návrh `card.ck_3083es_8ch` = `Teploty`. Kartu hľadaj podľa zariadenia alebo podľa súčasného názvu zo správy s hodnotami. Názov má 1 až 24 znakov, nesmie byť prázdny, `NA` ani obsahovať `#`. Dve karty nesmú mať rovnaký názov. Hlavná karta Main a karty Graph, Assistant a Setup-Agent sa nepremenúvajú. Nový názov sa ukáže po reštarte.
 
 Kanál má interné meno `name` a zobrazovaný názov `label`. `label` je text v tabuľkách kariet, na hlavnej stránke, v grafe a v texte teplotných warningov. `name` sa nemení nikdy. Zapisovateľné sú `channels.t1.label` až `channels.t7.label` a `channels.p4.label` až `channels.p8.label`:
 

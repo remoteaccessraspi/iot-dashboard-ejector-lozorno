@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <title>IOT HMI - Assistant</title>
-  <link rel="stylesheet" href="{{ request.url_for('static', path='css/style.css') }}?v=manual-info-costs">
+  <link rel="stylesheet" href="{{ request.url_for('static', path='css/style.css') }}?v={{ static_version('css/style.css') }}">
 </head>
 <body>
 
@@ -35,6 +35,6 @@
 
 </div>
 
-<script src="{{ request.url_for('static', path='js/manual_info.js') }}?v=manual-info-costs"></script>
+<script src="{{ request.url_for('static', path='js/manual_info.js') }}?v={{ static_version('js/manual_info.js') }}"></script>
 </body>
 </html>

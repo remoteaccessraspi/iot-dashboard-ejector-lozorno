@@ -2,7 +2,7 @@
 
 Cieľové zariadenie v projekte `iot_dashboard`: **GD20-1R5G-S2-EU**, čerpadlo ejektorového chladiaceho zariadenia v Lozorne.
 
-Zdroj: `docs/GD20-EU VFD Manual _V1.9.pdf`, najmä kapitoly 5 a 7. Čísla strán v súboroch tohto adresára sú strany PDF súboru. Skutočné nastavenia meniča treba pred zásahom prečítať.
+Zdroj: `docs/manuals/GD20-EU VFD Manual _V1.9.pdf`, najmä kapitoly 5 a 7. Čísla strán v súboroch tohto adresára sú strany PDF súboru. Skutočné nastavenia meniča treba pred zásahom prečítať.
 
 ## Súbory
 - `MODBUS_REGISTERS.md`: overené adresy a škálovanie

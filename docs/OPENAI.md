@@ -85,14 +85,7 @@ response = client.chat.completions.create(
 print(response.choices[0].message.content)
 ```
 
-Úprava obrázka (ako `images`, `images.edit`):
-
-```python
-# pozri images/openai_wireframe.py → edit_image()
-# gpt-image-2 neberie input_fidelity; timeout ~300 s
-```
-
-Hotový klient v tomto workspace: `images/openai_wireframe.py` → `create_openai_client()`.
+Úprava obrázka cez `client.images.edit`: `gpt-image-2` neberie `input_fidelity`, timeout nastav okolo 300 s. Príklad s obrázkami tento repozitár nemá.
 
 ---
 

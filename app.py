@@ -111,6 +111,19 @@ def card_alias(device):
 templates.env.globals["card_alias"] = card_alias
 
 
+def static_version(path, root=None):
+
+    """Verzia pre ?v= z času zmeny súboru, aby kiosk po úprave nedržal starý JS/CSS."""
+
+    try:
+        return str((Path(root or BASE_DIR / "static") / path).stat().st_mtime_ns)
+    except OSError:
+        return "0"
+
+
+templates.env.globals["static_version"] = static_version
+
+
 # --------------------------------------------------
 # LOAD CONFIG
 # --------------------------------------------------

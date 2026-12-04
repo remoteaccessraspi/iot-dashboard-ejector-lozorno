@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <title>IOT HMI</title>
-  <link rel="stylesheet" href="{{ request.url_for('static', path='css/style.css') }}?v=service-run-label">
+  <link rel="stylesheet" href="{{ request.url_for('static', path='css/style.css') }}?v={{ static_version('css/style.css') }}">
 </head>
 <body>
 
@@ -62,7 +62,7 @@
 <script>
 const REFRESH_MS = {{ refresh_ms }};
 </script>
-<script src="{{ request.url_for('static', path='js/home.js') }}?v=channel-label"></script>
+<script src="{{ request.url_for('static', path='js/home.js') }}?v={{ static_version('js/home.js') }}"></script>
 
 </body>
 </html>

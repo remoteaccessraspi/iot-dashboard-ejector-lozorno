@@ -1,6 +1,6 @@
 # Interný PID regulátor čerpadla
 
-Zdroj: INVT Goodrive20-EU V1.9, `docs/GD20-EU VFD Manual _V1.9.pdf`. Skupina P09 je na stranách 88–89, P00.06 a poznámka k AI2 na strane 40. Čísla strán sú strany PDF súboru.
+Zdroj: INVT Goodrive20-EU V1.9, `docs/manuals/GD20-EU VFD Manual _V1.9.pdf`. Skupina P09 je na stranách 88–89, P00.06 a poznámka k AI2 na strane 40. Čísla strán sú strany PDF súboru.
 
 | Parameter | Funkcia | Hodnota v PDF | Čo s tým robí program |
 |---|---|---|---|

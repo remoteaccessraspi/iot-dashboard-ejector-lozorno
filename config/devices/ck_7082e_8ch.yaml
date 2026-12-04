@@ -42,8 +42,9 @@ conversion:
   # a = hodnota pri 4 mA, b = hodnota pri 20 mA (kPa alebo l/s)
   # p = a + (i - 4) * (b - a) / 16
   channels:
-    # p1–p5 nemajú pripojený snímač. a/b sú zástupné hodnoty, ktoré len
+    # p1–p3 nemajú pripojený snímač. a/b sú zástupné hodnoty, ktoré len
     # prepíšu mA na seba samé; pri zapojení snímača nastav skutočný rozsah.
+    # p4 a p5 sú prietoky kondenzátora a výparníka (l/s).
     p1: { source: i1, a: 4.0, b: 20.0 }
     p2: { source: i2, a: 4.0, b: 20.0 }
     p3: { source: i3, a: 4.0, b: 20.0 }

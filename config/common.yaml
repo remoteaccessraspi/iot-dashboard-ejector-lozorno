@@ -61,7 +61,7 @@ setup_agent:
   max_output_tokens: 800
   daily_limit: 100
 
-# AI agent karty Manual-Info. Len poradňa pre obsluhu, bez zápisu parametrov.
+# AI agent karty Assistant. Len poradňa pre obsluhu, bez zápisu parametrov.
 # Limit sa počíta oddelene od Setup (var/manual-info-usage.json).
 manual_info_agent:
   enabled: true

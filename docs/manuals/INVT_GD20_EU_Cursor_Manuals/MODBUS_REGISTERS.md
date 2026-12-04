@@ -1,6 +1,6 @@
 # Modbus register map — GD20-EU
 
-Zdroj: INVT Goodrive20-EU User Manual V1.9, `docs/GD20-EU VFD Manual _V1.9.pdf`, kapitola 7.4. Čísla strán sú strany PDF súboru, nie tlačené čísla v päte.
+Zdroj: INVT Goodrive20-EU User Manual V1.9, `docs/manuals/GD20-EU VFD Manual _V1.9.pdf`, kapitola 7.4. Čísla strán sú strany PDF súboru, nie tlačené čísla v päte.
 
 Adresa je **hexadecimálna adresa protokolu**, nie číslo 4xxxx. Čítanie je FC03, zápis jedného registra FC06.
 

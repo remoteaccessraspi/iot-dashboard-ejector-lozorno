@@ -147,7 +147,7 @@ Karta bez agenta ostáva použiteľná: zoznam zmien a Vrátiť fungujú aj offl
 | `iot_core/setup/keys.py` | zoznam kľúčov, rozsahy, väzby, výpočet hrán |
 | `iot_core/setup/yaml_edit.py` | textová úprava hodnoty, overenie, atomický zápis, záloha |
 | `iot_core/setup/agent.py` | zloženie správ, volanie OpenAI, kontrola schémy |
-| `app.py` | `/setup`, `/api/setup/chat`, `/api/setup/apply`, `/api/setup/history`, `/api/setup/revert`, `/api/setup/restart` |
+| `app.py` | `/setup`, `/api/setup/status` (aj história zmien), `/api/setup/chat`, `/api/setup/apply`, `/api/setup/revert`, `/api/setup/restart` |
 | `templates/setup.html`, `static/js/setup.js` | karta s dialógom a kartičkami návrhov |
 | `templates/header.html` | odkaz Setup-Agent |
 | `config/common.yaml` | blok `setup_agent` |

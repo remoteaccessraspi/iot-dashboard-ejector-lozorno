@@ -23,5 +23,5 @@
 window.HMI_SERVICE = {{ 1 if service else 0 }};
 window.HMI_IDLE_MIN = {{ idle_min }};
 </script>
-<script src="{{ request.url_for('static', path='js/alarms.js') }}?v=warn-bottom"></script>
-<script src="{{ request.url_for('static', path='js/hmi.js') }}?v=hmi-home"></script>
+<script src="{{ request.url_for('static', path='js/alarms.js') }}?v={{ static_version('js/alarms.js') }}"></script>
+<script src="{{ request.url_for('static', path='js/hmi.js') }}?v={{ static_version('js/hmi.js') }}"></script>

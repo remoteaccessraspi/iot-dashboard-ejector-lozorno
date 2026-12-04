@@ -1,6 +1,6 @@
 # Overené Modbus registre
 
-Zdroj: Leadshine EM2RS Series Modbus RS485 Stepper Drive User Manual V1.5 (2021-08-30), `docs/EM2RS_User_Manual_V1.5.pdf`. Čísla strán sú strany PDF súboru, nie tlačené čísla v päte.
+Zdroj: Leadshine EM2RS Series Modbus RS485 Stepper Drive User Manual V1.5 (2021-08-30), `docs/manuals/EM2RS_User_Manual_V1.5.pdf`. Čísla strán sú strany PDF súboru, nie tlačené čísla v päte.
 
 Adresa je **zero-based PDU register** v hexadecimálnom zápise, nie číslo 4xxxx. Parametre môžu zaberať dvojicu 16-bitových registrov (high/low), preto ich nikdy nečítať ako automaticky samostatné 16-bitové hodnoty bez kontroly (kap. 4.3.1).
 
