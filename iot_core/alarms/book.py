@@ -3,7 +3,7 @@ from datetime import timedelta
 
 from pymysql.cursors import DictCursor
 
-from iot_core.core.config import load_config
+from iot_core.core.config import load_config, load_settings
 from iot_core.service_mode import RUN_SOURCE, service_is_fresh
 from iot_core.ready import (
     READY_MAX_AGE_S,
@@ -324,23 +324,33 @@ class AlarmBook:
 
     def _observe_cavitation(self, conn, gd20, now):
 
+        device_id = int((gd20 or {}).get("device_id") or 0)
+
+        # Vypnutý dohľad ukončí podmienku. Zablokovaný alarm potom uvoľní Ack.
         if not self.cavitation_enabled:
+            self._cavitation_armed = False
+            self._cavitation_below_since = None
+            if device_id:
+                self._clear(conn, CAVITATION, "invt_gd20", device_id, now)
             return
 
+        # Bez platnej vzorky sa potvrdenie začína odznova, výpadok sa do confirm_s nepočíta.
         if not gd20 or not int(gd20.get("online") or 0):
+            self._cavitation_below_since = None
             return
 
         updated = gd20.get("updated_ts")
 
         if updated is None:
+            self._cavitation_below_since = None
             return
 
         age = (now - updated).total_seconds()
 
         if age < 0 or age > self.cavitation_max_age_s:
+            self._cavitation_below_since = None
             return
 
-        device_id = int(gd20.get("device_id") or 0)
         running = bool(int(gd20.get("running") or 0))
 
         if not running or drive_fault(gd20.get("status_code"), gd20.get("fault_code")):
@@ -352,6 +362,7 @@ class AlarmBook:
         ai2 = gd20.get("ai2_kpa")
 
         if ai2 is None:
+            self._cavitation_below_since = None
             return
 
         ai2 = float(ai2)
@@ -391,7 +402,7 @@ class AlarmBook:
         current = self.repo.get_state(conn, CAVITATION, "invt_gd20", device_id)
 
         if current is None and self._generator_is_cold():
-            if self._service_bypass:
+            if self._service_bypass or self._operator_stopped(conn):
                 return
             if self.repo.arm_temp_recover(conn, now):
                 print(
@@ -426,7 +437,7 @@ class AlarmBook:
             now,
         )
 
-        if self._service_bypass:
+        if self._service_bypass or self._operator_stopped(conn):
             return
 
         if current is None or not int(current.get("condition_on") or 0):
@@ -579,6 +590,9 @@ class AlarmBook:
         if drive_fault(gd20.get("status_code"), gd20.get("fault_code")):
             return
 
+        if self._operator_stopped(conn):
+            return
+
         if self.repo.get_state(conn, CAVITATION, "invt_gd20", int(gd20.get("device_id") or 0)) is None:
             if self.repo.arm_temp_recover(conn, now):
                 print("t_gen_in low, STOP, temperature recovery")
@@ -674,6 +688,9 @@ class AlarmBook:
         if drive_fault(gd20.get("status_code"), gd20.get("fault_code")):
             return
 
+        if self._operator_stopped(conn):
+            return
+
         if self.repo.get_state(conn, CAVITATION, "invt_gd20", int(gd20.get("device_id") or 0)) is None:
             if self.repo.arm_temp_recover(conn, now):
                 print("t_evap_in low, STOP, temperature recovery")
@@ -746,6 +763,9 @@ class AlarmBook:
             return
 
         if drive_fault(gd20.get("status_code"), gd20.get("fault_code")):
+            return
+
+        if self._operator_stopped(conn):
             return
 
         if self.repo.get_state(conn, CAVITATION, "invt_gd20", int(gd20.get("device_id") or 0)) is None:
@@ -825,6 +845,13 @@ class AlarmBook:
             return True
 
         return False
+
+    def _operator_stopped(self, conn):
+
+        # Menič po ručnom STOP ešte dobieha. Automatický stop by ten STOP prepísal na zdroj
+        # alarm a nastavil obnovu, ktorá by stroj neskôr sama spustila.
+        command = self.repo.read_run_command(conn)
+        return bool(command) and str(command.get("value")) == "0" and command.get("source") == "hmi"
 
     def _start_permitted(self, conn, now):
 
@@ -930,7 +957,7 @@ class AlarmBook:
         if not self._valve_closed(self.repo.read_em2rs(conn), now):
             return
 
-        if self._auto_stop_blocked(gd20):
+        if self._auto_stop_blocked(gd20) or self._operator_stopped(conn):
             return
 
         recover = self.repo.read_valve_recover(conn)
@@ -1122,6 +1149,17 @@ class AlarmBook:
 
 
 class SqlRepo:
+
+    def __init__(self, gd20_id=None, em2rs_id=None):
+
+        if gd20_id is None or em2rs_id is None:
+            cfg = load_settings()
+            gd20_id = gd20_id if gd20_id is not None else (cfg.get("invt_gd20") or {}).get("slave_id", 100)
+            em2rs_id = em2rs_id if em2rs_id is not None else (cfg.get("em2rs_556") or {}).get("slave_id", 31)
+
+        # Ten istý slave ako master a HMI, nie prvý riadok tabuľky.
+        self.gd20_id = int(gd20_id)
+        self.em2rs_id = int(em2rs_id)
 
     def _cursor(self, conn):
 
@@ -1324,9 +1362,9 @@ class SqlRepo:
                        external_stop, ai2_kpa, frequency_actual_hz, updated_ts,
                        pid_setpoint_kpa, pid_feedback_kpa
                 FROM invt_gd20_state
-                ORDER BY device_id
-                LIMIT 1
-                """
+                WHERE device_id = %s
+                """,
+                (self.gd20_id,),
             )
             return cur.fetchone()
 
@@ -1528,9 +1566,9 @@ class SqlRepo:
                 SELECT device_id, online, alarm, alarm_text,
                        actual_position_steps, position_valid, motion_phase, updated_ts
                 FROM em2rs_556_state
-                ORDER BY device_id
-                LIMIT 1
-                """
+                WHERE device_id = %s
+                """,
+                (self.em2rs_id,),
             )
             return cur.fetchone()
 
@@ -1539,7 +1577,7 @@ class SqlRepo:
         with self._cursor(conn) as cur:
             cur.execute(
                 """
-                SELECT ts, i6, i7, i8
+                SELECT ts, i1, i2, i3, i4, i5, i6, i7, i8
                 FROM current_loop
                 ORDER BY id DESC
                 LIMIT 1

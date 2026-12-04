@@ -383,6 +383,12 @@ class InvtGd20Device(BaseDevice):
             self._set_offline(db_conn)
             return False
 
+        # Bez stavového slova by riadok niesol starý beh alebo STOP s novým updated_ts.
+        if not values["status_read_ok"]:
+            print("GD20 OFFLINE status word")
+            self._set_offline(db_conn)
+            return False
+
         print(
             "GD20",
             f"ts={ts}",
@@ -698,10 +704,12 @@ class InvtGd20Device(BaseDevice):
             print("GD20 command read error:", e)
             return
 
+        # Starý RUN sa po štarte mastera neprehráva. STOP áno, mohol prísť pred prvým cyklom.
         if not self._command_seen:
             self._command_seen = True
-            self._command_ts = row[1] if row else None
-            return
+            if row is None or str(row[0]).strip() != "0":
+                self._command_ts = row[1] if row else None
+                return
 
         if row is None or row[1] == self._command_ts:
             return
@@ -917,11 +925,10 @@ class InvtGd20Device(BaseDevice):
             values["output_voltage_v"],
             values["dc_bus_voltage_v"],
             values["motor_speed_rpm"],
+            values["ai2_kpa"] if values["ai2_read_ok"] else None,
         ]
-
-        if values["ai2_read_ok"]:
-            columns.append("ai2_kpa")
-            params.append(values["ai2_kpa"])
+        # Neprečítané AI2 je prázdne, nie stará hodnota s novým updated_ts.
+        columns.append("ai2_kpa")
 
         if values["fault_read_ok"]:
             columns.append("fault_code")

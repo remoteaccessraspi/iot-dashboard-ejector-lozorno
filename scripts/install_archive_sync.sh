@@ -12,12 +12,13 @@ fi
 install -m 644 "$ROOT/systemd/iot-db-archive.service" /etc/systemd/system/iot-db-archive.service
 chmod 755 "$ROOT/scripts/mariadb-hot-schema.sh"
 
+systemctl daemon-reload
+# Bežiaci archív by zablokoval warm backfill pri reštarte mariadb-hot.
+systemctl stop iot-db-archive.service 2>/dev/null || true
+
 # Účet dbapp na RAM inštancii (schema skript beží pri štarte).
 systemctl restart mariadb-hot.service
 systemctl is-active --quiet mariadb-hot.service
-
-systemctl daemon-reload
-systemctl stop iot-db-archive.service 2>/dev/null || true
 
 echo "Prvá dávka (len watermark, bez kopírovania starej histórie):"
 sudo -u pi env PYTHONPATH="$ROOT" \

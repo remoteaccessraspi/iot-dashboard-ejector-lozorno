@@ -149,7 +149,7 @@ Rozbeh pod prahom pri nižšej frekvencii alarm nie je. Pokles tlaku po zastaven
 
 | Kľúč | Snímka | Zmena |
 |------|--------|-------|
-| `cavitation.enabled` | true | vypnutie zruší alarm aj súvisiaci STOP |
+| `cavitation.enabled` | true | vypnutie zastaví dohľad a nové alarmy aj STOP; už aktívny alarm ostane na lište, kým ho servis nepotvrdí Ack |
 | `cavitation.min_kpa` | 750 | prah AI2, snímač meniča má rozsah 0 až 1500 kPa |
 | `cavitation.confirm_s` | 10 | ako dlho musí stav trvať |
 | `cavitation.frequency_limit_hz` | 45 | strop otáčok, od ktorého sa berie kavitácia |

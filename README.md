@@ -218,8 +218,13 @@ in `secrets.yaml`. To change the password:
 
 1. Edit `config/secrets.yaml`.
 2. Run `ALTER USER` for that account on the SD instance (`sudo mysql`).
-3. Run `sudo systemctl restart mariadb-hot`. Units that require it restart
-   with it. The tmpfs stays mounted, so RAM data survives.
+3. With the drive stopped, run `sudo systemctl restart mariadb-hot`.
+   `iot-db-warm`, `iot-master` and `iot-dashboard` restart with it through
+   `Requires=`, `iot-db-archive` through `PartOf=`. `iot-db-warm` refuses to
+   load RAM while the archive runs, so the archive must stop too, otherwise
+   the master and dashboard do not start. `iot-db-warm` reloads RAM from the
+   SD card. History written since the last archive pass, up to
+   `archive_sync.interval_s`, is lost.
 
 `config/common.yaml` and the device files are read once per process. A change
 there needs `./restart_all.sh`, which restarts `iot-master`, `iot-dashboard`

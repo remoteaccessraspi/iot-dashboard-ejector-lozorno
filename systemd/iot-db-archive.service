@@ -2,6 +2,9 @@
 Description=IoT archive sync (RAM MariaDB to SD)
 After=mariadb.service mariadb-hot.service iot-db-warm.service
 Wants=mariadb.service mariadb-hot.service
+# Pri reštarte mariadb-hot sa musí zastaviť aj archív, inak warm odmietne backfill
+# a master s dashboardom, ktoré warm vyžadujú, sa nespustia.
+PartOf=mariadb-hot.service
 
 [Service]
 Type=simple

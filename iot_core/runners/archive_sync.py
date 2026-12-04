@@ -35,6 +35,10 @@ STATE_TABLES = (
     "device_link",
 )
 
+# Uzavretý alarm z RAM zmizne. Na karte sa preto tabuľka nahrádza celá, inak by sa
+# riadok vrátil pri obnove RAM zo SD a znova blokoval RUN.
+SNAPSHOT_TABLES = ("alarm_state",)
+
 PURGE_KEY = "__purge_archive"
 
 
@@ -239,6 +243,10 @@ def copy_state(hot, archive, table):
     with hot.cursor() as cur:
         cur.execute(f"SELECT * FROM {ident(table)}")
         rows = cur.fetchall()
+
+    if table in SNAPSHOT_TABLES:
+        with archive.cursor() as cur:
+            cur.execute(f"DELETE FROM {ident(table)}")
 
     if not rows:
         return 0

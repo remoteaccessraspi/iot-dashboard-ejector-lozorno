@@ -16,6 +16,15 @@ from iot_core.devices.invt_gd20 import (
 )
 
 
+def _gd20_cfg():
+
+    cfg = load_config()["invt_gd20"]
+    # Rampy mení zákazník cez Setup-Agent. Testy zápisu počítajú so slovom 50 (5 s).
+    cfg["parameters"]["acceleration_time"]["required_value"] = 5.0
+    cfg["parameters"]["deceleration_time"]["required_value"] = 5.0
+    return cfg
+
+
 class Gd20RunHoursTest(unittest.TestCase):
 
     def test_both_on_adds_the_gap_and_a_long_gap_is_capped(self):
@@ -169,7 +178,7 @@ class Gd20ExternalStopTest(unittest.TestCase):
 
     def setUp(self):
 
-        cfg = load_config()["invt_gd20"]
+        cfg = _gd20_cfg()
         self.stop = cfg["external_stop"]
         self.device = InvtGd20Device(slave_id=100, device_cfg=cfg)
         self.device._command_seen = True
@@ -249,12 +258,126 @@ class Gd20ExternalStopTest(unittest.TestCase):
 
         self.assertEqual(client.writes, [(0x2000, 0x0005, 100)])
 
+    def fresh_device(self):
+
+        return InvtGd20Device(slave_id=100, device_cfg=_gd20_cfg())
+
+    def test_stop_waiting_at_master_start_is_written(self):
+
+        device = self.fresh_device()
+        client = _Client()
+        conn = _Conn(("0", datetime(2026, 10, 14, 11, 6, 0), "hmi"))
+
+        device._apply_pending_command(client, conn, external_stop=False)
+        device._apply_pending_command(client, conn, external_stop=False)
+
+        self.assertEqual(client.writes, [(0x2000, 0x0005, 100)])
+
+    def test_run_waiting_at_master_start_is_not_replayed(self):
+
+        device = self.fresh_device()
+        client = _Client()
+        conn = _Conn(("1", datetime(2026, 10, 14, 11, 7, 0), "hmi"))
+
+        with patch("iot_core.devices.invt_gd20.start_allowed", return_value=True):
+            device._apply_pending_command(client, conn, external_stop=False)
+            device._apply_pending_command(client, conn, external_stop=False)
+
+        self.assertEqual(client.writes, [])
+
+
+class _SqlCursor:
+
+    def __init__(self, log):
+
+        self.log = log
+
+    def __enter__(self):
+
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+
+        return False
+
+    def execute(self, sql, params=None):
+
+        self.log.append((" ".join(sql.split()), params))
+
+
+class _SqlConn:
+
+    def __init__(self):
+
+        self.log = []
+
+    def cursor(self):
+
+        return _SqlCursor(self.log)
+
+
+def _sample(**overrides):
+
+    values = {
+        "pid_setpoint_kpa": 800.0,
+        "pid_feedback_kpa": 790.0,
+        "frequency_set_hz": 42.0,
+        "frequency_actual_hz": 42.0,
+        "output_current_a": 3.1,
+        "output_voltage_v": 380.0,
+        "dc_bus_voltage_v": 540.0,
+        "motor_speed_rpm": 1400,
+        "ai2_kpa": 800.0,
+        "ai2_read_ok": True,
+        "fault_code": 0,
+        "fault_read_ok": True,
+        "external_stop": False,
+        "di_read_ok": True,
+        "status_code": 3,
+        "running": False,
+        "status_read_ok": False,
+    }
+    values.update(overrides)
+    return values
+
+
+class Gd20PartialReadTest(unittest.TestCase):
+
+    def setUp(self):
+
+        self.device = InvtGd20Device(slave_id=100, device_cfg=_gd20_cfg())
+
+    def test_missing_status_word_counts_as_offline(self):
+
+        conn = _SqlConn()
+
+        with patch.object(self.device, "_read_scaled", return_value=_sample(status_code=None, running=None)), \
+             patch.object(self.device, "_apply_pending_command") as command, \
+             patch.object(self.device, "_upsert_state") as upsert:
+            result = self.device.execute(object(), conn, datetime(2026, 12, 4, 12, 0, 0))
+
+        self.assertFalse(result)
+        upsert.assert_not_called()
+        command.assert_not_called()
+        self.assertTrue(any("SET online = 0" in sql for sql, _ in conn.log))
+
+    def test_missing_ai2_is_written_empty(self):
+
+        conn = _SqlConn()
+
+        self.device._upsert_state(conn, _sample(ai2_kpa=None, ai2_read_ok=False))
+
+        sql, params = conn.log[-1]
+        columns = sql.split("(", 1)[1].split(")", 1)[0].split(", ")
+        self.assertIn("ai2_kpa", columns)
+        self.assertIsNone(params[columns.index("ai2_kpa")])
+
 
 class Gd20SetupTest(unittest.TestCase):
 
     def setUp(self):
 
-        self.cfg = load_config()["invt_gd20"]
+        self.cfg = _gd20_cfg()
         self.device = InvtGd20Device(slave_id=100, device_cfg=self.cfg)
 
     def test_settings_list_the_boot_parameters(self):
@@ -359,7 +482,7 @@ class Gd20SetpointSyncTest(unittest.TestCase):
 
     def setUp(self):
 
-        cfg = load_config()["invt_gd20"]
+        cfg = _gd20_cfg()
         self.command = cfg["commands"]["pid_reference"]
         self.device = InvtGd20Device(slave_id=100, device_cfg=cfg)
         self.ts = datetime(2026, 10, 10, 10, 0, 0)

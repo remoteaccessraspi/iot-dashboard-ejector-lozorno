@@ -12,12 +12,80 @@ from iot_core.alarms.book import (
     T_GEN_LOW,
     TEMP_SOURCE,
     AlarmBook,
+    SqlRepo,
     closed_stop_limit_steps,
     drive_fault,
 )
 
 
 NOW = datetime(2026, 10, 22, 17, 40, 0)
+
+
+class _SqlCursor:
+
+    def __init__(self, log):
+
+        self.log = log
+
+    def __enter__(self):
+
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+
+        return False
+
+    def execute(self, sql, params=None):
+
+        self.log.append((" ".join(sql.split()), params))
+
+    def fetchone(self):
+
+        return None
+
+
+class _SqlConn:
+
+    def __init__(self):
+
+        self.log = []
+
+    def cursor(self, *_args):
+
+        return _SqlCursor(self.log)
+
+
+class SqlRepoDeviceTest(unittest.TestCase):
+
+    def test_drive_and_valve_rows_follow_the_configured_slave_id(self):
+
+        repo = SqlRepo(gd20_id=7, em2rs_id=9)
+        conn = _SqlConn()
+
+        repo.read_gd20(conn)
+        repo.read_em2rs(conn)
+
+        (gd20_sql, gd20_params), (em2rs_sql, em2rs_params) = conn.log
+        self.assertIn("WHERE device_id = %s", gd20_sql)
+        self.assertEqual(gd20_params, (7,))
+        self.assertIn("WHERE device_id = %s", em2rs_sql)
+        self.assertEqual(em2rs_params, (9,))
+
+    def test_loop_read_covers_every_configurable_channel(self):
+
+        conn = _SqlConn()
+
+        SqlRepo(gd20_id=100, em2rs_id=31).read_loop(conn)
+
+        (sql, _params), = conn.log
+        for channel in range(1, 9):
+            self.assertIn(f"i{channel}", sql)
+
+    def test_default_ids_come_from_the_device_files(self):
+
+        repo = SqlRepo()
+
+        self.assertEqual((repo.gd20_id, repo.em2rs_id), (100, 31))
 
 
 class MemoryRepo:
@@ -436,6 +504,56 @@ class CavitationTest(unittest.TestCase):
         self.assertFalse(self.book.blocks(None))
         self.assertIsNone(self.repo.get_state(None, CAVITATION, "invt_gd20", 100))
 
+    def test_gap_in_valid_samples_restarts_the_confirm_time(self):
+
+        for gap in (
+            {"updated_ts": NOW - timedelta(seconds=60)},
+            {"ai2_kpa": None},
+            {"online": 0},
+        ):
+            self.setUp()
+            self.drive(NOW)
+            self.book.observe(None, NOW)
+            below = NOW + timedelta(seconds=5)
+            self.drive(below, ai2_kpa=720.0, frequency_actual_hz=50.0)
+            self.book.observe(None, below)
+            missing = below + timedelta(seconds=20)
+            self.drive(missing, ai2_kpa=720.0, frequency_actual_hz=50.0)
+            self.repo.gd20.update(gap)
+            self.book.observe(None, missing)
+            back = below + timedelta(seconds=30)
+            self.drive(back, ai2_kpa=720.0, frequency_actual_hz=50.0)
+            self.book.observe(None, back)
+            self.assertFalse(self.book.blocks(None), gap)
+            self.assertEqual(self.repo.stops, 0, gap)
+            confirmed = back + timedelta(seconds=30)
+            self.drive(confirmed, ai2_kpa=720.0, frequency_actual_hz=50.0)
+            self.book.observe(None, confirmed)
+            self.assertTrue(self.book.blocks(None), gap)
+
+    def test_disabling_supervision_lets_ack_release_the_alarm(self):
+
+        self.drive(NOW)
+        self.book.observe(None, NOW)
+        below = NOW + timedelta(seconds=5)
+        self.drive(below, ai2_kpa=720.0, frequency_actual_hz=50.0)
+        self.book.observe(None, below)
+        tripped = below + timedelta(seconds=30)
+        self.drive(tripped, ai2_kpa=720.0, frequency_actual_hz=50.0)
+        self.book.observe(None, tripped)
+        self.assertTrue(self.book.blocks(None))
+
+        self.book = AlarmBook(self.repo, cavitation={"enabled": False, "min_kpa": 750})
+        later = tripped + timedelta(seconds=5)
+        self.drive(later, ai2_kpa=720.0, frequency_actual_hz=50.0)
+        self.book.observe(None, later)
+        state = self.repo.get_state(None, CAVITATION, "invt_gd20", 100)
+        self.assertEqual(int(state["condition_on"]), 0)
+        self.assertTrue(self.book.blocks(None))
+
+        self.book.acknowledge(None, CAVITATION, "invt_gd20", 100, later)
+        self.assertFalse(self.book.blocks(None))
+
     def test_pressure_still_rising_with_speed_does_not_trip(self):
 
         self.drive(NOW)
@@ -788,6 +906,70 @@ class TemperatureRecoveryTest(unittest.TestCase):
         self.book.observe(None, later)
         self.assertEqual(int(self.repo.recover["armed"]), 0)
         self.assertEqual(self.repo.runs, 0)
+
+    def operator_stop(self, ts):
+
+        self.repo.run_command = {"value": "0", "source": "hmi", "updated_ts": ts}
+
+    def test_operator_stop_while_coasting_does_not_arm_recovery(self):
+
+        self.book.start_check = lambda: True
+        self.drive(NOW)
+        self.temps(NOW, gen=70.0)
+        self.book.observe(None, NOW)
+        coasting = NOW + timedelta(seconds=15)
+        self.operator_stop(coasting - timedelta(seconds=1))
+        self.drive(coasting, frequency_actual_hz=20.0)
+        self.temps(coasting, gen=69.4)
+        self.book.observe(None, coasting)
+        self.assertIsNone(self.repo.recover)
+        self.assertEqual(self.repo.stops, 0)
+        self.assertEqual(self.repo.run_command["source"], "hmi")
+        warm = coasting + timedelta(seconds=300)
+        self.drive(warm, running=0, status_code=3, frequency_actual_hz=0.0)
+        self.temps(warm, gen=80.0)
+        self.book.observe(None, warm)
+        self.assertEqual(self.repo.runs, 0)
+
+    def test_operator_stop_while_coasting_skips_cold_cavitation_recovery(self):
+
+        self.drive(NOW)
+        self.temps(NOW, gen=80.0)
+        self.book.observe(None, NOW)
+        below = NOW + timedelta(seconds=5)
+        self.drive(below, ai2_kpa=700.0, frequency_actual_hz=50.0)
+        self.temps(below, gen=70.0)
+        self.book.observe(None, below)
+        tripped = below + timedelta(seconds=30)
+        self.operator_stop(tripped - timedelta(seconds=1))
+        self.drive(tripped, ai2_kpa=690.0, frequency_actual_hz=50.0)
+        self.temps(tripped, gen=70.0)
+        self.book.observe(None, tripped)
+        self.assertIsNone(self.repo.recover)
+        self.assertEqual(self.repo.stops, 0)
+        self.assertEqual(self.repo.run_command["source"], "hmi")
+
+    def test_operator_stop_while_coasting_does_not_arm_valve_recovery(self):
+
+        self.book = AlarmBook(
+            self.repo,
+            temperature={
+                "enabled": True,
+                "stop_hold_s": 15,
+                "channels": CHANNELS,
+            },
+            valve={"closed_stop_percent": 0, "full_travel_steps": 600},
+        )
+        self.book.start_check = lambda: True
+        self.condenser_band()
+        self.operator_stop(NOW - timedelta(seconds=1))
+        self.drive(NOW, frequency_actual_hz=20.0)
+        self.temps(NOW, cond=20.0)
+        self.valve(NOW, steps=0)
+        self.book.observe(None, NOW)
+        self.assertIsNone(self.repo.valve_recover)
+        self.assertEqual(self.repo.stops, 0)
+        self.assertEqual(self.repo.run_command["source"], "hmi")
 
     def hold_service_run(self, ts):
 

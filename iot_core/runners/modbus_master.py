@@ -38,7 +38,10 @@ def alarm_book(cfg):
     stability = gd20_cfg.get("stability") or {}
 
     return AlarmBook(
-        SqlRepo(),
+        SqlRepo(
+            gd20_id=gd20_cfg.get("slave_id", 100),
+            em2rs_id=em2rs_cfg.get("slave_id", 31),
+        ),
         comm_fails=int(alarms.get("comm_fail_cycles", 3)),
         loop_low=float(alarms.get("loop_low_ma", 3.5)),
         loop_high=float(alarms.get("loop_high_ma", 21.0)),
