@@ -1519,6 +1519,25 @@ class TemperatureRecoveryTest(unittest.TestCase):
         self.assertIsNotNone(self.repo.get_state(None, T_EVAP_LOW, TEMP_SOURCE, 1))
         self.assertEqual(self.repo.runs, 0)
 
+    def test_return_to_the_band_restarts_the_evaporator_stop_time(self):
+
+        self.evaporator_limits()
+
+        for seconds, evap in ((0, 16.5), (10, 17.5), (16, 17.5), (20, 16.5), (34, 16.5)):
+            moment = NOW + timedelta(seconds=seconds)
+            self.drive(moment)
+            self.temps(moment, evap=evap)
+            self.book.observe(None, moment)
+
+        self.assertIsNone(self.repo.get_state(None, T_EVAP_LOW, TEMP_SOURCE, 1))
+        self.assertEqual(self.repo.stops, 0)
+
+        due = NOW + timedelta(seconds=35)
+        self.drive(due)
+        self.temps(due, evap=16.5)
+        self.book.observe(None, due)
+        self.assertEqual(self.repo.stops, 1)
+
     def test_evaporator_recovery_waits_for_the_upper_edge(self):
 
         self.evaporator_limits()
@@ -1550,6 +1569,22 @@ class TemperatureRecoveryTest(unittest.TestCase):
         self.temps(done, evap=18.5)
         self.book.observe(None, done)
         self.assertEqual(self.repo.runs, 1)
+
+    def test_band_after_a_missing_sample_waits_the_full_hold(self):
+
+        self.evaporator_limits()
+        self.book._evap_side = "ok"
+        self.book._evap_ok_since = NOW - timedelta(seconds=300)
+        self.temps(NOW, evap=None)
+        self.book.observe(None, NOW)
+        back = NOW + timedelta(seconds=5)
+        self.temps(back, evap=18.5)
+        self.book.observe(None, back)
+
+        self.assertTrue(self.book._evaporator_blocks_auto_start(back + timedelta(seconds=10)))
+        self.assertFalse(
+            self.book._evaporator_blocks_auto_start(back + timedelta(seconds=self.book.temp_start_hold_s))
+        )
 
     def test_service_run_keeps_a_cold_evaporator_running(self):
 

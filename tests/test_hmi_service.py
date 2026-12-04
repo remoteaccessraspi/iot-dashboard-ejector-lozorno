@@ -24,6 +24,7 @@ from iot_core.hmi.session import (
     sign_session,
 )
 from iot_core.service_mode import service_is_fresh
+from iot_core.setup.keys import KEYS, read_values
 
 
 class _Jar(dict):
@@ -240,7 +241,7 @@ class HmiSecretTests(unittest.TestCase):
 
         hmi = load_config().get("hmi") or {}
 
-        self.assertEqual(hmi.get("service_idle_min"), 30)
+        self.assertIsInstance(hmi.get("service_idle_min"), int)
         self.assertNotIn("service_password", hmi)
         self.assertNotIn("session_secret", hmi)
 
@@ -388,7 +389,8 @@ class HmiRouteTests(unittest.TestCase):
 
         opened = self.client.post("/api/hmi/service", json={"password": ""})
         self.assertEqual(opened.status_code, 200)
-        self.assertIn("Max-Age=1800", opened.headers["set-cookie"])
+        idle = idle_seconds(load_config()["hmi"]["service_idle_min"])
+        self.assertIn(f"Max-Age={idle}", opened.headers["set-cookie"])
 
         home = self.client.get("/")
         self.assertIn('href="/gd20"', home.text)
@@ -750,17 +752,34 @@ class OperationReadyTests(unittest.TestCase):
     def test_configured_start_limits(self):
 
         cfg = load_config()
+        live = read_values()
 
-        self.assertEqual(cfg["channels"]["t3"]["ready_min"], 80)
-        self.assertEqual(cfg["channels"]["t3"]["ready_hyst"], 1)
+        # Hodnoty mení zákazník cez Setup-Agent. Test stráži tvar a rozsah, nie snímku.
+        for key in (
+            "channels.t3.ready_min",
+            "channels.t3.ready_hyst",
+            "channels.t6.ready_max",
+            "channels.t6.ready_max_stable",
+            "channels.t6.ready_hyst",
+            "channels.t1.ready_min",
+            "channels.t1.ready_hyst",
+            "start.hold_s",
+            "start.stop_hold_s",
+            "alarms.ready_max_age_s",
+            "alarms.ready_max_gap_s",
+            "alarms.cavitation_max_age_s",
+            "alarms.cavitation_arm_lookback_s",
+        ):
+            low, high = KEYS[key].hard
+            with self.subTest(key=key):
+                self.assertLessEqual(low, live[key])
+                self.assertLessEqual(live[key], high)
+
         self.assertNotIn("ready_max", cfg["channels"]["t3"])
-        self.assertEqual(cfg["channels"]["t6"]["ready_max"], 28)
-        self.assertEqual(cfg["channels"]["t6"]["ready_max_stable"], 30)
-        self.assertEqual(cfg["channels"]["t6"]["ready_hyst"], 1)
         self.assertNotIn("ready_min", cfg["channels"]["t6"])
-        self.assertEqual(cfg["channels"]["t1"]["ready_min"], 18)
-        self.assertEqual(cfg["channels"]["t1"]["ready_hyst"], 1)
         self.assertNotIn("ready_max", cfg["channels"]["t1"])
+        self.assertGreater(live["channels.t6.ready_max_stable"], live["channels.t6.ready_max"])
+        self.assertLess(live["start.stop_hold_s"], live["start.hold_s"])
         evap = {"t1": {"name": "t_evap_in", "ready_min": 18, "ready_hyst": 1}}
         cold = [16.9, None, 80, None, None, 20, None, None]
         edge = [17.0, None, 80, None, None, 20, None, None]
@@ -771,14 +790,8 @@ class OperationReadyTests(unittest.TestCase):
         self.assertEqual(dashboard_ready.evaporator_band(evap, top)[1], "hold")
         self.assertEqual(dashboard_ready.evaporator_band(evap, warm)[1], "ok")
         self.assertIsNone(dashboard_ready.evaporator_band(evap, [None, None, 80, None, None, 20, None, None])[1])
-        self.assertEqual(cfg["ck_3083es_8ch"]["start"]["hold_s"], 120)
-        self.assertEqual(cfg["ck_3083es_8ch"]["start"]["stop_hold_s"], 15)
-        self.assertEqual(cfg["alarms"]["ready_max_age_s"], 10)
-        self.assertEqual(cfg["alarms"]["ready_max_gap_s"], 15)
-        self.assertEqual(cfg["alarms"]["cavitation_max_age_s"], 15)
-        self.assertEqual(cfg["alarms"]["cavitation_arm_lookback_s"], 10800)
-        self.assertEqual(dashboard_ready.ready_max_age_s(cfg), 10)
-        self.assertEqual(dashboard_ready.ready_max_gap_s(cfg), 15)
+        self.assertEqual(dashboard_ready.ready_max_age_s(cfg), live["alarms.ready_max_age_s"])
+        self.assertEqual(dashboard_ready.ready_max_gap_s(cfg), live["alarms.ready_max_gap_s"])
         self.assertEqual(dashboard_ready.ready_max_age_s({"alarms": {"ready_max_age_s": 20}}), 20)
 
 

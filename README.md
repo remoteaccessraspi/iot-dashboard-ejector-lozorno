@@ -15,7 +15,8 @@ Modbus RTU master on a single RS485 bus and serves the HMI over HTTP.
 `Ck7082e8chDevice` converts each current loop into the matching `p` channel.
 i4 and i5 are flow: condenser and evaporator, 0–12.5 l/s. i6, i7 and i8 are
 pressure: generator 0–1500 kPa (`p_gen_prim`), evaporator 0–220 kPa, condenser
-0–400 kPa. i1–i3 are unused. Loop alarms watch i6–i8 only.
+0–400 kPa. i1–i3 are unused. Loop alarms watch the inputs in
+`alarms.loop_channels`, today i6–i8.
 
 The GD20 regulates with its own internal PID; the feedback comes from the
 inverter's AI2 input, not from the Raspberry Pi.
@@ -23,9 +24,9 @@ inverter's AI2 input, not from the Raspberry Pi.
 ## Services
 
 ```bash
-sudo ./install_services.sh     # install and enable systemd units
+sudo ./install_services.sh     # install, enable and start systemd units
 sudo systemctl status iot-master iot-dashboard
-./restart_all.sh               # restart master + dashboard
+./restart_all.sh               # restart master, dashboard and archive
 ./update.sh                    # git pull, pip install, restart
 ```
 
@@ -87,7 +88,10 @@ STOP, open S4, or a drive fault cancels it.
 
 0 % means the valve is fully closed; 100 % is fully open. Saying "close the
 valve" means 0 %. After STOP, a drive fault, or power loss the valve moves to
-`valve.park_percent` (50 %).
+`valve.park_percent` (50 %). Power loss means the drive has not answered for
+`alarms.comm_fail_cycles` polls (15 s); the valve then parks the same way, even
+if only the RS485 cable is cut and the drive still runs. Parking needs a valid
+position after homing, no valve alarm and no move in progress.
 
 `valve.closed_stop_percent` in `config/devices/em2rs_556.yaml` is the automatic
 STOP threshold on actual opening. Default is `0`. While the drive is running,

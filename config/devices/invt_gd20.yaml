@@ -215,6 +215,7 @@ invt_gd20:
       access: "read"
       scale: 1
 
+    # NEAKTÍVNE: AI1 master nečíta. Spätná väzba aj kavitácia idú z AI2.
     ai1:
       alias: "ai1_value"
       address: 0x300C

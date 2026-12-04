@@ -320,6 +320,8 @@ class Em2rs556Device(BaseDevice):
         self._gd20_slave_id = None
         self._gd20_tolerance_kpa = None
         self._gd20_max_age_s = None
+        self._gd20_lost_after_s = None
+        self._gd20_offline_since = None
         self.gd20_stable = False
         self.gd20_error_kpa = None
         self.gd20_running = None
@@ -802,11 +804,12 @@ class Em2rs556Device(BaseDevice):
             self.alarm_text = "motion interrupted by restart"
             self.motion_phase = "ALARM"
 
-    def note_gd20(self, slave_id, tolerance_kpa, max_age_s):
+    def note_gd20(self, slave_id, tolerance_kpa, max_age_s, lost_after_s=None):
 
         self._gd20_slave_id = None if slave_id is None else int(slave_id)
         self._gd20_tolerance_kpa = None if tolerance_kpa is None else float(tolerance_kpa)
         self._gd20_max_age_s = None if max_age_s is None else float(max_age_s)
+        self._gd20_lost_after_s = None if lost_after_s is None else float(lost_after_s)
 
     def _read_gd20(self, db_conn, now):
 
@@ -846,6 +849,21 @@ class Em2rs556Device(BaseDevice):
         age = gd20_sample_age_s(updated, now)
         tolerance = self._trim_cfg().get("invt_tolerance_kpa", self._gd20_tolerance_kpa)
         self.gd20_running = self._known_gd20_running(online, status, age)
+
+        if online:
+            self._gd20_offline_since = None
+        elif self._gd20_offline_since is None:
+            self._gd20_offline_since = now
+
+        # Menič bez napájania neodpovedá. Po potvrdenej strate spojenia ventil parkuje
+        # ako po STOP, aj keď menič s prerušeným káblom môže ešte bežať.
+        if (
+            self.gd20_running is None
+            and self._gd20_lost_after_s is not None
+            and self._gd20_offline_since is not None
+            and (now - self._gd20_offline_since).total_seconds() >= self._gd20_lost_after_s
+        ):
+            self.gd20_running = False
         stable, error = gd20_stability(
             setpoint,
             feedback,

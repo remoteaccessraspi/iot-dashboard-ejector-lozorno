@@ -202,6 +202,19 @@ def _on_step(item, value):
     return round(nearest * float(item.step), 10)
 
 
+def _file_style(value, old):
+
+    """Celé číslo zapíše ako 80 alebo 80.0 podľa toho, ako je kľúč v súbore."""
+
+    if isinstance(value, bool) or isinstance(old, bool):
+        return value
+    if isinstance(old, float) and isinstance(value, int):
+        return float(value)
+    if isinstance(old, int) and isinstance(value, float) and value.is_integer():
+        return int(value)
+    return value
+
+
 def _outside(value, bounds):
 
     return isinstance(value, (int, float)) and not isinstance(value, bool) and bounds and not (
@@ -229,6 +242,9 @@ def check(changes, current):
         except InvalidValue as e:
             errors.append(str(e))
             continue
+
+        if item.type in ("float", "percent_or_na"):
+            value = _file_style(value, current[item.key])
 
         if _outside(value, item.hard):
             errors.append(f"{item.key}: {value} is outside {item.hard[0]} to {item.hard[1]}.")

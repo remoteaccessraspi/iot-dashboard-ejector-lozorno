@@ -79,10 +79,15 @@ class SetupEditTest(unittest.TestCase):
 
     def test_each_key_changes_one_spot_and_keeps_comments(self):
 
+        current = read_values(self.tmp)
+
         for item in KEYS.values():
             path = self.tmp / item.file
             before = path.read_text(encoding="utf-8")
-            after = yaml_edit.edit_text(before, item.path, SAMPLE[item.type])
+            value = SAMPLE[item.type]
+            if item.type == "bool":
+                value = not current[item.key]
+            after = yaml_edit.edit_text(before, item.path, value)
 
             removed = [l for l in difflib.ndiff(before.splitlines(), after.splitlines()) if l.startswith("- ")]
             comments = [l for l in before.splitlines() if l.strip().startswith("#")]
@@ -210,6 +215,27 @@ class SetupCheckTest(unittest.TestCase):
 
         _, errors, _ = check([{"key": "drive.acceleration_s", "new": 3601}], self.values)
         self.assertTrue(errors)
+
+    def test_whole_number_keeps_the_style_of_the_file(self):
+
+        values = {
+            **self.values,
+            "alarms.loop_high_ma": 21.0,
+            "channels.t3.ready_min": 80,
+            "drive.acceleration_s": 5,
+        }
+        cases = (
+            ("alarms.loop_high_ma", 22, "22.0"),
+            ("channels.t3.ready_min", "81,0", "81"),
+            ("drive.acceleration_s", 12.0, "12"),
+            ("channels.t3.ready_min", 80.5, "80.5"),
+        )
+
+        for key, new, shown in cases:
+            with self.subTest(key=key, new=new):
+                accepted, errors, _ = check([{"key": key, "new": new}], values)
+                self.assertEqual(errors, [])
+                self.assertEqual(yaml_edit.render(accepted[key]), shown)
 
     def test_hard_limit_refuses_and_soft_limit_asks(self):
 

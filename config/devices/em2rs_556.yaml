@@ -9,7 +9,8 @@ em2rs_556:
     # NEAKTÍVNE: scaling_confirmed Python nečíta. Je to poznámka k prevodu pulzov.
     scaling_confirmed: false
     # HMI Manual smie poslať homing a polohu, kým INVT beží.
-    # Pri STOP, poruche alebo výpadku meniča ide ventil na park_percent.
+    # Pri STOP, poruche alebo výpadku meniča (bez odpovede alarms.comm_fail_cycles cyklov)
+    # ide ventil na park_percent.
     # Po reboote Raspberry je v Manual aj Auto najprv homing a potom park_percent.
     motion_writes_enabled: true
   manual:

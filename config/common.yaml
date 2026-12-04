@@ -1,4 +1,5 @@
 modbus: 
+  # NEAKTÍVNE: method Python nečíta, klient je vždy Modbus RTU.
   method: rtu
   #port: /dev/ttyUSB0
   port: /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG03G8OQ-if00-port0

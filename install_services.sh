@@ -19,9 +19,10 @@ sudo cp "$ROOT/systemd/iot-db-archive.service" "$UNIT_DIR/"
 sudo cp "$ROOT/systemd/iot-db-warm.service" "$UNIT_DIR/"
 
 sudo systemctl daemon-reload
-sudo systemctl enable iot-db-warm iot-db-archive
+sudo systemctl enable iot-db-warm
 sudo systemctl disable --now relay-engine || true
-sudo systemctl enable --now iot-dashboard iot-master iot-kiosk-watchdog
+# Archív v tej istej transakcii, aby štartoval až po warm backfille.
+sudo systemctl enable --now iot-dashboard iot-master iot-db-archive iot-kiosk-watchdog
 sudo systemctl disable --now iot-converter || true
 
 echo

@@ -613,10 +613,12 @@ class AlarmBook:
             self._evap_ok_since = None
             return
 
-        raw = band
-
         if band == "hold":
-            band = self._evap_side
+            # Strana ostáva kvôli obnove, ale stop potrebuje 15 s súvisle pod spodnou hranou.
+            self._evap_low_since = None
+            if self._evap_side == "ok" and self._evap_ok_since is None:
+                self._evap_ok_since = now
+            return
 
         if band == "low":
             self._evap_side = "low"
@@ -627,31 +629,24 @@ class AlarmBook:
             if held < self.temp_stop_hold_s:
                 return
             limit = float(channel["ready_min"]) - channel_hyst(channel)
-            if raw == "low":
-                value = self._temp_values[evap_id - 1]
-                message = f"{temperature_label(self.temp_channels, 't_evap_in')} {float(value):.1f} °C below {limit:g}"
-                details = {"celsius": round(float(value), 1)}
-            elif self.repo.get_state(conn, T_EVAP_LOW, TEMP_SOURCE, evap_id) is None:
-                message = f"{temperature_label(self.temp_channels, 't_evap_in')} held below {limit:g}"
-                details = None
-            else:
-                message = None
-            if message is not None:
-                self._raise(
-                    conn,
-                    {
-                        "code": T_EVAP_LOW,
-                        "source": TEMP_SOURCE,
-                        "device_id": evap_id,
-                        "class": "WARNING",
-                        "message": message,
-                        "details": details,
-                        "latched": 0,
-                        "inhibit_run": 0,
-                        "release_policy": "NONE",
-                    },
-                    now,
-                )
+            value = self._temp_values[evap_id - 1]
+            self._raise(
+                conn,
+                {
+                    "code": T_EVAP_LOW,
+                    "source": TEMP_SOURCE,
+                    "device_id": evap_id,
+                    "class": "WARNING",
+                    "message": (
+                        f"{temperature_label(self.temp_channels, 't_evap_in')} {float(value):.1f} °C below {limit:g}"
+                    ),
+                    "details": {"celsius": round(float(value), 1)},
+                    "latched": 0,
+                    "inhibit_run": 0,
+                    "release_policy": "NONE",
+                },
+                now,
+            )
             self._stop_for_evaporator(conn, gd20, now)
             return
 

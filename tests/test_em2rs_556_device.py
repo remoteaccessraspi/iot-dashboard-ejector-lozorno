@@ -1,7 +1,7 @@
 import tempfile
 import time
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from iot_core.core.config import load_config
@@ -94,6 +94,9 @@ class _Conn:
 def _device():
 
     cfg = load_config()["em2rs_556"]
+    # Zákazník ich mení cez Setup-Agent. Testy počítajú park 50 % = 300 krokov.
+    cfg["valve"]["park_percent"] = 50
+    cfg["valve"]["closed_stop_percent"] = 0
     return Em2rs556Device(slave_id=cfg["slave_id"], device_cfg=cfg)
 
 
@@ -232,7 +235,6 @@ class Em2rs556DeviceTest(unittest.TestCase):
         self.assertAlmostEqual(limit, 3.9)
         self.assertEqual(homing_delta(cfg["valve"]), -650)
         self.assertEqual(percent_to_steps(50, cfg["valve"]["full_travel_steps"]), 300)
-        self.assertEqual(cfg["valve"]["closed_stop_percent"], 0)
 
     def test_timeout_sends_only_quick_stop(self):
 
@@ -566,6 +568,44 @@ class Em2rs556DeviceTest(unittest.TestCase):
 
         self.assertTrue(device.gd20_stable)
         self.assertAlmostEqual(device.gd20_error_kpa, -1.5)
+
+    def test_confirmed_gd20_loss_counts_as_stopped(self):
+
+        device = _fresh()
+        now = datetime(2026, 10, 12, 13, 55, 0)
+        old = now - timedelta(seconds=60)
+        device.note_gd20(100, 3, 10, lost_after_s=15)
+
+        device._apply_gd20((0, 1, None, None, old, 0x0001), now)
+        self.assertIsNone(device.gd20_running)
+
+        device._apply_gd20((0, 1, None, None, old, 0x0001), now + timedelta(seconds=14))
+        self.assertIsNone(device.gd20_running)
+
+        device._apply_gd20((0, 1, None, None, old, 0x0001), now + timedelta(seconds=15))
+        self.assertIs(device.gd20_running, False)
+
+        back = now + timedelta(seconds=20)
+        device._apply_gd20((1, 1, None, None, back, 0x0001), back)
+        self.assertIs(device.gd20_running, True)
+
+        device._apply_gd20((0, 1, None, None, back, 0x0001), back + timedelta(seconds=5))
+        self.assertIsNone(device.gd20_running)
+
+    def test_lost_gd20_parks_the_valve(self):
+
+        device = _armed()
+        device.position_valid = True
+        now = datetime(2026, 10, 12, 13, 55, 0)
+        device.note_gd20(100, 3, 10, lost_after_s=15)
+        device._apply_gd20((0, 1, None, None, now, 0x0001), now)
+        device._apply_gd20((0, 1, None, None, now, 0x0001), now + timedelta(seconds=15))
+        client = _drive()
+
+        device._poll_motion(client, _Conn(), False, 210)
+
+        self.assertEqual(device.motion_phase, "POSITION_MOVE")
+        self.assertEqual(device.requested_position_steps, 300)
 
     def test_auto_does_not_move(self):
 

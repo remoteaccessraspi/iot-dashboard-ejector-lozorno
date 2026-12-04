@@ -263,7 +263,11 @@ S4 je súčasťou bezpečnosti pohonu.
 
 Poloha ventilu: \textbf{0\,\%} = úplne zatvorený, \textbf{100\,\%} = úplne
 otvorený. Po STOP, poruche pohonu alebo výpadku napájania sa ventil
-presunie do \texttt{valve.park\_percent} (štandardne 50\,\%).
+presunie do \texttt{valve.park\_percent} (štandardne 50\,\%). Výpadok
+napájania master rozpozná podľa toho, že menič neodpovedá
+\texttt{alarms.comm\_fail\_cycles} cyklov (15\,s). Ventil vtedy parkuje aj
+pri prerušenom kábli RS485, keď menič ešte beží. Parkovanie vyžaduje platnú
+polohu po homingu, ventil bez alarmu a ukončený pohyb.
 
 %==============================================================================
 \section{Softvérové služby a beh}
@@ -1206,39 +1210,42 @@ reštart služieb (tlačidlo Restart na karte, len keď GD20 stojí).
   \caption{Setup-Agent -- teploty a hold časy}
   \label{tab:setup-temp}
   \small
-  \begin{tabular}{@{}llp{5.6cm}@{}}
+  \begin{tabular}{@{}lllp{4.4cm}@{}}
     \toprule
-    Kľúč & Soft rozsah & Význam \\
+    Kľúč & Soft & Hard & Význam \\
     \midrule
-    \texttt{start.hold\_s} & 30--600~s & trvanie štartovacieho okna / obnovy \\
-    \texttt{start.stop\_hold\_s} & 5--120~s & trvanie stop hrany (musí byť $<$ hold\_s) \\
-    \texttt{channels.t3.ready\_min} & 60--110~\si{\celsius} & stred \texttt{t\_gen\_in} \\
-    \texttt{channels.t3.ready\_hyst} & 0--10~K & hystereza generátora \\
-    \texttt{channels.t6.ready\_max} & 15--40~\si{\celsius} & stred \texttt{t\_cond\_in} \\
-    \texttt{channels.t6.ready\_max\_stable} & 15--40~\si{\celsius} & stred pri stabilnom INVT
+    \texttt{start.hold\_s} & 30--600~s & 5--3600~s & trvanie štartovacieho okna / obnovy \\
+    \texttt{start.stop\_hold\_s} & 5--120~s & 1--3600~s & trvanie stop hrany (musí byť $<$ hold\_s) \\
+    \texttt{channels.t3.ready\_min} & 60--110~\si{\celsius} & 0--150~\si{\celsius} & stred \texttt{t\_gen\_in} \\
+    \texttt{channels.t3.ready\_hyst} & 0--10~K & 0--30~K & hystereza generátora \\
+    \texttt{channels.t6.ready\_max} & 15--40~\si{\celsius} & 0--100~\si{\celsius} & stred \texttt{t\_cond\_in} \\
+    \texttt{channels.t6.ready\_max\_stable} & 15--40~\si{\celsius} & 0--100~\si{\celsius} & stred pri stabilnom INVT
       (musí byť $>$ \texttt{ready\_max}) \\
-    \texttt{channels.t6.ready\_hyst} & 0--10~K & hystereza kondenzátora \\
-    \texttt{channels.t1.ready\_min} & 5--35~\si{\celsius} & stred \texttt{t\_evap\_in} \\
-    \texttt{channels.t1.ready\_hyst} & 0--10~K & hystereza evaporátora \\
+    \texttt{channels.t6.ready\_hyst} & 0--10~K & 0--30~K & hystereza kondenzátora \\
+    \texttt{channels.t1.ready\_min} & 5--35~\si{\celsius} & $-$20--60~\si{\celsius} & stred \texttt{t\_evap\_in} \\
+    \texttt{channels.t1.ready\_hyst} & 0--10~K & 0--30~K & hystereza evaporátora \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-\subsubsection*{Kavitácia (\texttt{invt\_gd20.yaml})}
+\subsubsection*{Kavitácia a rampy (\texttt{invt\_gd20.yaml})}
 
 \begin{table}[htbp]
   \centering
-  \caption{Setup-Agent -- kavitácia}
+  \caption{Setup-Agent -- kavitácia a rampy meniča}
   \label{tab:setup-cav}
   \small
-  \begin{tabular}{@{}llp{5.8cm}@{}}
+  \begin{tabular}{@{}lllp{4.4cm}@{}}
     \toprule
-    Kľúč & Soft rozsah & Význam \\
+    Kľúč & Soft & Hard & Význam \\
     \midrule
-    \texttt{cavitation.enabled} & áno/nie & zapnutie sledovania kavitácie \\
-    \texttt{cavitation.min\_kpa} & 200--1400~kPa & prah AI2 \\
-    \texttt{cavitation.confirm\_s} & 5--120~s & potvrdenie podmienky \\
-    \texttt{cavitation.frequency\_limit\_hz} & 20--50~Hz & frekvenčný strop \\
+    \texttt{cavitation.enabled} & áno/nie & áno/nie & zapnutie sledovania kavitácie;
+      po vypnutí aktívny alarm uvoľní Ack \\
+    \texttt{cavitation.min\_kpa} & 200--1400~kPa & 0--1500~kPa & prah AI2 \\
+    \texttt{cavitation.confirm\_s} & 5--120~s & 1--3600~s & potvrdenie podmienky \\
+    \texttt{cavitation.frequency\_limit\_hz} & 20--50~Hz & 1--100~Hz & frekvenčný strop \\
+    \texttt{drive.acceleration\_s} & 1--60~s & 0--3600~s & rozbeh P00.11, krok 0,1~s \\
+    \texttt{drive.deceleration\_s} & 1--60~s & 0--3600~s & dobeh P00.12, krok 0,1~s \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -1250,19 +1257,20 @@ reštart služieb (tlačidlo Restart na karte, len keď GD20 stojí).
   \caption{Setup-Agent -- alarmy a idle servisu}
   \label{tab:setup-alarms}
   \small
-  \begin{tabular}{@{}llp{5.4cm}@{}}
+  \begin{tabular}{@{}lllp{4.0cm}@{}}
     \toprule
-    Kľúč & Soft rozsah & Význam \\
+    Kľúč & Soft & Hard & Význam \\
     \midrule
-    \texttt{alarms.loop\_low\_ma} & 0--4~mA & dolná medza slučky \\
-    \texttt{alarms.loop\_high\_ma} & 15--25~mA & horná medza (musí byť $>$ low) \\
-    \texttt{alarms.loop\_max\_age\_s} & 5--60~s & max.\ vek vzorky slučky \\
-    \texttt{alarms.ready\_max\_age\_s} & 5--60~s & vek teploty / polohy ventilu \\
-    \texttt{alarms.ready\_max\_gap\_s} & 5--60~s & medzera medzi vzorkami pri hold \\
-    \texttt{alarms.cavitation\_max\_age\_s} & 5--60~s & vek vzorky meniča pri kavitácii \\
-    \texttt{alarms.cavitation\_arm\_lookback\_s} & 600--86400~s & história AI2 pre \enquote{arm} \\
-    \texttt{alarms.comm\_fail\_cycles} & 2--10 & cykly bez odpovede $\rightarrow$ alarm \\
-    \texttt{hmi.service\_idle\_min} & 5--240~min & timeout servisnej relácie \\
+    \texttt{alarms.loop\_low\_ma} & 0--4~mA & 0--4~mA & dolná medza slučky \\
+    \texttt{alarms.loop\_high\_ma} & 15--25~mA & 15--25~mA & horná medza (musí byť $>$ low) \\
+    \texttt{alarms.loop\_max\_age\_s} & 5--60~s & 1--600~s & max.\ vek vzorky slučky \\
+    \texttt{alarms.ready\_max\_age\_s} & 5--60~s & 1--600~s & vek teploty / polohy ventilu \\
+    \texttt{alarms.ready\_max\_gap\_s} & 5--60~s & 1--600~s & medzera medzi vzorkami pri hold \\
+    \texttt{alarms.cavitation\_max\_age\_s} & 5--60~s & 1--600~s & vek vzorky meniča pri kavitácii \\
+    \texttt{alarms.cavitation\_arm\_lookback\_s} & 600--86400~s & 60--604800~s & história AI2 pre \enquote{arm} \\
+    \texttt{alarms.comm\_fail\_cycles} & 2--10 & 1--100 & cykly bez odpovede $\rightarrow$ alarm;
+      zároveň čas, po ktorom ventil zaparkuje pri výpadku meniča \\
+    \texttt{hmi.service\_idle\_min} & 5--240~min & 1--1440~min & timeout servisnej relácie \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -1274,12 +1282,12 @@ reštart služieb (tlačidlo Restart na karte, len keď GD20 stojí).
   \caption{Setup-Agent -- ventil}
   \label{tab:setup-valve}
   \small
-  \begin{tabular}{@{}llp{5.8cm}@{}}
+  \begin{tabular}{@{}lllp{4.4cm}@{}}
     \toprule
-    Kľúč & Soft rozsah & Význam \\
+    Kľúč & Soft & Hard & Význam \\
     \midrule
-    \texttt{valve.park\_percent} & 0--100\,\% & poloha po STOP / poruche \\
-    \texttt{valve.closed\_stop\_percent} & 0--10\,\% alebo \texttt{na}
+    \texttt{valve.park\_percent} & 0--100\,\% & 0--100\,\% & poloha po STOP / poruche / výpadku meniča \\
+    \texttt{valve.closed\_stop\_percent} & 0--10\,\% alebo \texttt{na} & 0--100\,\%
       & automatický STOP pri zatvorení; \texttt{na} vypne túto medzu \\
     \bottomrule
   \end{tabular}
@@ -1462,7 +1470,8 @@ Cesty sú relatívne voči \texttt{config/}.
     \toprule
     Kľúč & Význam \\
     \midrule
-    \texttt{method} & typ zbernice (\texttt{rtu}) \\
+    \texttt{method} & NEAKTÍVNE, len poznámka (\texttt{rtu});
+      klient je vždy Modbus RTU \\
     \texttt{port} & sériový port (odporúčané
       \texttt{/dev/serial/by-id/\ldots}) \\
     \texttt{baudrate} & prenosová rýchlosť (9600) \\
@@ -1511,8 +1520,10 @@ Cesty sú relatívne voči \texttt{config/}.
     \toprule
     Kľúč & Význam \\
     \midrule
-    \texttt{features.converter} & samostatný converter;
-      pri \texttt{false} konverziu robí master (žiadne duplicitné riadky) \\
+    \texttt{features.converter} & číta ho len samostatný
+      \texttt{converter\_db.py}: pri \texttt{false} sa nespustí. Master
+      konverziu robí vždy a tento kľúč nečíta; zapnutý converter by
+      zapisoval duplicitné riadky \\
     \texttt{hmi.refresh\_ms} & interval obnovy HMI \\
     \texttt{hmi.service\_idle\_min} & timeout servisnej relácie
       (whitelist Setup-Agent) \\
@@ -1651,7 +1662,7 @@ p8/i8 p\_cond\_prim (0--400~kPa). p1--p3 sú zástupné.
     \texttt{commands.pid\_feedback\_command} & NEAKTÍVNE
       (\texttt{enabled: false}) \\
     \texttt{monitoring} & status word 0x2100, frekvencia, napätia,
-      prúd, PID, AI1/AI2, fault \\
+      prúd, PID, AI2, fault; AI1 je v~YAML len ako referencia, master ho nečíta \\
     \texttt{parameters} & mapa P00/P05/P09/P14: adresa, scale,
       \texttt{required\_value} kde treba \\
     \bottomrule

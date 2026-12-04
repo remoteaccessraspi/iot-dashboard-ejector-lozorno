@@ -179,6 +179,8 @@ def main():
                 int(gd20_cfg.get("slave_id", 100)),
                 trim.get("invt_tolerance_kpa"),
                 stability.get("max_age_s", 10),
+                lost_after_s=int((cfg.get("alarms") or {}).get("comm_fail_cycles", 3))
+                * float(modbus_cfg["poll_period_s"]),
             )
         devices.append(em2rs)
 
