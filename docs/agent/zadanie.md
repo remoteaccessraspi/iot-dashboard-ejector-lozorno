@@ -1,16 +1,16 @@
-# Zadanie — karta Setup s AI agentom
+# Zadanie — karta Setup-Agent s AI agentom
 
 Stav: implementované 15. novembra 2026 (`iot_core/setup/`, `/setup`).
 
 ## Účel
 
-Kritériá v YAML sú pre zákazníka nezrozumiteľné. Karta Setup mu dovolí povedať po slovensky, čo chce zmeniť („štart generátora až od 85 °C“, „pridaj mail technika“). AI agent vetu preloží na zmenu povoleného kľúča a ukáže ju. Otázku na svorku, napríklad na ktorý pin je `t_gen_in`, odpovie z tabuliek zapojenia v `pravidla.md` a nič nenavrhne. Súbor zapíše až Python po kliknutí na Súhlas.
+Kritériá v YAML sú pre zákazníka nezrozumiteľné. Karta Setup-Agent (`/setup`) mu dovolí povedať po slovensky, čo chce zmeniť („štart generátora až od 85 °C“, „pridaj mail technika“). AI agent vetu preloží na zmenu povoleného kľúča a ukáže ju. Otázku na svorku, napríklad na ktorý pin je `t_gen_in`, odpovie z tabuliek zapojenia v `pravidla.md` a nič nenavrhne. Súbor zapíše až Python po kliknutí na Súhlas.
 
 Agent sa riadi manuálom `docs/agent/pravidla.md`. Toto zadanie popisuje kartu, backend a zápis okolo neho.
 
 ## Kto a kde
 
-- Odkaz **Setup** v navigácii, za kartou ventilu. Vidno ho len pri otvorenom servise, rovnako ako karty zariadení.
+- Odkaz **Setup-Agent** v navigácii, za kartou ventilu. Vidno ho len pri otvorenom servise, rovnako ako karty zariadení, a nie na mobile.
 - Stránka `/setup` bez servisnej relácie vráti to isté ako ostatné servisné stránky (`_service_page`).
 - Všetky API karty (`/api/setup/*`) chcú servisnú reláciu (`_service_api`), inak 401.
 - Každá akcia v karte predlžuje servisnú reláciu ako ostatné karty (`/api/hmi/activity`).
@@ -149,12 +149,12 @@ Karta bez agenta ostáva použiteľná: zoznam zmien a Vrátiť fungujú aj offl
 | `iot_core/setup/agent.py` | zloženie správ, volanie OpenAI, kontrola schémy |
 | `app.py` | `/setup`, `/api/setup/chat`, `/api/setup/apply`, `/api/setup/history`, `/api/setup/revert`, `/api/setup/restart` |
 | `templates/setup.html`, `static/js/setup.js` | karta s dialógom a kartičkami návrhov |
-| `templates/header.html` | odkaz Setup |
+| `templates/header.html` | odkaz Setup-Agent |
 | `config/common.yaml` | blok `setup_agent` |
 | `update.sh` | zastaví sa pred `git pull`, keď sú v `config/` lokálne zmeny |
 | `tests/test_setup_*.py` | testy bez siete, OpenAI sa mockuje |
 
-Po implementácii sa v `pravidla.md` zmaže veta „Kým ten krok v karte nie je…“ a README dostane sekciu Setup.
+Po implementácii sa v `pravidla.md` zmaže veta „Kým ten krok v karte nie je…“ a README dostane sekciu Setup-Agent.
 
 ## Akceptačné scenáre
 
