@@ -844,3 +844,13 @@ button.btn-service {
   font-weight: 700;
   margin-bottom: 4px;
 }
+
+.manual-info-note {
+  margin: 0 0 12px;
+  color: #90caf9;
+}
+
+.manual-info-hint {
+  margin-top: 12px;
+  line-height: 1.4;
+}

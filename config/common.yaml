@@ -60,6 +60,15 @@ setup_agent:
   max_output_tokens: 800
   daily_limit: 100
 
+# AI agent karty Manual-Info. Len poradňa pre obsluhu, bez zápisu parametrov.
+# Limit sa počíta oddelene od Setup (var/manual-info-usage.json).
+manual_info_agent:
+  enabled: true
+  model: gpt-4.1-mini
+  timeout_s: 30
+  max_output_tokens: 800
+  daily_limit: 100
+
 # Náklady OpenAI tohto Pi. Admin key sem nepatrí: OPENAI_ADMIN_KEY
 # alebo openai.admin_key v secrets.yaml. project_id je projekt tohto Pi.
 openai_billing:

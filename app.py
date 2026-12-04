@@ -16,10 +16,12 @@ import pymysql
 
 from iot_core.alarms.book import AlarmBook, SqlRepo
 from iot_core.billing import costs as openai_costs
+from iot_core import hostinfo
 from iot_core.core.config import load_config, load_hmi_secrets
 from iot_core.ready import channel_label, start_allowed
 from iot_core.service_mode import RUN_SOURCE
 from iot_core.devices.em2rs_556 import settle_remaining_s
+from iot_core.manual_info import agent as manual_info_agent
 from iot_core.setup import agent as setup_agent
 from iot_core.setup import services as setup_services
 from iot_core.setup import yaml_edit
@@ -54,15 +56,22 @@ async def _lifespan(app):
 
     stop = asyncio.Event()
     task = asyncio.create_task(openai_costs.loop(stop))
+    info_task = asyncio.create_task(hostinfo.loop(stop))
 
     try:
         yield
     finally:
         stop.set()
         task.cancel()
+        info_task.cancel()
 
         try:
             await task
+        except asyncio.CancelledError:
+            pass
+
+        try:
+            await info_task
         except asyncio.CancelledError:
             pass
 
@@ -1403,6 +1412,46 @@ def _drive_running():
 
     flag = _gd20_running_flag(row, gd20_cfg, max_age_s)
     return None if flag is None else bool(flag)
+
+
+@app.get("/manual-info", response_class=HTMLResponse)
+def manual_info_page(request: Request):
+
+    return templates.TemplateResponse("manual_info.html", {"request": request})
+
+
+@app.get("/api/manual-info/status")
+def manual_info_status(request: Request):
+
+    cfg = current_cfg()
+    opts = manual_info_agent.settings(cfg)
+
+    return {
+        "agent": bool(opts["enabled"]),
+        "usage": manual_info_agent.usage_summary(cfg),
+        "costs": openai_costs.view(cfg),
+    }
+
+
+@app.post("/api/manual-info/chat")
+def manual_info_chat(request: Request, body: dict = Body(...)):
+
+    history = body.get("history") if isinstance(body.get("history"), list) else []
+    cfg = current_cfg()
+
+    try:
+        result = manual_info_agent.ask(
+            body.get("text"),
+            history,
+            setup_values(),
+            _drive_running(),
+            cfg,
+        )
+    except manual_info_agent.AgentError as e:
+        raise HTTPException(status_code=503, detail=str(e)) from None
+
+    result["usage"] = manual_info_agent.usage_summary(cfg)
+    return result
 
 
 @app.get("/setup", response_class=HTMLResponse)

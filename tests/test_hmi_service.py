@@ -313,6 +313,7 @@ class HmiRouteTests(unittest.TestCase):
 
         home = self.client.get("/")
         graph = self.client.get("/graph")
+        manual = self.client.get("/manual-info")
 
         self.assertEqual(home.status_code, 200)
         self.assertIn("t_evap_in", home.text)
@@ -322,6 +323,10 @@ class HmiRouteTests(unittest.TestCase):
         self.assertNotIn('id="homeStop"', home.text)
         self.assertIn('id="serviceOpen"', home.text)
         self.assertIn(">Graph</a>", home.text)
+        self.assertIn(">Assistant</a>", home.text)
+        self.assertIn('href="/manual-info"', home.text)
+        self.assertNotIn(">Setup-Agent</a>", home.text)
+        self.assertNotIn(">Manual-Info</a>", home.text)
         self.assertNotIn('href="/gd20"', home.text)
         self.assertNotIn('href="/em2rs"', home.text)
         self.assertIn('data-show-ack="0"', home.text)
@@ -331,8 +336,24 @@ class HmiRouteTests(unittest.TestCase):
         self.assertIn('id="warnBar"', graph.text)
         self.assertLess(graph.text.index('id="chart"'), graph.text.index('id="warnBar"'))
         self.assertIn(">Graph</a>", graph.text)
+        self.assertIn(">Assistant</a>", graph.text)
         self.assertNotIn('href="/gd20"', graph.text)
         self.assertIn('data-show-ack="0"', graph.text)
+
+        self.assertEqual(manual.status_code, 200)
+        self.assertIn(">Assistant</a>", manual.text)
+        self.assertIn(">Assistant</div>", manual.text)
+        self.assertIn("Advisory only", manual.text)
+        self.assertIn('id="manualInfoForm"', manual.text)
+        self.assertIn('id="manualInfoCosts"', manual.text)
+        self.assertNotIn('href="/setup/apply"', manual.text)
+        self.assertNotIn("Accept", manual.text)
+
+        status = self.client.get("/api/manual-info/status")
+        self.assertEqual(status.status_code, 200)
+        self.assertIn("costs", status.json())
+        self.assertNotIn("admin_key", status.text)
+        self.assertNotIn("api_key", status.text)
 
     def test_service_pages_redirect_until_login(self):
 
@@ -372,6 +393,9 @@ class HmiRouteTests(unittest.TestCase):
         home = self.client.get("/")
         self.assertIn('href="/gd20"', home.text)
         self.assertIn('href="/setup"', home.text)
+        self.assertIn(">Setup-Agent</a>", home.text)
+        self.assertNotIn(">Assistant</a>", home.text)
+        self.assertNotIn(">Manual-Info</a>", home.text)
         self.assertIn("Close service", home.text)
         self.assertIn(">RUN</button>", home.text)
         self.assertIn("home-actions-service", home.text)
@@ -409,14 +433,21 @@ class HmiRouteTests(unittest.TestCase):
         home = self.client.get("/")
         self.assertIn('href="/gd20"', home.text)
         self.assertIn('href="/em2rs"', home.text)
+        self.assertNotIn('href="/manual-info"', home.text)
+        self.assertNotIn(">Assistant</a>", home.text)
         self.assertNotIn('href="/setup"', home.text)
-        self.assertNotIn(">Setup</a>", home.text)
+        self.assertNotIn(">Setup-Agent</a>", home.text)
 
         setup = self.client.get("/setup", follow_redirects=False)
         self.assertEqual(setup.status_code, 302)
         self.assertEqual(setup.headers["location"], "/")
         self.assertEqual(self.client.get("/api/setup/status").status_code, 403)
         self.assertEqual(self.client.post("/api/setup/chat", json={"text": "x"}).status_code, 403)
+        self.assertEqual(
+            self.client.get("/manual-info", follow_redirects=False).status_code,
+            200,
+        )
+        self.assertEqual(self.client.get("/api/manual-info/status").status_code, 200)
         self.assertEqual(
             self.client.get("/gd20", follow_redirects=False).status_code,
             200,
@@ -435,7 +466,9 @@ class HmiRouteTests(unittest.TestCase):
         self.assertIn('href="/setup"', home.text)
         setup = self.client.get("/setup", follow_redirects=False)
         self.assertEqual(setup.status_code, 200)
-        self.assertIn(">Setup</a>", setup.text)
+        self.assertIn(">Setup-Agent</a>", setup.text)
+        self.assertIn(">Setup-Agent</div>", setup.text)
+        self.assertNotIn(">Assistant</a>", setup.text)
 
     def test_activity_refreshes_the_cookie_without_a_password(self):
 

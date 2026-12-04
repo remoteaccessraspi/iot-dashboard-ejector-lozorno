@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>IOT HMI - Assistant</title>
+  <link rel="stylesheet" href="{{ request.url_for('static', path='css/style.css') }}?v=manual-info-costs">
+</head>
+<body>
+
+{% include "header.html" %}
+
+<div class="row">
+
+  <div class="card setup-card">
+    <div class="section-title">Assistant</div>
+    <div class="small manual-info-note">Advisory only. Answers questions about the system. Does not change parameters.</div>
+    <div id="manualInfoLog" class="setup-log" aria-live="polite"></div>
+    <form id="manualInfoForm" class="setup-form">
+      <textarea id="manualInfoText" rows="2" maxlength="1000"
+        placeholder="Ask how the system works, for example “when does the drive stop for cavitation?”. Enter sends, Shift+Enter adds a line."></textarea>
+      <button id="manualInfoSend" class="btn-run" type="submit">Send</button>
+    </form>
+    <div id="manualInfoAgentNote" class="small"></div>
+  </div>
+
+  <div class="card setup-history-card">
+    <div class="section-title">Usage</div>
+    <div id="manualInfoUsage" class="small setup-usage"></div>
+    <div id="manualInfoCosts" class="setup-costs"></div>
+    <div class="small manual-info-hint">
+      This card never writes YAML, restarts services, or sends Modbus commands.
+      Parameter changes belong to Setup-Agent in service mode.
+    </div>
+  </div>
+
+</div>
+
+<script src="{{ request.url_for('static', path='js/manual_info.js') }}?v=manual-info-costs"></script>
+</body>
+</html>

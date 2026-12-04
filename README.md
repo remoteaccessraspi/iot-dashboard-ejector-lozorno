@@ -113,7 +113,15 @@ does not read them: `invt_gd20.pid_defaults`, `invt_gd20.pressure.feedback_input
 `valve.homing_method`, `valve.homing_pulses_continue_at_end`,
 `valve.reference_method`, the reference-only EM2RS registers named in the
 comment above `em2rs_556.modbus.registers`, `safety.scaling_confirmed`, `manual.max_steps`. Only the
-GD20 parameters in `setup.parameters` are written by the master; the other
+GD20 parameters in `setup.parameters` are written by the master, and only when
+the drive differs. That list includes acceleration `P00.11` (ramp up) and deceleration
+`P00.12`. The drive manual allows 0.0–3600.0 s in steps of 0.1 s. The written
+value is `required_value` in the YAML, not the upper limit. Setup-Agent can change
+them with `drive.acceleration_s` and `drive.deceleration_s`. The drive receives
+the new time after the master restarts. The register word is the number of
+tenths of a second. Each time is from 0 Hz to maximum frequency `P00.03` and back,
+and the master may write both while the drive is running. `P00.03` itself is
+not written. The other
 `required_value` entries are compared only by `scripts/test_gd20_pid.py`.
 `p7_trim` has no YAML
 setpoint (HMI writes `control_state.em2rs_p7_setpoint_kpa`), and the master
@@ -194,7 +202,8 @@ to inject credentials from a systemd `EnvironmentFile`:
 `EJECTOR_DB_HOST`, `EJECTOR_DB_PORT`, `EJECTOR_DB_USER`, `EJECTOR_DB_PASSWORD`,
 `EJECTOR_DB_NAME`. Alarm mail reads `smtp` from the same secrets file.
 Recipients live in `config/emails.yaml`. `openai.api_key` in the same secrets
-file is used by the Setup card in the HMI. The master does not import `openai`.
+file is used by the Setup-Agent and Assistant cards in the HMI. The master does not
+import `openai`.
 `docs/OPENAI.md` describes the Platform account and does not hold the key.
 `images/openai_wireframe.py`, named in that note, is not in this repository.
 
@@ -221,11 +230,25 @@ and `iot-db-archive`. `config/emails.yaml` is read when a mail is sent.
 Pins for this Pi (Python 3.13) are in `requirements.txt`. `update.sh` installs
 `requirements_pi.txt`, which includes that file, so the two lists stay one list.
 `reportlab`, `pillow` and `charset-normalizer` are there for the operator PDF.
-`openai` and its `httpx2` stack are there for the Setup card.
+`openai` and its `httpx2` stack are there for the Setup-Agent and Assistant cards.
 
-## Setup card
+## Assistant card
 
-`/setup` is a service page. The customer writes in Slovak what should change. An
+`/manual-info` is the Assistant entry in the operator menu. The menu hides it
+while service is open; the page itself still answers. The customer
+asks in Slovak how the system works. An OpenAI model (`manual_info_agent` in
+`config/common.yaml`, default `gpt-4.1-mini`) answers by
+`docs/agent/manual_info.md` and may use device manuals plus the system
+description. It never writes YAML, never restarts services, and never sends
+Modbus. Parameter changes belong on Setup-Agent in service mode. The daily
+question count is separate from Setup-Agent (`var/manual-info-usage.json`).
+Usage and OpenAI costs on the card use the same billing settings as
+Setup-Agent. Spec:
+`docs/agent/manual_info.md`.
+
+## Setup-Agent card
+
+`/setup` is the Setup-Agent service page. The customer writes in Slovak what should change. An
 OpenAI model (`setup_agent` in `config/common.yaml`, default `gpt-4.1-mini`)
 answers by the manual `docs/agent/pravidla.md` and may propose new values for
 whitelisted keys only. The whitelist, ranges and key relations are in
@@ -245,7 +268,7 @@ through the sudoers rule. `emails.yaml` applies without restart.
 
 Under the chat the card shows how many questions were sent today against
 `daily_limit`. The count lives in `var/setup-usage.json`. Apply and Revert do
-not count. The card does not estimate tokens or USD.
+not count. The card does not estimate the cost of a single question.
 
 Under Recent changes the same card shows OpenAI costs for this Pi: today,
 this month, and the total since `tracking_start_utc`, from the Costs API.
