@@ -8,6 +8,14 @@ echo "=============================="
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR" || exit 1
 
+LOCAL_CONFIG="$(git status --porcelain -- config/)"
+if [[ -n "$LOCAL_CONFIG" ]]; then
+  echo "V config/ sú lokálne zmeny (napr. z karty Setup):"
+  echo "$LOCAL_CONFIG"
+  echo "Prenes ich do repozitára alebo odlož (git stash), potom spusti update znova."
+  exit 1
+fi
+
 echo ""
 echo "Adding files..."
 git add .

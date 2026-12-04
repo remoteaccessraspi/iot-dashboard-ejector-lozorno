@@ -15,7 +15,7 @@ Interný PID sa aktivuje len na meniči: P00.06 = 7, alebo P00.07 = 7. Master ob
 
 PID referencia v meniči je relatívna: 100 % zodpovedá 100 % signálu spätnej väzby. Register `0x2002` má rozsah 0–1000 = 0–100,0 %.
 
-Program berie žiadanú hodnotu `gd20_setpoint_kpa` a zapíše ju na `0x2002`. Prevod je lineárny podľa YAML: 0–1500 kPa → 0–1000. Mimo tohto rozsahu zápis neurobí.
+Program berie žiadanú hodnotu `gd20_setpoint_kpa` a zapíše ju na `0x2002`. Prevod je lineárny podľa YAML: 0–1500 kPa → 0–1000. Mimo tohto rozsahu zápis neurobí. Kľúč povelu je `(updated_ts, value)`, takže dve hodnoty zapísané v tej istej sekunde (rozlíšenie `control_state.updated_ts` je 1 s) sa obe pošlú do meniča; nestačí porovnať len čas.
 
 Spätnú väzbu program na `0x2003` nezapisuje. Menič ju má brať z vlastného AI2 (`P09.02 = 1`). AI2 číta program z `0x300D` ako 0,00–10,00 V. Podľa PDF zodpovedá 20 mA napätiu 10 V. Na kPa to prepočíta YAML: 0–10 V ako 0–20 mA a potom 4–20 mA ako 0–1500 kPa. Výsledok je v DB `ai2_kpa`, alias `p_gen_prim_from_frq`.
 

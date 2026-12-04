@@ -141,7 +141,7 @@ em2rs_556:
     # Medzi stop_band a sensitivity ventil stojí.
     # Pásma sú celé kroky pri 0,18 kPa: 6 krokov = 1,08 kPa, 11 krokov = 1,98 kPa.
     # |zmena p7| pod no_response_kpa alarm nespúšťa a polovice pokračujú.
-    # Na doraze 0 alebo 600 má ďalší krok tým smerom dĺžku 0 a nezapíše sa.
+    # Na doraze 0 alebo full_travel_steps má ďalší krok tým smerom dĺžku 0 a nezapíše sa.
     p7_trim:
       enabled: true
       # Žiadaný p7 nie je v YAML. Beh číta control_state.em2rs_p7_setpoint_kpa.

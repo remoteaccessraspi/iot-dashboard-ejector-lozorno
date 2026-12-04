@@ -720,6 +720,36 @@ class Em2rs556DeviceTest(unittest.TestCase):
 
         self.assertEqual(client.writes, [])
 
+    def test_unknown_gd20_does_not_take_a_pending_position(self):
+
+        # HMI a komentár v app.py: pri stratenom meniči master pohyb zahodí.
+        # gd20_running is None (ticho < 15 s) nesmie spustiť POSITION_MOVE.
+        device = _armed()
+        device.hmi_mode = "MANUAL"
+        device.position_valid = True
+        device.gd20_running = None
+        client = _drive()
+        pending = _ControlConn({"em2rs_position_pct": ("20", "click")})
+
+        device._poll_motion(client, pending, False, 210)
+
+        self.assertEqual(device.motion_phase, "IDLE")
+        self.assertEqual(client.writes, [])
+        self.assertEqual(device._seen["em2rs_position_pct"], ("click", "20"))
+
+    def test_unknown_gd20_still_allows_first_homing(self):
+
+        device = _armed()
+        device.hmi_mode = "MANUAL"
+        device.position_valid = False
+        device.gd20_running = None
+        client = _drive()
+        pending = _ControlConn({"em2rs_homing": ("1", "click")})
+
+        device._poll_motion(client, pending, False, 0)
+
+        self.assertEqual(device.motion_phase, "HOMING_MOVE")
+
     def test_position_queued_while_offline_is_not_taken_after_reconnect(self):
 
         device = _armed()

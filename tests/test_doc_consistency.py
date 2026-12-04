@@ -158,6 +158,8 @@ class BehaviourTextTests(unittest.TestCase):
         self.assertIn("daemon", text)
         self.assertIn("úryvky manuálov", text)
         self.assertIn("program.py", text)
+        self.assertIn("git_commit.sh", text)
+        self.assertIn("git_update.sh", text)
         self.assertNotIn("slovenskou hláškou", text)
         self.assertNotIn("Agent nie je nastavený, chýba kľúč.", text)
         self.assertNotIn("odpojeným procesom", text)
@@ -169,6 +171,22 @@ class BehaviourTextTests(unittest.TestCase):
         )
         self.assertNotIn("Vrátiť sa nerátajú", common)
         self.assertIn("Revert sa nerátajú", common)
+
+    def test_docs_describe_unknown_drive_and_blocked_valve_moves(self):
+
+        readme = _text("README.md")
+        latex = _text("docs/latex/riadiaci-system-ejektorove-chladenie.tex")
+        sheet = _text("docs/manuals/prevadzka-teploty-tlaky-alarmy.py")
+        motion = _text("docs/manuals/EM2RS_556_Cursor_Manuals/MOTION_CONTROL.md")
+
+        self.assertIn("UNKNOWN", readme)
+        self.assertIn("git_commit.sh", readme)
+        self.assertIn("git_update.sh", readme)
+        self.assertIn("confirmed running", readme)
+        self.assertIn("UNKNOWN", latex)
+        self.assertIn("Drive state is unknown", latex)
+        self.assertIn("UNKNOWN", sheet)
+        self.assertIn("gd20_running is True", motion)
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@ Zdroj: Leadshine EM2RS Series Modbus RS485 Stepper Drive User Manual V1.5 (2021-
 - Homing drivera `0x6002=0x20` a registre `0x600A`–`0x6015` program nepoužíva.
 - Quick stop: `0x6002=0x40`.
 - Enable: `0x000F` (Pr0.07) 1 pred pohybom a 0 po ňom; `0x0145` (Pr4.02) sa pri štarte nastaví na 0, aby DI1 enable neriadil.
+- S platnou polohou Manual posun a opakovaný Homing bežia len pri potvrdenom behu meniča (`gd20_running is True`). Pri stojacom alebo neznámom meniči (`False` / `None`, teda aj ticho kratšie ako `comm_fail_cycles`) master čakajúci povel označí ako videný a nespustí. Prvý Homing bez platnej polohy ide aj vtedy. HMI rovnaké pravidlo uplatní pred zápisom do `control_state`.
 
 ## ETS 12C — projektová stratégia
 - Nominálny rozsah 0–600 mechanických impulzov; rýchlosť 50 rpm; referencovanie 650 impulzov do dorazu je iba existujúci projektový postup, **nie výrobcom dokumentovaný bezpečný homing**.

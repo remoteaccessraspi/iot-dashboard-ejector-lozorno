@@ -340,10 +340,14 @@ function renderGd20(gd20, serverTime){
     : '<span class="pill bad">OFFLINE</span>';
   const run = gd20.running===1
     ? '<span class="pill ok">RUN</span>'
-    : '<span class="pill idle">STOP</span>';
-  const fault = (gd20.fault_code===null || gd20.fault_code===0)
-    ? '<span class="pill ok">NO FAULT</span>'
-    : `<span class="pill bad">FAULT ${escapeHtml(gd20.fault_code)}</span>`;
+    : (gd20.running===0
+      ? '<span class="pill idle">STOP</span>'
+      : '<span class="pill idle">UNKNOWN</span>');
+  const fault = gd20.running===null
+    ? '<span class="pill idle">UNKNOWN</span>'
+    : ((gd20.fault_code===null || gd20.fault_code===0)
+      ? '<span class="pill ok">NO FAULT</span>'
+      : `<span class="pill bad">FAULT ${escapeHtml(gd20.fault_code)}</span>`);
   const externalStop = gd20.external_stop===1;
   const ext = externalStop
     ? '<span class="pill bad">EXT STOP</span>'

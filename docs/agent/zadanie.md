@@ -154,6 +154,7 @@ Karta bez agenta ostáva použiteľná: zoznam zmien a Revert fungujú aj offlin
 | `templates/header.html` | odkaz Setup-Agent |
 | `config/common.yaml` | blok `setup_agent` |
 | `update.sh` | zastaví sa pred `git pull`, keď sú v `config/` lokálne zmeny |
+| `git_commit.sh`, `git_update.sh` | pred `git add` rovnaká ochrana `config/` |
 | `tests/test_setup_*.py` | testy bez siete, OpenAI sa mockuje |
 
 Po implementácii sa v `pravidla.md` zmaže veta „Kým ten krok v karte nie je…“ a README dostane sekciu Setup-Agent.
@@ -175,6 +176,6 @@ Po implementácii sa v `pravidla.md` zmaže veta „Kým ten krok v karte nie je
 
 1. **Reštart.** Tlačidlo **Restart** v karte. Je povolené len keď menič stojí podľa čerstvej vzorky. Pri behu alebo bez vzorky je sivé s vysvetlením.
 2. **Záznam zmien.** Súbor `var/setup-changes.jsonl` na SD, jeden riadok JSON na zmenu. Funguje aj bez databázy.
-3. **Git.** Zmeny z karty sa necommitujú. `update.sh` pred `git pull` skontroluje `git status config/`, zmenené súbory vypíše a skončí bez pullu. Obsluha zmeny prenesie do repozitára alebo ich odloží.
+3. **Git.** Zmeny z karty sa necommitujú. `update.sh` pred `git pull` skontroluje `git status config/`, zmenené súbory vypíše a skončí bez pullu. `git_commit.sh` a `git_update.sh` urobia tú istú kontrolu pred `git add`. Obsluha zmeny prenesie do repozitára alebo ich odloží.
 4. **Model.** `gpt-4.1-mini`.
 5. **Písanie.** Karta sa používa na kiosku s externou klávesnicou aj z počítača v sieti. Na telefóne odkaz nie je a stránka aj API vráti obsluhu preč. Klávesnica na obrazovke netreba. Enter odošle vetu, Shift+Enter nový riadok. Po načítaní karty a po odpovedi agenta je kurzor v poli na písanie.

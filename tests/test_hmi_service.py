@@ -694,6 +694,26 @@ class Gd20RecoveryTests(unittest.TestCase):
         self.assertIn("Press STOP to cancel", text)
         self.assertIn("homeRecovering", text)
 
+    def test_unknown_gd20_run_is_not_drawn_as_stop(self):
+
+        # API vracia running/fault_code null pri offline alebo starej vzorke.
+        # null nesmie vyzerať ako STOP / NO FAULT a Main musí poslať STOP.
+        home = (Path(dashboard.BASE_DIR) / "static/js/home.js").read_text(encoding="utf-8")
+        main = (Path(dashboard.BASE_DIR) / "static/js/main.js").read_text(encoding="utf-8")
+
+        self.assertIn("UNKNOWN", home)
+        self.assertIn("running !== false", home)
+        self.assertIn("gd20.running === null", home)
+        self.assertIn("Drive state is unknown", home)
+        self.assertNotIn(
+            "const run = gd20.running === 1\n"
+            "    ? '<span class=\"pill ok\">RUN</span>'\n"
+            "    : '<span class=\"pill idle\">STOP</span>';",
+            home,
+        )
+        self.assertIn("UNKNOWN", main)
+        self.assertIn("gd20.running===null", main)
+
 
 class Gd20PayloadTests(unittest.TestCase):
 

@@ -4,7 +4,7 @@ Názvy vľavo sú tie, ktoré číta a zapisuje `iot_core/devices/invt_gd20.py` 
 
 | Názov v programe | Jednotka | Register |
 |---|---|---|
-| `gd20_setpoint_kpa` | kPa | žiadaná hodnota z HMI; zápis na `0x2002` po prevode 0–1500 kPa → 0–1000 |
+| `gd20_setpoint_kpa` | kPa | žiadaná hodnota z HMI; zápis na `0x2002` po prevode 0–1500 kPa → 0–1000; dve hodnoty v tej istej sekunde sa rozlíšia podľa hodnoty, nie len podľa `updated_ts` |
 | `pid_setpoint_kpa` | kPa | čítanie `0x3008`, percentá prepočítané na 0–1500 kPa |
 | `pid_feedback_kpa` | kPa | čítanie `0x3009`, rovnaký prepočet |
 | `ai2_kpa` | kPa | čítanie `0x300D`; alias v YAML `p_gen_prim_from_frq` |

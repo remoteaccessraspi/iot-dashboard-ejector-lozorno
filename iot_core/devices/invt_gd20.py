@@ -97,6 +97,12 @@ def _command_key(row):
     return (row[1], str(row[0]).strip(), row[2] if len(row) > 2 else None)
 
 
+def _setpoint_key(row):
+
+    # updated_ts má len sekundy — hodnota v kľúči rozlíši dva povely v tej istej sekunde.
+    return (row[1], str(row[0]).strip())
+
+
 def gd20_is_running(status_code, running_values=(1, 2)):
 
     if status_code is None:
@@ -810,21 +816,23 @@ class InvtGd20Device(BaseDevice):
             self._ignore_setpoint(row)
             return None
 
-        if running == 0 and actual_kpa is not None and row[1] == self._parked_ts:
+        key = _setpoint_key(row)
+
+        if running == 0 and actual_kpa is not None and key == self._parked_ts:
             return percent_to_kpa(raw * float(command["scale"]), self.pressure)
 
         if actual_kpa is not None and kpa_to_pid_raw(actual_kpa, command) == raw:
             self._setpoint_seen = True
-            self._setpoint_ts = row[1]
+            self._setpoint_ts = key
             return None
 
         # Bez odčítaného setpointu sa starý povel pri štarte neposiela.
         if actual_kpa is None:
             if not self._setpoint_seen:
                 self._setpoint_seen = True
-                self._setpoint_ts = row[1]
+                self._setpoint_ts = key
                 return None
-            if row[1] == self._setpoint_ts:
+            if key == self._setpoint_ts:
                 return None
 
         time.sleep(0.03)
@@ -845,9 +853,9 @@ class InvtGd20Device(BaseDevice):
             return None
 
         self._setpoint_seen = True
-        self._setpoint_ts = row[1]
+        self._setpoint_ts = key
         if running == 0:
-            self._parked_ts = row[1]
+            self._parked_ts = key
         if actual_kpa is None:
             print(f"GD20 setpoint {kpa:g} kPa -> 0x{int(command['address']):04X} = {raw}")
         else:
@@ -860,12 +868,14 @@ class InvtGd20Device(BaseDevice):
 
     def _ignore_setpoint(self, row):
 
-        if row[1] == self._setpoint_ts:
+        key = _setpoint_key(row)
+
+        if key == self._setpoint_ts:
             return
 
         print("GD20 setpoint ignored:", row[0])
         self._setpoint_seen = True
-        self._setpoint_ts = row[1]
+        self._setpoint_ts = key
 
     def _set_offline(self, db_conn):
 

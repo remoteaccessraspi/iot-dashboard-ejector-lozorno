@@ -126,8 +126,8 @@ function homeSetDriveButton(running, recovering) {
     return;
   }
 
-  // Čakajúci automatický štart: STOP zruší obnovu aj keď menič už stojí.
-  const stopMode = running === true || recovering === true;
+  // Neznámy beh (null) aj čakajúci autoštart: bezpečnejší smer je STOP.
+  const stopMode = running !== false || recovering === true;
   const serviceRun = homeServiceRun() && !stopMode;
   button.textContent = stopMode ? "STOP" : (serviceRun ? "RUN in service mode" : "RUN");
   button.classList.toggle("btn-run", !stopMode);
@@ -164,20 +164,21 @@ function homeRenderGd20(gd20) {
 
   if (!gd20) {
     window.homeExternalStop = false;
-    window.homeRunning = false;
+    window.homeRunning = null;
     window.homeRecovering = false;
 
     if (status) {
-      status.innerHTML = '<span class="pill bad">OFFLINE</span>';
+      status.innerHTML = '<span class="pill bad">OFFLINE</span><span class="pill idle">UNKNOWN</span>';
     }
 
-    homeSetDriveButton(false, false);
+    homeSetDriveButton(null, false);
     return;
   }
 
   const externalStop = gd20.external_stop === 1;
   window.homeExternalStop = externalStop;
-  window.homeRunning = gd20.running === 1;
+  // API: 1/0 = živá vzorka, null = offline alebo stará → neznámy beh.
+  window.homeRunning = gd20.running === 1 ? true : (gd20.running === 0 ? false : null);
   window.homeRecovering = gd20.recovering === 1;
 
   const online = gd20.online === 1
@@ -185,10 +186,14 @@ function homeRenderGd20(gd20) {
     : '<span class="pill bad">OFFLINE</span>';
   const run = gd20.running === 1
     ? '<span class="pill ok">RUN</span>'
-    : '<span class="pill idle">STOP</span>';
-  const fault = (gd20.fault_code === null || gd20.fault_code === 0)
-    ? '<span class="pill ok">NO FAULT</span>'
-    : `<span class="pill bad">FAULT ${homeEscape(gd20.fault_code)}</span>`;
+    : (gd20.running === 0
+      ? '<span class="pill idle">STOP</span>'
+      : '<span class="pill idle">UNKNOWN</span>');
+  const fault = gd20.running === null
+    ? '<span class="pill idle">UNKNOWN</span>'
+    : ((gd20.fault_code === null || gd20.fault_code === 0)
+      ? '<span class="pill ok">NO FAULT</span>'
+      : `<span class="pill bad">FAULT ${homeEscape(gd20.fault_code)}</span>`);
   const external = externalStop ? '<span class="pill bad">EXT STOP</span>' : "";
   const recovering = window.homeRecovering
     ? '<span class="pill idle">AUTO START</span>'
@@ -216,17 +221,22 @@ function homeRenderGd20(gd20) {
       note.textContent = "Automatic start is armed. Press STOP to cancel.";
       note.dataset.kind = "recover";
     }
-  } else if (note && serviceRun && window.homeRunning !== true) {
+  } else if (note && window.homeRunning === null) {
+    if (note.dataset.kind !== "command" && note.dataset.kind !== "error") {
+      note.textContent = "Drive state is unknown. Press STOP if the pump should not run.";
+      note.dataset.kind = "unknown";
+    }
+  } else if (note && serviceRun && window.homeRunning === false) {
     if (note.dataset.kind !== "command" && note.dataset.kind !== "error") {
       note.textContent = "Service run ignores automatic stops. Use STOP to end it.";
       note.dataset.kind = "service";
     }
-  } else if (note && temperatures && window.homeRunning !== true) {
+  } else if (note && temperatures && window.homeRunning === false) {
     if (note.dataset.kind !== "alarm" && note.dataset.kind !== "command") {
       note.textContent = "Temperatures do not allow start yet.";
       note.dataset.kind = "ready";
     }
-  } else if (note && (note.dataset.kind === "ext" || note.dataset.kind === "ready" || note.dataset.kind === "service" || note.dataset.kind === "recover")) {
+  } else if (note && (note.dataset.kind === "ext" || note.dataset.kind === "ready" || note.dataset.kind === "service" || note.dataset.kind === "recover" || note.dataset.kind === "unknown")) {
     note.textContent = "";
     note.dataset.kind = "";
   }
@@ -352,7 +362,7 @@ async function homeCommand(run) {
     }
   } finally {
     homeCommandBusy = false;
-    homeSetDriveButton(window.homeRunning === true, window.homeRecovering === true);
+    homeSetDriveButton(window.homeRunning, window.homeRecovering === true);
   }
 }
 
@@ -431,7 +441,7 @@ function homeBindService() {
 
 
 document.getElementById("homeDrive")?.addEventListener("click", () => {
-  const stopMode = window.homeRunning === true || window.homeRecovering === true;
+  const stopMode = window.homeRunning !== false || window.homeRecovering === true;
   homeCommand(!stopMode);
 });
 homeBindService();

@@ -1011,8 +1011,10 @@ meraní a alarmov.
   \item \textbf{Meta riadok} -- Auto refresh, Last update, stav DB
         (zelené \texttt{OK} / červené \texttt{ERR}), čas posledného
         zápisu do databázy.
-  \item \textbf{Stavové pilulky} -- ONLINE/OFFLINE, RUN/STOP, FAULT,
-        READY/NOT READY a pod.
+  \item \textbf{Stavové pilulky} -- ONLINE/OFFLINE, RUN/STOP/\texttt{UNKNOWN},
+        FAULT/\texttt{UNKNOWN}, READY/NOT READY a pod. \texttt{UNKNOWN} je
+        pri offline alebo starej vzorke meniča (staršej ako
+        \texttt{stability.max\_age\_s}), nie rovnaké ako STOP / NO FAULT.
 \end{itemize}
 
 \subsection{Main -- hlavná karta}
@@ -1030,12 +1032,15 @@ Hlavná karta zobrazuje teploty evaporátora (\texttt{t\_evap\_in},
         tlačidlo vypnuté, kým nie sú teploty READY, alebo je otvorené
         externé S4 (\texttt{EXT STOP}).
         Blokujúci alarm tlačidlo nechá zapnuté; klik príkaz neuloží a karta ukáže chybu.
-  \item Počas behu sa tlačidlo zmení na \textbf{STOP}.
+  \item Počas behu sa tlačidlo zmení na \textbf{STOP}. Pri neznámom behu
+        (\texttt{UNKNOWN}) ostáva tiež \textbf{STOP}, aby kiosk mohol
+        zaradiť zastavenie; \textbf{RUN} ponúkne až čerstvá vzorka so
+        \texttt{running}=0.
   \item V~servise (pozri obr.~\ref{fig:hmi-main-svc}) je nápis
         \textbf{RUN in service mode} -- servisný beh ignoruje
         automatické teplotné / ventilové stop-limity; ukončí sa STOP.
   \item Text pod tlačidlami vysvetľuje dôvod (napr.\ \enquote{Temperatures
-        do not allow start yet.}).
+        do not allow start yet.} alebo \enquote{Drive state is unknown.}).
   \item \textbf{Service} otvorí pole hesla; \textbf{Open} potvrdí,
         \textbf{Cancel} zruší.
 \end{itemize}
@@ -1097,15 +1102,20 @@ a setpoint tlaku p7 (trim).
   \item \textbf{Manual} -- ručné nastavenie polohy; \textbf{Auto} --
         automatika podľa setpointu p7.
   \item \textbf{Homing} -- referenčný pohyb (podľa konfigurácie zariadenia).
+        Prvý Homing bez platnej polohy ide aj pri stojacom alebo stratenom
+        meniči. Ďalší Homing a posun percentami len pri potvrdenom behu meniča.
   \item \textbf{Position 0--100\,\%} so šípkami $-$/$+$ a \textbf{SET}.
+        HMI aj master pri stojacom/neznámom meniči a platnej polohe pohyb
+        zahodia (čakajúci povel označia ako videný).
   \item \textbf{Setpoint \ldots{} kPa} + \textbf{SET} -- cieľ pre p7 trim
         (ukladá sa do riadiaceho stavu, nie do YAML).
   \item \textbf{Clear alarm} -- reset alarmu krokového pohonu.
   \item Tabuľka: Mode, Requested/Actual, Homing, Phase, väzba na INVT.
 \end{itemize}
 
-Pripomienka: 0\,\% = zatvorený, 100\,\% = otvorený. Po STOP/poruche ide
-ventil do park polohy (typicky 50\,\%).
+Pripomienka: 0\,\% = zatvorený, 100\,\% = otvorený. Po STOP, poruche alebo
+výpadku komunikácie ide ventil do park polohy (typicky 50\,\%), ak má platnú
+polohu, je bez alarmu a pohyb je ukončený.
 
 \subsection{Graph -- história a LIVE}
 
@@ -1420,6 +1430,8 @@ sa zapisuje do \texttt{var/info.yaml}.
         nečíta; ostávajú ako poznámka / plán.
   \item Zmeny cez Setup-Agent zostávajú lokálne; \texttt{update.sh} zastaví
         \texttt{git pull}, kým sú v~\texttt{config/} necommitnuté zmeny.
+        \texttt{git\_commit.sh} a \texttt{git\_update.sh} pred \texttt{git add}
+        urobia tú istú kontrolu.
 \end{itemize}
 
 \begin{table}[htbp]
@@ -1704,8 +1716,9 @@ AI2 (\texttt{p\_gen\_prim\_from\_frq}) je spätná väzba PID v~meniči.
     \texttt{em2rs\_556.alias} / \texttt{enabled} / \texttt{slave\_id}
       & karta, zapnutie, Modbus ID (31) \\
     \texttt{polling.interval\_s} & NEAKTÍVNE -- poll ide spoločne \\
-    \texttt{safety.motion\_writes\_enabled} & Manual smie hýbať aj pri
-      bežiacom INVT; pri STOP/FAULT/POFF park \\
+    \texttt{safety.motion\_writes\_enabled} & Manual smie hýbať len pri
+      potvrdenom behu INVT; pri STOP/neznámom meniči/FAULT park alebo zákaz
+      posunu \\
     \texttt{safety.scaling\_confirmed} & NEAKTÍVNE (poznámka) \\
     \texttt{manual.max\_steps} & NEAKTÍVNE; beh berie
       \texttt{valve.max\_position\_steps} \\

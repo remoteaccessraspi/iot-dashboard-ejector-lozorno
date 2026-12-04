@@ -91,7 +91,12 @@ valve" means 0 %. After STOP, a drive fault, or power loss the valve moves to
 `valve.park_percent` (50 %). Power loss means the drive has not answered for
 `alarms.comm_fail_cycles` polls (15 s); the valve then parks the same way, even
 if only the RS485 cable is cut and the drive still runs. Parking needs a valid
-position after homing, no valve alarm and no move in progress.
+position after homing, no valve alarm and no move in progress. With a valid
+position, Manual moves run only while the drive is confirmed running. While the
+drive is stopped or unknown (offline or sample older than
+`invt_gd20.stability.max_age_s`), the master marks a pending position or repeat
+homing as seen and does not start it. The first homing with no valid position
+still runs.
 
 `valve.closed_stop_percent` in `config/devices/em2rs_556.yaml` is the automatic
 STOP threshold on actual opening. Default is `0`. While the drive is running,
@@ -289,7 +294,15 @@ project `api_key`. The poll runs inside `iot-dashboard`. A failed poll keeps
 the last figures and marks them stale. See `docs/OPENAI.md`.
 
 Card changes stay uncommitted in git. `update.sh` stops before `git pull` while
-`config/` has local changes. The spec is `docs/agent/zadanie.md`.
+`config/` has local changes. `git_commit.sh` and `git_update.sh` refuse the same
+way before `git add`. The spec is `docs/agent/zadanie.md`.
+
+On Main and the GD20 card, a stale or offline drive sample shows UNKNOWN for
+run and fault instead of STOP / NO FAULT. The single Main button then stays in
+STOP mode so the kiosk can still queue a stop. A fresh sample with
+`running = 0` shows STOP and offers RUN as before. Two setpoints written in the
+same second both reach the drive; the command key includes the value, not only
+`updated_ts`.
 
 ## Database
 

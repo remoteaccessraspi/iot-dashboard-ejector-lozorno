@@ -753,12 +753,13 @@ class Em2rs556Device(BaseDevice):
                 self.motion_phase = "IDLE"
                 self.position_check = None
 
-        # V AUTO, pri alarme a pri stojacom meniči pohyb neberieme. Bez označenia
-        # by sa starý povel spustil až pri Manual alebo po Clear alarm.
+        # V AUTO, pri alarme a pri stojacom/neznámom meniči pohyb neberieme
+        # (okrem prvého Homingu bez platnej polohy). Bez označenia by sa starý
+        # povel spustil až pri Manual, po Clear alarm alebo po návrate meniča.
         if (
             self.alarm
             or self.hmi_mode != "MANUAL"
-            or (self.gd20_running is False and self.position_valid)
+            or (self.gd20_running is not True and self.position_valid)
         ):
             self._mark_motion_requests(rows)
             return

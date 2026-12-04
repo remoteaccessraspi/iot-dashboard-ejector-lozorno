@@ -591,6 +591,20 @@ class Gd20SetpointSyncTest(unittest.TestCase):
             [kpa_to_pid_raw(811, self.command), kpa_to_pid_raw(750, self.command)],
         )
 
+    def test_same_second_setpoint_change_is_written_while_stopped(self):
+
+        # updated_ts má len sekundy. Druhá hodnota v tej istej sekunde
+        # nesmie ostať len v HMI, kým menič drží prvú.
+        client = _Client()
+
+        self.device._apply_pending_setpoint(client, _Conn(("800", self.ts)), 0, running=0)
+        self.device._apply_pending_setpoint(client, _Conn(("900", self.ts)), 0, running=0)
+
+        self.assertEqual(
+            [value for _address, value, _slave in client.writes],
+            [kpa_to_pid_raw(800, self.command), kpa_to_pid_raw(900, self.command)],
+        )
+
     def test_lost_link_rewrites_the_stopped_setpoint(self):
 
         client = _Client()
