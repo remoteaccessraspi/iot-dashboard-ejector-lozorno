@@ -52,12 +52,15 @@ function limitData(arr) {
     if (arr.length <= MAX_POINTS)
         return arr
 
-    // Rovnomerne cez celé okno. slice od konca zahodil začiatok rozsahu.
+    // Rovnomerne cez celé okno. Prvý aj posledný bod ostanú, inak 24 h
+    // neskončí v tom istom čase, v akom začalo.
     const step = arr.length / MAX_POINTS
     const picked = []
 
     for (let i = 0; i < MAX_POINTS; i++)
         picked.push(arr[Math.floor(i * step)])
+
+    picked[picked.length - 1] = arr[arr.length - 1]
 
     return picked
 }
@@ -358,6 +361,24 @@ const axisUnits = {
     }
 }
 
+/** Osem značiek vrátane prvého a posledného času. autoSkip koniec okna odreže. */
+function pinTimeTicks(scale) {
+
+    const ticks = scale.ticks || []
+    const count = ticks.length
+    const limit = 8
+
+    if (count <= limit) return
+
+    const last = count - 1
+    const picked = []
+
+    for (let i = 0; i < limit; i++)
+        picked.push(ticks[Math.round(i * last / (limit - 1))])
+
+    scale.ticks = picked
+}
+
 function renderChart(series) {
 
     if (chart)
@@ -412,10 +433,11 @@ function renderChart(series) {
             scales: {
 
                 x: {
+                    afterBuildTicks: pinTimeTicks,
                     ticks: {
+                        autoSkip: false,
                         font: { size: 18, weight: "bold" },
                         color: "#fff",
-                        maxTicksLimit: 8,
                         maxRotation: 90,
                         minRotation: 90
                     },

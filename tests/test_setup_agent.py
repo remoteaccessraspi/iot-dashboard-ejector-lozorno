@@ -334,7 +334,81 @@ class SetupAgentTest(unittest.TestCase):
 
         self.assertIn("## Čo kód robí", sent)
         self.assertIn("## Čo program práve hlási", sent)
+        self.assertIn("search_code", sent)
         self.assertNotIn("0x", program_sheet(""))
+
+    def test_code_lookup_is_off_when_disabled(self):
+
+        _, client = self._ask(
+            {"reply": "x", "understood": "", "question": True, "changes": []},
+            cfg={"setup_agent": {"code_lookup": False}},
+        )
+
+        self.assertNotIn("tools", client.sent)
+        self.assertNotIn("search_code", client.sent["messages"][-2]["content"])
+
+    def test_code_lookup_reads_before_the_answer(self):
+
+        client = _LookupClient()
+        result = agent.ask(
+            "ako sa zachova t_cond_in",
+            [],
+            self.values,
+            True,
+            {},
+            var_dir=self.var,
+            client_factory=lambda key, timeout: client,
+        )
+        tool = client.sent[1]["messages"][-1]
+
+        self.assertEqual(tool["role"], "tool")
+        self.assertIn("condenser_high", tool["content"])
+        self.assertNotIn("0x", tool["content"])
+        self.assertIsNone(result["proposal"])
+        self.assertEqual(client.sent[0]["tool_choice"], "required")
+
+    def test_a_card_label_question_must_read_the_code(self):
+
+        self.assertTrue(agent._needs_code([
+            {"role": "user", "content": "Čo znamená položka INVT na karte Step-Driver?"},
+        ]))
+        self.assertFalse(agent._needs_code([
+            {"role": "user", "content": "Hysteréza generátora 2 stupne"},
+        ]))
+
+
+class _LookupClient:
+
+    def __init__(self):
+
+        self.sent = []
+        self.chat = SimpleNamespace(completions=self)
+
+    def create(self, **kwargs):
+
+        self.sent.append(kwargs)
+
+        if len(self.sent) == 1:
+            call = SimpleNamespace(
+                id="call_1",
+                function=SimpleNamespace(
+                    name="search_code",
+                    arguments=json.dumps({"query": "condenser_high"}),
+                ),
+            )
+            message = SimpleNamespace(content=None, tool_calls=[call])
+        else:
+            message = SimpleNamespace(
+                content=json.dumps({
+                    "reply": "Pri stabilnom meniči stop až nad 31 °C.",
+                    "understood": "",
+                    "question": True,
+                    "changes": [],
+                }),
+                tool_calls=None,
+            )
+
+        return SimpleNamespace(choices=[SimpleNamespace(message=message)])
 
 
 class SetupServicesTest(unittest.TestCase):

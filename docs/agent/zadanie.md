@@ -26,13 +26,14 @@ Agent sa riadi manuálom `docs/agent/pravidla.md`. Toto zadanie popisuje kartu, 
    - správa z `iot_core/setup/program.py`: čo master pri štarte zapíše alebo len číta, ktoré YAML Python neberie, a posledná vzorka meniča a budiča z journalu `iot-master`
    - história rozhovoru z tejto relácie
    - veta zákazníka
-3. Model vráti JSON podľa schémy nižšie.
-4. Backend návrh overí. Čo neprejde, z návrhu vypadne a karta povie prečo.
-5. Karta ukáže odpoveď agenta a pod ňou kartičku návrhu: kľúč, stará hodnota, nová hodnota, prepočítané hrany, či treba reštart. Tlačidlá **Accept** a **Cancel**.
-6. Po Accept backend overí znova a zapíše.
-7. Karta ukáže výsledok a pri potrebe reštartu banner „Zmena čaká na reštart“.
+3. Keď je `setup_agent.code_lookup` zapnuté (predvolene áno) a veta je o správaní (teplota, beh, stop, alarm, ventil, kavitácia, menič) alebo o význame položky na karte, prvé kolo musí zavolať `search_code` alebo `read_file`. Pri položke sa hľadá jej nápis, nie len názov karty. Backend prečíta len `iot_core`, `tests`, `config/devices`, `config/common.yaml`, `docs/agent`, `static/js`, `templates` a opis systému. Zhoda celého slova a riadok karty majú prednosť pred výskytom vnútri dlhšieho mena. `secrets.yaml`, `.env` a cesta mimo stromu sa odmietnu. Z textu pre model sa zmažú adresy registrov, slave ID, baud, parita a riadky s heslom alebo kľúčom. Najviac `code_lookup_steps` kôl (predvolene 3, nanajvýš 5), potom ide konečná odpoveď. Holý návrh zmeny kľúča nástroje nevynucuje. Assistant tieto nástroje nemá.
+4. Model vráti JSON podľa schémy nižšie.
+5. Backend návrh overí. Čo neprejde, z návrhu vypadne a karta povie prečo.
+6. Karta ukáže odpoveď agenta a pod ňou kartičku návrhu: kľúč, stará hodnota, nová hodnota, prepočítané hrany, či treba reštart. Tlačidlá **Accept** a **Cancel**.
+7. Po Accept backend overí znova a zapíše.
+8. Karta ukáže výsledok a pri potrebe reštartu banner „Zmena čaká na reštart“.
 
-Model nikdy nezapisuje a nevolá žiadny nástroj. Jeho výstup je len text a návrh.
+Model nezapisuje súbory, nereštartuje službu a na Modbus nič neposiela. Smie len čítať kód cez dva nástroje vyššie. Jeho výstup pre kartu je text a návrh.
 
 ## Výstup modelu
 
@@ -111,8 +112,8 @@ Tlačidlo **Restart** v banneri je povolené len keď menič stojí. Backend sta
 
 ## Model a náklady
 
-- Nový blok `setup_agent` v `config/common.yaml`: `enabled`, `model`, `timeout_s`, `max_output_tokens`, `daily_limit`.
-- Predvolené: `gpt-4.1-mini`, 30 s, 800 tokenov, 100 požiadaviek denne.
+- Nový blok `setup_agent` v `config/common.yaml`: `enabled`, `model`, `timeout_s`, `max_output_tokens`, `daily_limit`, `code_lookup`, `code_lookup_steps`.
+- Predvolené: `gpt-4.1-mini`, 30 s, 800 tokenov, 100 požiadaviek denne, čítanie kódu zapnuté, 3 kolá.
 - Pod rozhovorom je počet otázok dnes voči `daily_limit`. Tokeny ani doláre sa nepočítajú, mesačný rozpočet z cien za token agenta nezastaví.
 - Skutočný zostatok kreditu OpenAI projektový kľúč prečítať nevie (403, chýba `api.usage.read`; zostatok vracia len prehliadač). Je aj spoločný s inými projektmi.
 - História rozhovoru sa drží len v otvorenej stránke a zmaže sa pri jej opustení. Posiela sa posledných 10 výmen. Podvrhnutá história nič nezapíše, návrh aj tak prejde kontrolou v Pythone.
@@ -137,7 +138,7 @@ Karta bez agenta ostáva použiteľná: zoznam zmien a Revert fungujú aj offlin
 ## Bezpečnosť
 
 - Kľúč OpenAI sa číta len v backende a nikdy nejde do prehliadača ani do logu.
-- Do modelu idú `pravidla.md`, hodnoty povolených kľúčov, stav meniča, úryvky manuálov, kapitoly z LaTeX-u, správa z `program.py`, história rozhovoru a text zákazníka (krok 2). Žiadne heslá, `secrets.yaml`, databáza ani registre.
+- Do modelu idú `pravidla.md`, hodnoty povolených kľúčov, stav meniča, úryvky manuálov, kapitoly z LaTeX-u, správa z `program.py`, história rozhovoru a text zákazníka (krok 2). Pri otázke o správaní aj výrez kódu z kroku 3, už bez adries registrov a bez hesiel. Žiadne heslá, `secrets.yaml`, databáza ani registre.
 - Model nevolí súbor. Cesta sa berie len zo zoznamu kľúčov.
 - Veta zákazníka má najviac 1000 znakov.
 - Odpoveď modelu sa v prehliadači vkladá ako text, nie HTML.
@@ -148,7 +149,9 @@ Karta bez agenta ostáva použiteľná: zoznam zmien a Revert fungujú aj offlin
 |-------|-----|
 | `iot_core/setup/keys.py` | zoznam kľúčov, rozsahy, väzby, výpočet hrán |
 | `iot_core/setup/yaml_edit.py` | textová úprava hodnoty, overenie, atomický zápis, záloha |
-| `iot_core/setup/agent.py` | zloženie správ, volanie OpenAI, kontrola schémy |
+| `iot_core/setup/agent.py` | zloženie správ, volanie OpenAI, slučka čítania kódu, kontrola schémy |
+| `iot_core/setup/code_lookup.py` | `search_code` a `read_file`, povolené cesty, vymazanie adries a hesiel |
+| `tests/test_code_lookup.py` | testy čítania bez siete |
 | `app.py` | `/setup`, `/api/setup/status` (aj história zmien), `/api/setup/chat`, `/api/setup/apply`, `/api/setup/revert`, `/api/setup/restart` |
 | `templates/setup.html`, `static/js/setup.js` | karta s dialógom a kartičkami návrhov |
 | `templates/header.html` | odkaz Setup-Agent |

@@ -218,7 +218,7 @@ function homeRenderGd20(gd20) {
     note.dataset.kind = "ext";
   } else if (note && window.homeRecovering && window.homeRunning !== true) {
     if (note.dataset.kind !== "command" && note.dataset.kind !== "error") {
-      note.textContent = "Automatic start is armed. Press STOP to cancel.";
+      note.textContent = "Automatic start is waiting. Press STOP to cancel.";
       note.dataset.kind = "recover";
     }
   } else if (note && window.homeRunning === null) {

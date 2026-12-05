@@ -78,6 +78,15 @@ class ManualInfoAgentTest(unittest.TestCase):
         self.assertIn("Manuál agenta Assistant", client.sent["messages"][0]["content"])
         self.assertIn("Nič z nich sa cez túto kartu nemení", client.sent["messages"][1]["content"])
 
+    def test_park_start_circle_rules_reach_the_assistant(self):
+
+        _, client = self._ask({"reply": "x"}, text="kedy sa spusti menic a ventil")
+        sent = client.sent["messages"][0]["content"]
+
+        self.assertIn("Park 50 % štart meniča neblokuje", sent)
+        self.assertIn("falošný kruh", sent)
+        self.assertIn("t_evap_in` bežné RUN neblokuje", sent)
+
     def test_empty_text_is_refused(self):
 
         with self.assertRaises(agent.AgentError):

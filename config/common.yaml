@@ -60,6 +60,9 @@ setup_agent:
   timeout_s: 30
   max_output_tokens: 800
   daily_limit: 100
+  # Otázka o správaní smie prečítať kód. Zápis, secrets a karty Assistant sa tým nemenia.
+  code_lookup: true
+  code_lookup_steps: 3
 
 # AI agent karty Assistant. Len poradňa pre obsluhu, bez zápisu parametrov.
 # Limit sa počíta oddelene od Setup (var/manual-info-usage.json).

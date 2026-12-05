@@ -76,6 +76,17 @@ class BehaviourTextTests(unittest.TestCase):
         self.assertNotIn("Zapísaných 5,0 s", text)
         self.assertIn("Zapísaný čas ber zo správy o kóde", text)
 
+    def test_assistant_manual_breaks_the_park_start_circle(self):
+
+        text = _text("docs/agent/manual_info.md")
+        latex = _text("docs/latex/riadiaci-system-ejektorove-chladenie.tex")
+
+        self.assertIn("Park 50 % štart meniča neblokuje", text)
+        self.assertIn("t_evap_in` bežné RUN neblokuje", text)
+        self.assertIn("falošný kruh", text)
+        self.assertIn("ani ho neblokuje", latex)
+        self.assertIn("Park ventilu na 50\\,\\% bežné RUN", latex)
+
     def test_setup_spec_matches_the_card(self):
 
         text = _text("docs/agent/zadanie.md")

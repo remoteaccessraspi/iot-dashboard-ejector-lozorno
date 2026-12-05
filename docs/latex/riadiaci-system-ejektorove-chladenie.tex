@@ -619,7 +619,9 @@ RUN je povolený, až keď naraz platí:
 Kým to neplatí: tlačidlo RUN je sivé, na Main je NOT READY.
 Povel sa neuloží na neskôr -- po splnení podmienok treba RUN stlačiť
 znova. STOP ide vždy. Chýbajúca teplota, hodnota $-999$ alebo výpadok
-CK-3083 podmienku nespĺňa.
+CK-3083 podmienku nespĺňa. Park ventilu na 50\,\% bežné RUN
+\textbf{neblokuje}; stop od ventilu je až pri
+\texttt{closed\_stop\_percent} (0\,\%).
 
 \subsection{Servisný beh}
 
@@ -702,13 +704,14 @@ Warning je žltý, dole na karte, \textbf{bez Ack}:
   \end{tabular}
 \end{table}
 
-Automatický štart príde po STOPe od studeného evaporátora / generátora,
-horúceho kondenzátora, po kavitácii pri studenom generátore, alebo po
-zatvorení ventilu na 0\,\%. Pri ventile musí \texttt{t\_cond\_in} najprv
-prekročiť vypínaciu hranicu a až potom znova splniť štart. Parkovanie
-na 50\,\% štart nespustí. Ručný STOP, S4 a porucha meniča obnovu
-zrušia. Keď menič už stojí a teplota je mimo, warning sa ukáže, ale
-stroj sa sám nespustí.
+Automatický štart príde \textbf{len} po STOPe od studeného evaporátora /
+generátora, horúceho kondenzátora, po kavitácii pri studenom generátore,
+alebo po zatvorení ventilu na 0\,\% (\textbf{čakajúca obnova}, na karte
+\texttt{AUTO START}). Nie vždy, keď teploty sedia. Pri ventile musí
+\texttt{t\_cond\_in} najprv prekročiť vypínaciu hranicu a až potom znova
+splniť štart. Parkovanie na 50\,\% štart nespustí a ani ho neblokuje.
+Ručný STOP, S4 a porucha meniča obnovu zrušia. Keď menič už stojí bez
+obnovy, warning sa ukáže, ale stroj sa sám nespustí -- treba RUN z~karty.
 
 \subsection{Ventil a zatvorenie}
 
@@ -1074,7 +1077,8 @@ sledujú hlavne tlakové kanály i6--i8.
 Karta meniča (iba servis) umožňuje nastaviť setpoint tlaku, spustiť
 servisný beh a zastaviť pohon. Zobrazuje setpoint, AI2
 (\texttt{p\_gen\_prim\_from\_frq}), PID feedback, frekvenciu, prúd,
-napätie a DC bus.
+výstupné napätie a DC bus. DC bus je napätie medziobvodu vo voltoch
+(jednotka \texttt{V} na karte, nie palec), na jedno desatinné miesto.
 
 \hmifigure{hmi-05-gd20.png}{%
   Karta INVT GD20: setpoint, RUN in service mode / STOP a monitorovanie.%
@@ -1110,7 +1114,16 @@ a setpoint tlaku p7 (trim).
   \item \textbf{Setpoint \ldots{} kPa} + \textbf{SET} -- cieľ pre p7 trim
         (ukladá sa do riadiaceho stavu, nie do YAML).
   \item \textbf{Clear alarm} -- reset alarmu krokového pohonu.
-  \item Tabuľka: Mode, Requested/Actual, Homing, Phase, väzba na INVT.
+  \item Tabuľka: Mode, Requested/Actual, Homing, Phase a položka \textbf{INVT}.
+  \item \textbf{INVT} hovorí, či menič drží tlak v pásme pre Auto trim ventilu.
+        \texttt{stable} je zelené, keď je menič online, beží, vzorka nie je
+        staršia ako 10~s a
+        $|\mathrm{pid\_feedback}-\mathrm{setpoint}| \le 50$~kPa.
+        Číslo v zátvorke je feedback mínus setpoint.
+        Kladné znamená tlak nad žiadanou hodnotou, záporné pod ňou.
+        \texttt{no} je červené, keď pásmo neplatí.
+        \texttt{no} bez čísla znamená, že žiadaná hodnota alebo spätná väzba chýba.
+        Vtedy trim čaká a ventil sám neposúva.
 \end{itemize}
 
 Pripomienka: 0\,\% = zatvorený, 100\,\% = otvorený. Po STOP, poruche alebo
@@ -1138,7 +1151,8 @@ menu skryje. Obsluha sa po slovensky pýta, ako
 systém funguje (teploty, tlaky, alarmy, ventil, menič). Agent odpovedá
 podľa \texttt{docs/agent/manual\_info.md} a podkladov z~manuálov /
 opisu systému; \textbf{nezapisuje} YAML, nereštartuje služby a neposiela
-Modbus príkazy. Zmeny parametrov patria na kartu Setup-Agent v~servise.
+Modbus príkazy. Zdrojový kód nečíta. Zmeny parametrov patria na kartu
+Setup-Agent v~servise.
 
 \hmifigure{hmi-09-manual-info.png}{%
   Karta Assistant: chat poradne a počet otázok.%
@@ -1157,7 +1171,9 @@ Modbus príkazy. Zmeny parametrov patria na kartu Setup-Agent v~servise.
         (\texttt{openai.api\_key} v~secrets);
   \item panel Usage -- počet otázok dnes; sumy Costs API sú len na Setup-Agent;
   \item agent môže dostať aktuálne whitelist hodnoty (len na vysvetlenie)
-        a stav, či menič beží.
+        a stav, či menič beží;
+  \item nástroje \texttt{search\_code} a \texttt{read\_file} nemá,
+        čítanie kódu je len na Setup-Agent.
 \end{itemize}
 
 \subsection{Setup-Agent -- zmena konfigurácie (prehľad)}
@@ -1204,6 +1220,23 @@ Model OpenAI (\texttt{setup\_agent}, predvolene \texttt{gpt-4.1-mini})
 odpovedá podľa manuálu \texttt{docs/agent/pravidla.md} a môže navrhnúť
 hodnoty \textbf{len} pre whitelistované kľúče
 (\texttt{iot\_core/setup/keys.py}). Iný kľúč agent nezapíše.
+
+\subsection{Čítanie kódu}
+
+Keď je \texttt{setup\_agent.code\_lookup} zapnuté (predvolene áno),
+otázka o správaní programu donúti model najprv prečítať kód.
+Nástroje sú \texttt{search\_code} a \texttt{read\_file}, najviac
+\texttt{code\_lookup\_steps} kôl (predvolene 3, strop 5).
+Holý návrh zmeny kľúča kód otvárať nemusí.
+
+Čítanie je len vysvetlenie. Súbor sa nezapíše, služba sa nereštartuje
+a na Modbus nič nejde. Povolené sú \texttt{iot\_core}, \texttt{tests},
+\texttt{config/devices}, \texttt{config/common.yaml}, \texttt{docs/agent},
+\texttt{static/js}, \texttt{templates} a tento opis.
+Otázka, čo znamená položka na karte, hľadá jej nápis na karte, nie len
+názov karty. \texttt{secrets.yaml}, \texttt{.env} a cesta mimo stromu
+sa odmietnu. Z textu pre model sa zmažú adresy registrov, slave ID,
+baud a riadky s~heslom. Karta Assistant tieto nástroje nemá.
 
 \diagramfigure{07-setup-karta.pdf}{%
   Tok karty Setup-Agent: otázka $\rightarrow$ model $\rightarrow$ validácia
@@ -1345,6 +1378,8 @@ Dôležité vlastnosti procesu:
   \item \textbf{Revert} zostaví návrh zo záznamu zmien;
   \item denný limit otázok (\texttt{daily\_limit}); Apply/Revert sa
         nerátajú;
+  \item pri zapnutom \texttt{code\_lookup} otázka o správaní pred
+        odpoveďou prečíta kód; zápis tým nevznikne;
   \item náklady OpenAI (Costs API) sa zobrazujú na karte; admin kľúč je
         oddelený od project API kľúča.
 \end{itemize}
@@ -1545,7 +1580,9 @@ Cesty sú relatívne voči \texttt{config/}.
     \texttt{hmi.service\_idle\_min} & timeout servisnej relácie
       (whitelist Setup-Agent) \\
     \texttt{setup\_agent.*} & zapnutie, model, timeout, max.\ tokeny,
-      \texttt{daily\_limit} otázok Setup-Agent \\
+      \texttt{daily\_limit} otázok Setup-Agent;
+      \texttt{code\_lookup} a \texttt{code\_lookup\_steps}
+      dovoľujú čítanie kódu pri otázke o správaní \\
     \texttt{manual\_info\_agent.*} & rovnaké polia pre Assistant;
       limit oddelený (\texttt{var/manual-info-usage.json}) \\
     \texttt{openai\_billing.*} & Costs API: enabled, \texttt{project\_id},

@@ -1377,6 +1377,11 @@ def _downsample_rows(rows, limit=500):
 
         picked.append(chosen)
 
+    # Chunk berie prvý riadok v koši. Bez tohto by 24 h končilo o pár minút skôr.
+    if picked:
+        picked[0] = rows[0]
+        picked[-1] = rows[-1]
+
     return picked
 
 

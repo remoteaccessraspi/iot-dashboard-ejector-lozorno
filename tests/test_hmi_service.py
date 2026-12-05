@@ -692,6 +692,8 @@ class Gd20RecoveryTests(unittest.TestCase):
         self.assertIn("recovering", text)
         self.assertIn("AUTO START", text)
         self.assertIn("Press STOP to cancel", text)
+        self.assertIn("Automatic start is waiting", text)
+        self.assertNotIn("Automatic start is armed", text)
         self.assertIn("homeRecovering", text)
 
     def test_unknown_gd20_run_is_not_drawn_as_stop(self):
@@ -914,9 +916,29 @@ class GraphWindowTests(unittest.TestCase):
         text = (Path(dashboard.BASE_DIR) / "static/js/graph.js").read_text(encoding="utf-8")
         limit = int(re.search(r"const MAX_POINTS = (\d+)", text).group(1))
         body = text.split("function limitData", 1)[1].split("function autoScale", 1)[0]
+        axis = text.split("x: {", 1)[1].split("yPress:", 1)[0]
+        pins = text.split("function pinTimeTicks", 1)[1].split("function renderChart", 1)[0]
 
         self.assertGreaterEqual(limit, 500)
         self.assertNotIn(".slice(-", body)
+        self.assertIn("arr[arr.length - 1]", body)
+        self.assertIn("afterBuildTicks: pinTimeTicks", axis)
+        self.assertIn("autoSkip: false", axis)
+        self.assertNotIn("maxTicksLimit", axis)
+        self.assertIn("(limit - 1)", pins)
+
+    def test_downsample_keeps_the_ends_of_a_day(self):
+
+        rows = [
+            {"ts": i, "ai2_kpa": None, "pid_feedback_kpa": 1 if i == 4900 else None}
+            for i in range(5000)
+        ]
+
+        picked = dashboard._downsample_rows(rows, limit=500)
+
+        self.assertEqual(len(picked), 500)
+        self.assertEqual(picked[0]["ts"], 0)
+        self.assertEqual(picked[-1]["ts"], 4999)
 
 
 class StaticVersionTests(unittest.TestCase):

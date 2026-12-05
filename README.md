@@ -256,7 +256,8 @@ asks in Slovak how the system works. An OpenAI model (`manual_info_agent` in
 `config/common.yaml`, default `gpt-4.1-mini`) answers by
 `docs/agent/manual_info.md` and may use device manuals plus the system
 description. It never writes YAML, never restarts services, and never sends
-Modbus. Parameter changes belong on Setup-Agent in service mode. The daily
+Modbus. It does not read the program source. Parameter changes belong on
+Setup-Agent in service mode. The daily
 question count is separate from Setup-Agent (`var/manual-info-usage.json`).
 The card shows that count. OpenAI costs stay on Setup-Agent in service mode.
 Spec:
@@ -271,6 +272,20 @@ whitelisted keys only. The whitelist, ranges and key relations are in
 `iot_core/setup/keys.py`; the model's output goes through it before the card
 shows anything. Nothing is written until the customer clicks Accept. A value
 outside the reasonable range needs a second click.
+
+`setup_agent.code_lookup` (default on) lets that same card read the program
+before it answers how the machine behaves. The first round must call
+`search_code` or `read_file`. A question about what a card item means does
+too, and the search looks for that label in `static/js` and `templates`,
+not only the card name. A plain key change does not have to. At most
+`code_lookup_steps` rounds follow (default 3, cap 5). Reading stays inside
+`iot_core`, `tests`, `config/devices`, `config/common.yaml`, `docs/agent`,
+`static/js`, `templates`, and the system description. A whole word on a
+card outranks the same letters inside a longer name. `secrets.yaml`, `.env`, and any path outside
+that tree are refused. Register addresses, slave id, baud, and password
+lines are stripped before the model sees them. The reading does not write
+a file, restart a service, or send Modbus. The Assistant card has neither
+tool.
 
 The write in `iot_core/setup/yaml_edit.py` replaces the value on its line only,
 keeps comments, checks that no other key changed and replaces the file
