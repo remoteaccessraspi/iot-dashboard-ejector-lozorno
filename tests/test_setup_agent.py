@@ -367,6 +367,109 @@ class SetupAgentTest(unittest.TestCase):
         self.assertIsNone(result["proposal"])
         self.assertEqual(client.sent[0]["tool_choice"], "required")
 
+    def test_channel_catalog_lists_number_device_and_alias(self):
+
+        def fail(key, timeout):
+            raise AssertionError("catalog does not call the model")
+
+        result = agent.ask(
+            "napis s v odrazkach cislo kanalu device a jeho alias",
+            [],
+            self.values,
+            False,
+            {},
+            var_dir=self.var,
+            client_factory=fail,
+        )
+        reply = result["reply"]
+
+        self.assertIsNone(result["proposal"])
+        self.assertFalse(result["question"])
+        self.assertEqual(reply, agent.channel_catalog())
+        self.assertIn("CK-3083ES, alias ", reply)
+        self.assertIn("t1 — t_evap_in", reply)
+        self.assertIn("t8 — t8", reply)
+        self.assertIn("CK-7082E, alias ", reply)
+        self.assertIn("i4 — condenser_flow", reply)
+        self.assertIn("p6 — p_gen_prim", reply)
+        self.assertIn("INVT GD20, alias ", reply)
+        self.assertIn("EM2RS-556, alias ", reply)
+        self.assertNotIn("0x", reply)
+        self.assertNotIn("svork", reply.lower())
+        self.assertFalse((self.var / "setup-usage.json").exists())
+
+    def test_a_rename_is_not_a_channel_catalog(self):
+
+        self.assertFalse(agent.is_channel_catalog("Kartu Temp premenuj na Teploty"))
+        self.assertFalse(agent.is_channel_catalog("na ktoru svorku je t3"))
+
+    def test_display_rename_does_not_call_the_model(self):
+
+        def fail(key, timeout):
+            raise AssertionError("a display rename does not call the model")
+
+        result = agent.ask(
+            "oprav t_gen_in na t_gen_in_test",
+            [],
+            self.values,
+            False,
+            {},
+            var_dir=self.var,
+            client_factory=fail,
+        )
+        change = result["proposal"]["changes"][0]
+
+        self.assertEqual((change["key"], change["new"]), ("channels.t3.label", "t_gen_in_test"))
+        self.assertEqual(result["proposal"]["edges"], [])
+        self.assertIn("t_gen_in", result["reply"])
+        self.assertFalse((self.var / "setup-usage.json").exists())
+
+    def test_rename_of_evaporator_label(self):
+
+        result = agent.label_change("Premenuj t_evap_in na t-evap_in", self.values)
+
+        self.assertEqual(result["proposal"]["changes"][0]["key"], "channels.t1.label")
+        self.assertEqual(result["proposal"]["changes"][0]["new"], "t-evap_in")
+
+    def test_shared_name_asks_which_channel(self):
+
+        def fail(key, timeout):
+            raise AssertionError("an ambiguous rename does not call the model")
+
+        result = agent.ask(
+            "skry p_gen_prim",
+            [],
+            self.values,
+            False,
+            {},
+            var_dir=self.var,
+            client_factory=fail,
+        )
+
+        self.assertTrue(result["question"])
+        self.assertIsNone(result["proposal"])
+        self.assertIn("i6", result["reply"])
+        self.assertIn("p6", result["reply"])
+
+    def test_a_number_after_oprav_stays_with_the_model(self):
+
+        result, client = self._ask(
+            {"reply": "x", "understood": "", "question": True, "changes": []},
+            text="oprav t_gen_in na 85",
+        )
+
+        self.assertIsNotNone(client.sent)
+        self.assertIsNone(result["proposal"])
+
+    def test_a_rename_does_not_force_code_lookup(self):
+
+        self.assertFalse(agent._needs_code([
+            {"role": "user", "content": "oprav t_gen_in na t_gen_in_test"},
+        ]))
+        self.assertTrue(agent._needs_code([
+            {"role": "user", "content": "ako sa zachova t_gen_in"},
+        ]))
+
     def test_a_card_label_question_must_read_the_code(self):
 
         self.assertTrue(agent._needs_code([

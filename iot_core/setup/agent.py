@@ -1,10 +1,13 @@
 import json
+import re
 import time
 from pathlib import Path
 
+import yaml
+
 from iot_core.core.config import load_openai_secrets
 from iot_core.setup import code_lookup
-from iot_core.setup.keys import KEYS, ROOT, check, edges
+from iot_core.setup.keys import CHANNEL_LABELS, CK, CK7082, EM2RS, GD20, KEYS, ROOT, check, edges
 from iot_core.setup.manuals import excerpts as manual_excerpts
 from iot_core.setup.program import program_sheet
 from iot_core.setup.system_doc import excerpts as system_excerpts
@@ -26,7 +29,7 @@ DEFAULTS = {
 LOOKUP_NOTE = """
 ## Čítanie kódu
 
-Máš nástroje search_code a read_file. Opis systému môže byť stará snímka. Keď sa zákazník pýta, ako sa program zachová, alebo čo znamená položka na karte, prvé kolo musí byť search_code alebo read_file a až ďalšia správa je odpoveď. Pri položke hľadaj jej nápis v static/js a templates a prečítaj riadok, ktorý ju skladá. Názov karty nestačí. Jednotka v úvodzovkách pri riadku je jednotka veličiny: V je volt, nie palec. Pri holom návrhu zmeny kľúča nástroje netreba, keď stačia aktuálne hodnoty. Čítanie nič nezmení a nič nezapíše. Do reply nepíš adresu registra, slave ID, baud, heslo ani obsah secrets.yaml. Keď súbor nie je povolený, nástroj to povie. Nevymýšľaj namiesto toho. Vysvetlenie z kódu nie je návrh: changes nechaj prázdne, pokiaľ zákazník výslovne nežiadal zmenu kľúča.
+Máš nástroje search_code a read_file. Opis systému môže byť stará snímka. Keď sa zákazník pýta, ako sa program zachová, alebo čo znamená položka na karte, prvé kolo musí byť search_code alebo read_file a až ďalšia správa je odpoveď. Pri položke hľadaj jej nápis v static/js a templates a prečítaj riadok, ktorý ju skladá. Názov karty nestačí. Jednotka v úvodzovkách pri riadku je jednotka veličiny: V je volt, nie palec. Pri holom návrhu zmeny kľúča nástroje netreba, keď stačia aktuálne hodnoty. Veta s premenuj, oprav … na … alebo skry je návrh zobrazovaného názvu. Nový text v kóde nehľadaj. Keď tam nie je, nie je to dôvod odmietnuť. Kľúč je channels a label, name sa nemení. Čítanie nič nezmení a nič nezapíše. Do reply nepíš adresu registra, slave ID, baud, heslo ani obsah secrets.yaml. Keď súbor nie je povolený, nástroj to povie. Nevymýšľaj namiesto toho. Vysvetlenie z kódu nie je návrh: changes nechaj prázdne, pokiaľ zákazník výslovne nežiadal zmenu kľúča.
 """
 
 FORMAT = """
@@ -260,6 +263,12 @@ def _needs_code(messages):
             text = item.get("content") or ""
 
     folded = fold(text)
+
+    if _LABEL_VERB.search(folded) and (
+        re.search(r"(?<![a-z0-9])na(?![a-z0-9])", folded) or re.search(r"(?<![a-z0-9])skry", folded)
+    ):
+        return False
+
     return any(word in folded for word in (
         "zachov", "sprav", "teplot", "t_cond", "t_gen", "t_evap",
         "kavit", "alarm", "menic", "ventil", "bezi", "stoji",
@@ -407,6 +416,227 @@ def _call(messages, opts, client_factory):
     raise AgentError("The agent replied unclearly. Try another sentence.")
 
 
+_CHANGE = re.compile(r"(?<![a-z0-9])(premenuj|zmen|nastav|pridaj|zmaz|zapis)(?![a-z0-9])")
+_LABEL_VERB = re.compile(r"(?<![a-z0-9])(?:premenuj\w*|premenov\w*|oprav\w*|skry\w*)(?![a-z0-9])")
+_WORD_NA = re.compile(r"(?<![a-z0-9])na(?![a-z0-9])", re.I)
+_ONE_CHANNEL = re.compile(r"(?<![a-z0-9])([tip][1-8]|t_evap_in|t_gen_out|t_gen_in|t_control|t_cond_out|t_cond_in|t_evap_out|condenser_flow|evaporator_flow|p_gen_prim|p_evap_prim|p_cond_prim)(?![a-z0-9])")
+
+
+def is_channel_catalog(text):
+
+    """Zoznam číslo kanála, zariadenie, alias karty. Nie návrh a nie jedna svorka."""
+
+    from iot_core.setup.manuals import fold
+
+    folded = fold(text or "")
+
+    if _CHANGE.search(folded) or _ONE_CHANNEL.search(folded):
+        return False
+
+    listed = any(word in folded for word in ("odraz", "vypis", "napis", "zoznam", "vymenuj"))
+    return listed and "kanal" in folded and ("alias" in folded or "device" in folded or "zariaden" in folded)
+
+
+def channel_catalog(root=ROOT):
+
+    """Zariadenie a alias karty, pod tým kanál a jeho interné meno."""
+
+    files = {}
+
+    def tree(path):
+
+        if path not in files:
+            files[path] = yaml.safe_load((Path(root) / path).read_text(encoding="utf-8")) or {}
+
+        return files[path]
+
+    lines = []
+    groups = (
+        ("CK-3083ES", CK, "ck_3083es_8ch", [f"t{number}" for number in range(1, 9)]),
+        ("CK-7082E", CK7082, "ck_7082e_8ch",
+         [f"i{number}" for number in range(1, 9)] + [f"p{number}" for number in range(1, 9)]),
+    )
+
+    for device, path, key, channels in groups:
+        body = tree(path)
+        names = body.get("channels") or {}
+        lines.append(f"{device}, alias {body[key]['alias']}")
+        lines.append("")
+
+        for channel in channels:
+            item = names.get(channel) or {}
+            lines.append(f"{channel} — {item.get('name') or item.get('label') or 'NA'}")
+
+        lines.append("")
+
+    for device, path, key in (("INVT GD20", GD20, "invt_gd20"), ("EM2RS-556", EM2RS, "em2rs_556")):
+        lines.append(f"{device}, alias {tree(path)[key]['alias']}")
+        lines.append("")
+
+    return "\n".join(lines).rstrip()
+
+
+def _label_tokens(values):
+
+    from iot_core.setup.manuals import fold
+
+    tokens = {}
+
+    def add(token, key):
+
+        token = fold(str(token or "")).strip()
+        if not token or token == "na":
+            return
+        tokens.setdefault(token, set()).add(key)
+
+    for channel, (_file, internal) in CHANNEL_LABELS.items():
+        key = f"channels.{channel}.label"
+        add(channel, key)
+        add(internal, key)
+        add(values.get(key), key)
+
+    return tokens
+
+
+def _keys_in(phrase, tokens):
+
+    from iot_core.setup.manuals import fold
+
+    folded = fold(phrase)
+    found = set()
+    shared = []
+
+    for token, keys in sorted(tokens.items(), key=lambda item: -len(item[0])):
+        pattern = rf"(?<![a-z0-9]){re.escape(token)}(?![a-z0-9_])"
+        if not re.search(pattern, folded):
+            continue
+        folded = re.sub(pattern, " ", folded, count=1)
+        if len(keys) == 1:
+            found.add(next(iter(keys)))
+        else:
+            shared.append(set(keys))
+
+    if len(found) == 1:
+        return next(iter(found))
+
+    if not found and len(shared) == 1:
+        return shared[0]
+
+    return None
+
+
+def _new_label(text):
+
+    from iot_core.setup.manuals import fold
+
+    text = " ".join(text.strip().strip("\"'“”„").rstrip(".!?,;").split())
+
+    if not text:
+        return ""
+
+    folded = fold(text)
+
+    if folded == "na":
+        return "NA"
+
+    if _WORD_NA.search(folded):
+        return ""
+
+    try:
+        float(text.replace(",", "."))
+    except ValueError:
+        return text
+
+    return ""
+
+
+def label_change(text, values):
+
+    """Jednoznačná zmena label. None, keď veta nie je premenovanie kanála."""
+
+    from iot_core.setup.manuals import fold
+
+    raw = (text or "").strip()
+    folded = fold(raw)
+
+    if not _LABEL_VERB.search(folded):
+        return None
+
+    hide = re.search(r"(?<![a-z0-9])skry\w*(?![a-z0-9])", folded) and not re.search(
+        r"(?<![a-z0-9])(?:premenuj\w*|premenov\w*|oprav\w*)(?![a-z0-9])", folded
+    )
+    tokens = _label_tokens(values)
+
+    if hide:
+        found = _keys_in(raw, tokens)
+        new = "NA"
+    else:
+        parts = _WORD_NA.split(raw, maxsplit=1)
+        if len(parts) != 2:
+            return None
+        found = _keys_in(parts[0], tokens)
+        new = _new_label(parts[1])
+        if not new:
+            return None
+
+    if isinstance(found, set):
+        channels = ", ".join(sorted(key.split(".")[1] for key in found))
+        return {
+            "reply": f"Tento názov majú kanály {channels}. Napíš číslo kanála, ktorý mám zmeniť.",
+            "understood": "premenovanie názvu, ktorý majú dva kanály",
+            "question": True,
+            "proposal": None,
+        }
+
+    if not isinstance(found, str):
+        return None
+
+    built = proposal([{"key": found, "new": new}], values)
+    channel = found.split(".")[1]
+    internal = CHANNEL_LABELS[channel][1]
+    old = values.get(found)
+
+    if built["changes"]:
+        if new == "NA":
+            reply = (
+                f"Navrhujem skryť kanál {channel}. Zobrazovaný názov z {old} na NA. "
+                f"Interné meno {internal} ostáva."
+            )
+        else:
+            reply = (
+                f"Navrhujem zobrazovaný názov kanála {channel} zmeniť z {old} na {new}. "
+                f"Interné meno {internal} ostáva."
+            )
+    else:
+        reply = _label_error(built["errors"])
+
+    return {
+        "reply": reply,
+        "understood": f"zobrazenie {channel} na {new}",
+        "question": False,
+        "proposal": built,
+    }
+
+
+def _label_error(errors):
+
+    text = " ".join(errors)
+
+    if "already" in text:
+        return "Tento zobrazovaný názov už kanál má."
+
+    if "same display name" in text:
+        return "Dva kanály v tej istej tabuľke nesmú mať rovnaký názov. NA sa opakovať smie."
+
+    if "at most" in text:
+        return "Názov má najviac 24 znakov."
+
+    if "control character" in text:
+        return "Názov nesmie obsahovať #."
+
+    return "Túto zmenu názvu navrhnúť nemôžem."
+
+
 def ask(text, history, values, drive, cfg, var_dir=None, client_factory=_client):
 
     opts = settings(cfg)
@@ -421,6 +651,19 @@ def ask(text, history, values, drive, cfg, var_dir=None, client_factory=_client)
 
     if len(text) > MAX_TEXT:
         raise AgentError(f"The sentence is longer than {MAX_TEXT} characters.")
+
+    if is_channel_catalog(text):
+        return {
+            "reply": channel_catalog(),
+            "understood": "zoznam čísiel kanálov, zariadení a aliasov kariet",
+            "question": False,
+            "proposal": None,
+        }
+
+    renamed = label_change(text, values)
+
+    if renamed:
+        return renamed
 
     _reserve(var_dir, opts)
     answer = _call(build_messages(text, history, values, drive), opts, client_factory)

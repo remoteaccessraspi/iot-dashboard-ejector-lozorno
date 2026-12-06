@@ -67,7 +67,10 @@ class ManualInfoAgentTest(unittest.TestCase):
 
     def test_reply_only_no_proposal_fields(self):
 
-        result, client = self._ask({"reply": "Systém štartuje po držaní teplôt."})
+        result, client = self._ask(
+            {"reply": "Systém štartuje po držaní teplôt.", "changes": [{"key": "x", "new": "1"}]},
+            cfg={"manual_info_agent": {"code_lookup": False}},
+        )
 
         self.assertEqual(result, {"reply": "Systém štartuje po držaní teplôt."})
         self.assertNotIn("proposal", result)
@@ -77,6 +80,50 @@ class ManualInfoAgentTest(unittest.TestCase):
         self.assertNotIn("changes", schema["properties"])
         self.assertIn("Manuál agenta Assistant", client.sent["messages"][0]["content"])
         self.assertIn("Nič z nich sa cez túto kartu nemení", client.sent["messages"][1]["content"])
+        self.assertIn("bez kruhu", client.sent["messages"][0]["content"])
+
+    def test_code_lookup_is_off_when_disabled(self):
+
+        _, client = self._ask(
+            {"reply": "x"},
+            text="ako sa zachova t_cond_in",
+            cfg={"manual_info_agent": {"code_lookup": False}},
+        )
+
+        self.assertNotIn("tools", client.sent)
+        self.assertNotIn("search_code", client.sent["messages"][-2]["content"])
+
+    def test_code_lookup_reads_before_the_answer(self):
+
+        client = _LookupClient()
+        result = agent.ask(
+            "ako sa zachova t_cond_in",
+            [],
+            self.values,
+            True,
+            {},
+            var_dir=self.var,
+            client_factory=lambda key, timeout: client,
+        )
+        tool = client.sent[1]["messages"][-1]
+
+        self.assertEqual(tool["role"], "tool")
+        self.assertIn("condenser_high", tool["content"])
+        self.assertNotIn("0x", tool["content"])
+        self.assertEqual(result, {"reply": "Pri stabilnom meniči stop až nad 31 °C."})
+        self.assertNotIn("proposal", result)
+        self.assertNotIn("changes", result)
+        self.assertEqual(client.sent[0]["tool_choice"], "required")
+        self.assertIn("bez kruhu", client.sent[0]["messages"][0]["content"])
+
+    def test_a_card_label_question_must_read_the_code(self):
+
+        self.assertTrue(agent._needs_code([
+            {"role": "user", "content": "Čo znamená položka INVT na karte Step-Driver?"},
+        ]))
+        self.assertFalse(agent._needs_code([
+            {"role": "user", "content": "Ako sa volá táto karta?"},
+        ]))
 
     def test_park_start_circle_rules_reach_the_assistant(self):
 
@@ -125,6 +172,38 @@ class ManualInfoAgentTest(unittest.TestCase):
 
         with self.assertRaises(agent.AgentError):
             self._ask("nie je json")
+
+
+class _LookupClient:
+
+    def __init__(self):
+
+        self.sent = []
+        self.chat = SimpleNamespace(completions=self)
+
+    def create(self, **kwargs):
+
+        self.sent.append(kwargs)
+
+        if len(self.sent) == 1:
+            call = SimpleNamespace(
+                id="call_1",
+                function=SimpleNamespace(
+                    name="search_code",
+                    arguments=json.dumps({"query": "condenser_high"}),
+                ),
+            )
+            message = SimpleNamespace(content=None, tool_calls=[call])
+        else:
+            message = SimpleNamespace(
+                content=json.dumps({
+                    "reply": "Pri stabilnom meniči stop až nad 31 °C.",
+                    "changes": [{"key": "channels.t6.ready_max", "new": "30"}],
+                }),
+                tool_calls=None,
+            )
+
+        return SimpleNamespace(choices=[SimpleNamespace(message=message)])
 
 
 if __name__ == "__main__":

@@ -40,4 +40,4 @@ channels:
   # ready_max_stable: pri stabilnom INVT stop až nad 31. Chýbajúci kľúč = len ready_max.
   t6: { name: "t_cond_in", label: "t_cond_in", unit: "°C", ready_max: 28, ready_hyst: 1, ready_max_stable: 30 }
   t7: { name: "t_evap_out", label: "t_evap_out", unit: "°C" }
-  t8: { name: "NA", unit: "°C" }
+  t8: { name: "t8", label: "NA", unit: "" }

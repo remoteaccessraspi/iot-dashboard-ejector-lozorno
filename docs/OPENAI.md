@@ -71,7 +71,7 @@ chmod 600 config/secrets.yaml
 
 Pi míňa rovnaké Platform kredity ako ostatné lokálne projekty. Samostatný kľúč s limitom patrí znova do `openai.api_key`.
 
-V HMI kľúč používajú dve karty. Setup-Agent (`/setup`) pri otázke o správaní stroja smie prečítať kód projektu (`setup_agent.code_lookup`, nástroje `search_code` a `read_file`). Assistant (`/manual-info`) kód nečíta. Ani jedna karta nezapisuje súbory a kľúč do prehliadača nejde.
+V HMI kľúč používajú dve karty. Setup-Agent (`/setup`) aj Assistant (`/manual-info`) pri otázke o správaní stroja smú prečítať kód projektu (`code_lookup`, nástroje `search_code` a `read_file`). Assistant zmenu nenavrhuje. Ani jedna karta nezapisuje súbory a kľúč do prehliadača nejde.
 
 ---
 

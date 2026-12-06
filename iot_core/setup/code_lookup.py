@@ -1,4 +1,4 @@
-"""Čítanie kódu pre Setup-Agent. Len vybrané súbory, nič sa nezapisuje."""
+"""Čítanie kódu pre Setup-Agent a Assistant. Len vybrané súbory, nič sa nezapisuje."""
 
 import json
 import re

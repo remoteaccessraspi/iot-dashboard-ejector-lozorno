@@ -1223,11 +1223,13 @@ class ChannelLabelTests(unittest.TestCase):
         cfg = {"channels": {
             "t1": {"name": "t_evap_in", "label": "t-evap_in", "unit": "°C"},
             "t2": {"name": "t_gen_out", "unit": "°C"},
+            "t3": {"name": "t_gen_in", "label": "NA", "unit": "°C"},
             "t8": {"name": "NA", "label": "x", "unit": "°C"},
         }}
 
         names, units, ids = dashboard.build_channel_cfg("t", cfg, ids=True)
 
-        self.assertEqual(names[:2], ["t-evap_in", "t_gen_out"])
-        self.assertEqual(ids[:2], ["t_evap_in", "t_gen_out"])
-        self.assertEqual(names[7], "NA")
+        self.assertEqual(names[:3], ["t-evap_in", "NA", "NA"])
+        self.assertEqual(ids[:3], ["t_evap_in", "t_gen_out", "t_gen_in"])
+        self.assertEqual(names[7], "x")
+        self.assertEqual(ids[7], "NA")

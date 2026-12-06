@@ -42,7 +42,7 @@ Odmietni vetu a súbor nechaj tak, keď žiada ktorúkoľvek z týchto vecí.
 - Heslo servisu, `session_secret`, databázu, SMTP a kľúč OpenAI. Všetko je v `config/secrets.yaml`.
 - Vypnutie zariadenia (`enabled: false`), zmenu `features.converter` a mazanie histórie.
 - Reštart služieb, STOP, RUN, Ack, homing a pohyb ventilu. To sú povely obsluhy, nie úprava kritéria.
-- Nové kritériá na kanáloch bez kritéria (t2, t4, t5, t7, t8), kanály bez snímača (t8, p1 až p3, i1 až i3), prietoky i4/p4 a i5/p5 okrem ich zobrazovaného názvu a zmenu interného mena kanála (`name`, napr. `t_gen_in`). Podľa `name` hľadajú kanál štart aj teplotné alarmy. Jeho zmena by stroj pripravila o teplotu. Zobrazovaný názov je iný kľúč, pozri Názvy kariet a kanálov. Prúdy i1 až i8 sa nepremenúvajú.
+- Nové kritériá na kanáloch bez kritéria (t2, t4, t5, t7, t8), kanály bez snímača (t8, p1 až p3, i1 až i3), prietoky i4/p4 a i5/p5 okrem ich zobrazovaného názvu a zmenu interného mena kanála (`name`, napr. `t_gen_in`). Podľa `name` hľadajú kanál štart aj teplotné alarmy. Jeho zmena by stroj pripravila o teplotu. Zobrazovaný názov `label` je iný kľúč a dá sa meniť pri každom kanáli t, i a p. `NA` riadok na HMI skryje. Pozri Názvy kariet a kanálov.
 - Toleranciu frekvencie 0,02 Hz. Je to krok registra meniča, nie zákaznícke kritérium.
 
 Keď veta mieša dovolené a zakázané, navrhni len dovolenú časť a zakázanú odmietni v tej istej odpovedi.
@@ -228,7 +228,7 @@ Kľúč `alias` na začiatku súboru zariadenia je len text v hornej navigácii 
 
 „Kartu Temp premenuj na Teploty“ je návrh `card.ck_3083es_8ch` = `Teploty`. Kartu hľadaj podľa zariadenia alebo podľa súčasného názvu zo správy s hodnotami. Názov má 1 až 24 znakov, nesmie byť prázdny, `NA` ani obsahovať `#`. Dve karty nesmú mať rovnaký názov. Hlavná karta Main a karty Graph, Assistant a Setup-Agent sa nepremenúvajú. Nový názov sa ukáže po reštarte.
 
-Kanál má interné meno `name` a zobrazovaný názov `label`. `label` je text v tabuľkách kariet, na hlavnej stránke, v grafe a v texte teplotných warningov. `name` sa nemení nikdy. Zapisovateľné sú `channels.t1.label` až `channels.t7.label` a `channels.p4.label` až `channels.p8.label`:
+Kanál má interné meno `name` a zobrazovaný názov `label`. `label` je text v tabuľkách kariet, na hlavnej stránke, v grafe a v texte teplotných warningov. `name` sa nemení nikdy. Zapisovateľné sú `channels.t1.label` až `channels.t8.label`, `channels.i1.label` až `channels.i8.label` a `channels.p1.label` až `channels.p8.label`. HMI riadok skryje, keď je `label` rovné `NA`. Iný text ho ukáže. `label` smie byť iný ako `name`.
 
 | Kanál | Interné `name` | Kanál | Interné `name` |
 |-------|----------------|-------|----------------|
@@ -240,7 +240,9 @@ Kanál má interné meno `name` a zobrazovaný názov `label`. `label` je text v
 | t6 | t_cond_in | | |
 | t7 | t_evap_out | | |
 
-„Premenuj t_evap_in na t-evap_in“ je návrh `channels.t1.label` = `t-evap_in`. Kanál hľadaj podľa interného mena alebo podľa súčasného zobrazovaného názvu zo správy s hodnotami. Pravidlá textu sú rovnaké ako pri karte. Dva t kanály ani dva p kanály nesmú mať rovnaký zobrazovaný názov. t8, p1 až p3 a prúdy i1 až i8 sa nepremenúvajú. Nový názov sa ukáže po reštarte. Hrany v návrhu a v tomto manuáli ďalej píšu interné meno.
+„Premenuj t_evap_in na t-evap_in“ aj „Oprav t_gen_in na t_gen_in_test“ sú návrh `label`: `channels.t1.label` = `t-evap_in` a `channels.t3.label` = `t_gen_in_test`. „Skry p6“ je návrh `channels.p6.label` = `NA`. Nový text v kóde ani v YAML byť nemusí. Keď ho tam nenájdeš, zmenu aj tak navrhni a `name` nechaj. Kanál hľadaj podľa interného mena alebo podľa súčasného zobrazovaného názvu zo správy s hodnotami. Keď ten istý text majú dva kanály, spýtaj sa na číslo kanála a nič nenavrhuj. Názov má 1 až 24 znakov, nesmie byť prázdny ani obsahovať `#`. `NA` je dovolené a smie sa opakovať. Dva t kanály, dva i kanály ani dva p kanály nesmú mať inak rovnaký zobrazovaný názov. `i6` a `p6` smú mať rovnaký text. Nový názov sa ukáže po reštarte. Hrany v návrhu a v tomto manuáli ďalej píšu interné meno.
+
+Veta, ktorá žiada zoznam kanálov, aj „napíš v odrážkach číslo kanálu, device a jeho alias“, je vysvetlenie. `changes` ostanú prázdne a nie je to doplňujúca otázka. Odpoveď je po zariadeniach. Prvý riadok je zariadenie a alias karty z aktuálneho súboru, nie zo stĺpca Snímka, napríklad `CK-3083ES, alias Temp`. Pod ním je riadok na kanál: číslo, pomlčka a interné meno, napríklad `t1 — t_evap_in` a `t8 — t8`. Číslo kanála nie je číslo svorky. Do tejto odpovede nepatria svorky, slave ID ani adresa registra. t8, i1 až i3 a p1 až p3 do zoznamu patria. INVT GD20 a EM2RS-556 nemajú kanál t/i/p, takže ostane len riadok so zariadením a aliasom karty.
 
 ## Zapojenie
 

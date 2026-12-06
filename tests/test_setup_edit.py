@@ -18,6 +18,7 @@ SAMPLE = {
     "percent_or_na": "na",
     "emails": ["a@example.com", "b@example.com"],
     "text": "Temp \"A\"",
+    "label": "Label A",
 }
 
 # Kľúče, ktoré zákazník mení cez Setup. Test nesmie závisieť od ich živej hodnoty.
@@ -325,6 +326,38 @@ class SetupCheckTest(unittest.TestCase):
         accepted, errors, _ = check(
             [{"key": "channels.t1.label", "new": self.values["channels.t3.label"]}], self.values
         )
+
+        self.assertEqual(accepted, {})
+        self.assertTrue(errors)
+
+    def test_any_channel_label_can_become_na_and_name_stays(self):
+
+        accepted, errors, _ = check([{"key": "channels.p6.label", "new": "NA"}], self.values)
+
+        self.assertEqual(errors, [])
+        self.assertEqual(accepted, {"channels.p6.label": "NA"})
+        self.assertNotIn("channels.p6.name", KEYS)
+        self.assertIn("channels.i6.label", KEYS)
+        self.assertIn("channels.t8.label", KEYS)
+        self.assertIn("channels.p1.label", KEYS)
+
+    def test_hidden_labels_may_repeat_inside_one_group(self):
+
+        accepted, errors, _ = check([
+            {"key": "channels.t1.label", "new": "NA"},
+            {"key": "channels.t2.label", "new": "na"},
+        ], self.values)
+
+        self.assertEqual(errors, [])
+        self.assertEqual(accepted["channels.t1.label"], "NA")
+        self.assertEqual(accepted["channels.t2.label"], "NA")
+
+    def test_two_i_channels_cannot_share_a_label(self):
+
+        accepted, errors, _ = check([
+            {"key": "channels.i4.label", "new": "rovnaky"},
+            {"key": "channels.i5.label", "new": "rovnaky"},
+        ], self.values)
 
         self.assertEqual(accepted, {})
         self.assertTrue(errors)

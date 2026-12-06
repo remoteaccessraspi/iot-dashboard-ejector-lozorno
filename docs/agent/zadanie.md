@@ -26,7 +26,7 @@ Agent sa riadi manuálom `docs/agent/pravidla.md`. Toto zadanie popisuje kartu, 
    - správa z `iot_core/setup/program.py`: čo master pri štarte zapíše alebo len číta, ktoré YAML Python neberie, a posledná vzorka meniča a budiča z journalu `iot-master`
    - história rozhovoru z tejto relácie
    - veta zákazníka
-3. Keď je `setup_agent.code_lookup` zapnuté (predvolene áno) a veta je o správaní (teplota, beh, stop, alarm, ventil, kavitácia, menič) alebo o význame položky na karte, prvé kolo musí zavolať `search_code` alebo `read_file`. Pri položke sa hľadá jej nápis, nie len názov karty. Backend prečíta len `iot_core`, `tests`, `config/devices`, `config/common.yaml`, `docs/agent`, `static/js`, `templates` a opis systému. Zhoda celého slova a riadok karty majú prednosť pred výskytom vnútri dlhšieho mena. `secrets.yaml`, `.env` a cesta mimo stromu sa odmietnu. Z textu pre model sa zmažú adresy registrov, slave ID, baud, parita a riadky s heslom alebo kľúčom. Najviac `code_lookup_steps` kôl (predvolene 3, nanajvýš 5), potom ide konečná odpoveď. Holý návrh zmeny kľúča nástroje nevynucuje. Assistant tieto nástroje nemá.
+3. Keď je `setup_agent.code_lookup` zapnuté (predvolene áno) a veta je o správaní (teplota, beh, stop, alarm, ventil, kavitácia, menič) alebo o význame položky na karte, prvé kolo musí zavolať `search_code` alebo `read_file`. Pri položke sa hľadá jej nápis, nie len názov karty. Backend prečíta len `iot_core`, `tests`, `config/devices`, `config/common.yaml`, `docs/agent`, `static/js`, `templates` a opis systému. Zhoda celého slova a riadok karty majú prednosť pred výskytom vnútri dlhšieho mena. `secrets.yaml`, `.env` a cesta mimo stromu sa odmietnu. Z textu pre model sa zmažú adresy registrov, slave ID, baud, parita a riadky s heslom alebo kľúčom. Najviac `code_lookup_steps` kôl (predvolene 3, nanajvýš 5), potom ide konečná odpoveď. Holý návrh zmeny kľúča nástroje nevynucuje. Assistant má tie isté nástroje na čítanie (`manual_info_agent.code_lookup`), návrh zmien však nerobí.
 4. Model vráti JSON podľa schémy nižšie.
 5. Backend návrh overí. Čo neprejde, z návrhu vypadne a karta povie prečo.
 6. Karta ukáže odpoveď agenta a pod ňou kartičku návrhu: kľúč, stará hodnota, nová hodnota, prepočítané hrany, či treba reštart. Tlačidlá **Accept** a **Cancel**.
@@ -79,7 +79,7 @@ Prvá verzia obsahuje presne kľúče, ktoré `pravidla.md` označuje ako zapiso
 - menič: `drive.acceleration_s`, `drive.deceleration_s` (P00.11 a P00.12, rampy v sekundách)
 - `emails.yaml`: `recipients`
 - názvy kariet: `card.ck_3083es_8ch`, `card.ck_7082e_8ch`, `card.invt_gd20`, `card.em2rs_556` (kľúč `alias` v súbore zariadenia, 1 až 24 znakov, nie `NA`, bez `#`, navzájom rôzne). Mená kanálov (`name`) ostávajú zakázané, podľa nich hľadá kanál štart a alarmy.
-- zobrazované názvy kanálov: `channels.t1.label` až `channels.t7.label`, `channels.p4.label` až `channels.p8.label`. HMI (tabuľky, hlavná stránka, graf) a texty teplotných warningov ukazujú `label`, logika ďalej `name`. Rovnaké pravidlá textu ako pri karte, v skupine t aj p navzájom rôzne.
+- zobrazované názvy kanálov: `channels.t1.label` až `channels.t8.label`, `channels.i1.label` až `channels.i8.label` a `channels.p1.label` až `channels.p8.label`. HMI ukazuje `label` a riadok skryje, keď je `NA`. Logika ďalej hľadá `name`. `name` Setup-Agent nezapisuje. Text má 1 až 24 znakov, nie je prázdny a nemá `#`. `NA` sa smie opakovať. V skupine t, v skupine i a v skupine p sú ostatné nápisy navzájom rôzne.
 
 Väzby medzi kľúčmi, ktoré Python kontroluje po zložení návrhu so súčasným stavom:
 

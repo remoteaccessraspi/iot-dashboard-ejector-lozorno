@@ -27,6 +27,18 @@ function homeFmt(value, unit) {
 }
 
 
+function homeLabelHidden(name) {
+
+  if (name === undefined || name === null) {
+    return true;
+  }
+
+  const text = String(name).trim().toLowerCase();
+
+  return text === "" || text === "na";
+}
+
+
 function homeChannel(names, values, units, wanted, ids) {
 
   if (!Array.isArray(names)) {
@@ -97,15 +109,17 @@ function homeShowChannel(labelId, valueId, channel, stale) {
   const label = document.getElementById(labelId);
   const reading = document.getElementById(valueId);
 
-  if (label && channel) {
-    label.textContent = channel.name;
+  const hidden = !channel || homeLabelHidden(channel.name);
+
+  if (label) {
+    label.textContent = hidden ? "-" : channel.name;
   }
 
   if (!reading) {
     return;
   }
 
-  const text = channel ? homeFmt(channel.value, channel.unit) : null;
+  const text = hidden ? null : homeFmt(channel.value, channel.unit);
   const unit = channel && text !== null && channel.unit ? " " + channel.unit : "";
   reading.textContent = text === null ? "-" : text + unit;
   reading.classList.toggle("stale", Boolean(stale) && text !== null);

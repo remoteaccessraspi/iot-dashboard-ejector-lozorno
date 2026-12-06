@@ -73,21 +73,33 @@ KEYS = {k.key: k for k in (
     _k("card.em2rs_556", EM2RS, "em2rs_556.alias", "text", label="card name, valve EM2RS-556"),
 )}
 
+_CHANNEL_NAMES = {
+    CK: {
+        "t1": "t_evap_in", "t2": "t_gen_out", "t3": "t_gen_in", "t4": "t_control",
+        "t5": "t_cond_out", "t6": "t_cond_in", "t7": "t_evap_out", "t8": "t8",
+    },
+    CK7082: {
+        "i1": "i1", "i2": "i2", "i3": "i3", "i4": "condenser_flow",
+        "i5": "evaporator_flow", "i6": "p_gen_prim", "i7": "p_evap_prim", "i8": "p_cond_prim",
+        "p1": "p1", "p2": "p2", "p3": "p3", "p4": "condenser_flow",
+        "p5": "evaporator_flow", "p6": "p_gen_prim", "p7": "p_evap_prim", "p8": "p_cond_prim",
+    },
+}
+
 CHANNEL_LABELS = {
-    "t1": (CK, "t_evap_in"), "t2": (CK, "t_gen_out"), "t3": (CK, "t_gen_in"), "t4": (CK, "t_control"),
-    "t5": (CK, "t_cond_out"), "t6": (CK, "t_cond_in"), "t7": (CK, "t_evap_out"),
-    "p4": (CK7082, "condenser_flow"), "p5": (CK7082, "evaporator_flow"), "p6": (CK7082, "p_gen_prim"),
-    "p7": (CK7082, "p_evap_prim"), "p8": (CK7082, "p_cond_prim"),
+    channel: (path, internal)
+    for path, names in _CHANNEL_NAMES.items()
+    for channel, internal in names.items()
 }
 
 for _ch, (_file, _name) in CHANNEL_LABELS.items():
-    _item = _k(f"channels.{_ch}.label", _file, f"channels.{_ch}.label", "text",
+    _item = _k(f"channels.{_ch}.label", _file, f"channels.{_ch}.label", "label",
                label=f"display name of {_ch}, internal {_name}")
     KEYS[_item.key] = _item
 
 CARD_KEYS = tuple(k for k in KEYS if k.startswith("card."))
 LABEL_GROUPS = tuple(
-    tuple(f"channels.{c}.label" for c in CHANNEL_LABELS if c[0] == prefix) for prefix in ("t", "p")
+    tuple(f"channels.{c}.label" for c in CHANNEL_LABELS if c[0] == prefix) for prefix in ("t", "i", "p")
 )
 CARD_NAME_MAX = 24
 
@@ -170,12 +182,14 @@ def normalize(item, value):
             raise InvalidValue(f"{item.key}: at most 20 addresses")
         return out
 
-    if item.type == "text":
+    if item.type in ("text", "label"):
         if not isinstance(value, str):
             raise InvalidValue(f"{item.key}: expected text")
         text = " ".join(value.split())
-        if not text or text.lower() == "na":
+        if not text or (item.type == "text" and text.lower() == "na"):
             raise InvalidValue(f"{item.key}: the name must not be empty or NA")
+        if item.type == "label" and text.lower() == "na":
+            return "NA"
         if len(text) > CARD_NAME_MAX:
             raise InvalidValue(f"{item.key}: at most {CARD_NAME_MAX} characters")
         if not text.isprintable() or "#" in text:
@@ -292,7 +306,7 @@ def _relations(v, touched):
 
     for group in LABEL_GROUPS:
         if hit(*group):
-            names = [str(v[k]).strip().lower() for k in group]
+            names = [str(v[k]).strip().lower() for k in group if str(v[k]).strip().lower() != "na"]
             if len(set(names)) != len(names):
                 out.append("Two channels on one card must not have the same display name.")
 
@@ -312,11 +326,11 @@ def edges(values, touched):
     v = values
     h3, h6, h1 = (max(0, v[f"channels.{c}.ready_hyst"]) for c in ("t3", "t6", "t1"))
 
-    if any(k.startswith("channels.t3.") for k in touched):
+    if any(k.startswith("channels.t3.ready_") for k in touched):
         m = v["channels.t3.ready_min"]
         out.append(f"Generator t_gen_in: start from {_fmt(m + h3)} °C, stop below {_fmt(m - h3)} °C.")
 
-    if any(k.startswith("channels.t6.") for k in touched):
+    if any(k.startswith("channels.t6.ready_") for k in touched):
         m = v["channels.t6.ready_max"]
         s = v["channels.t6.ready_max_stable"]
         out.append(
@@ -324,7 +338,7 @@ def edges(values, touched):
             f"with stable INVT stop above {_fmt(s + h6)} °C."
         )
 
-    if any(k.startswith("channels.t1.") for k in touched):
+    if any(k.startswith("channels.t1.ready_") for k in touched):
         m = v["channels.t1.ready_min"]
         out.append(f"Evaporator t_evap_in: stop below {_fmt(m - h1)} °C, recovery above {_fmt(m + h1)} °C.")
 

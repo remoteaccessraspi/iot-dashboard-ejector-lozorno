@@ -256,7 +256,12 @@ asks in Slovak how the system works. An OpenAI model (`manual_info_agent` in
 `config/common.yaml`, default `gpt-4.1-mini`) answers by
 `docs/agent/manual_info.md` and may use device manuals plus the system
 description. It never writes YAML, never restarts services, and never sends
-Modbus. It does not read the program source. Parameter changes belong on
+Modbus. `manual_info_agent.code_lookup` (default on) lets it read the program
+the same way as Setup-Agent before it answers how the machine behaves: the
+first round must call `search_code` or `read_file`, a card item is found by
+its label, and at most `code_lookup_steps` rounds follow (default 3, cap 5).
+The same paths, redaction and refusal of `secrets.yaml` apply. Reading still
+does not propose a change. Parameter changes belong on
 Setup-Agent in service mode. The daily
 question count is separate from Setup-Agent (`var/manual-info-usage.json`).
 The card shows that count. OpenAI costs stay on Setup-Agent in service mode.
@@ -284,8 +289,8 @@ not only the card name. A plain key change does not have to. At most
 card outranks the same letters inside a longer name. `secrets.yaml`, `.env`, and any path outside
 that tree are refused. Register addresses, slave id, baud, and password
 lines are stripped before the model sees them. The reading does not write
-a file, restart a service, or send Modbus. The Assistant card has neither
-tool.
+a file, restart a service, or send Modbus. The Assistant card uses the same
+two tools and still never proposes a change.
 
 The write in `iot_core/setup/yaml_edit.py` replaces the value on its line only,
 keeps comments, checks that no other key changed and replaces the file

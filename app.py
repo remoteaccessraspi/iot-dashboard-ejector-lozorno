@@ -18,7 +18,7 @@ from iot_core.alarms.book import AlarmBook, SqlRepo
 from iot_core.billing import costs as openai_costs
 from iot_core import hostinfo
 from iot_core.core.config import load_config, load_hmi_secrets
-from iot_core.ready import channel_label, start_allowed
+from iot_core.ready import start_allowed
 from iot_core.service_mode import RUN_SOURCE
 from iot_core.devices.em2rs_556 import settle_remaining_s
 from iot_core.manual_info import agent as manual_info_agent
@@ -164,7 +164,7 @@ def db_connect(cfg=None):
 
 def build_channel_cfg(prefix, cfg=None, ids=False):
 
-    """Zobrazované mená (label, inak name) a jednotky. ids=True vráti aj interné name."""
+    """Nápis na HMI je label. NA alebo prázdny label riadok skryje. ids sú interné name."""
 
     channels = (current_cfg() if cfg is None else cfg).get("channels", {})
 
@@ -178,7 +178,7 @@ def build_channel_cfg(prefix, cfg=None, ids=False):
         name = ch.get("name", f"{prefix}{i}")
 
         internal.append(name)
-        names.append(name if _name_is_na(name) else channel_label(ch, name))
+        names.append(_hmi_label(ch))
         units.append(ch.get("unit", ""))
 
     if ids:
@@ -193,6 +193,16 @@ def pick(row, prefix):
         return [None] * 8
 
     return [row.get(f"{prefix}{i}") for i in range(1, 9)]
+
+
+def _hmi_label(channel):
+
+    label = channel.get("label") if isinstance(channel, dict) else None
+
+    if not isinstance(label, str) or _name_is_na(label):
+        return "NA"
+
+    return label.strip()
 
 
 def _name_is_na(value):
