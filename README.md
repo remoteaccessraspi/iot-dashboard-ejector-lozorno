@@ -13,10 +13,10 @@ Modbus RTU master on a single RS485 bus and serves the HMI over HTTP.
 | 100      | INVT GD20-EU inverter (pressure regulation) |
 
 `Ck7082e8chDevice` converts each current loop into the matching `p` channel.
-i4 and i5 are flow: condenser and evaporator, 0–12.5 l/s. i6, i7 and i8 are
-pressure: generator 0–1500 kPa (`p_gen_prim`), evaporator 0–220 kPa, condenser
-0–400 kPa. i1–i3 are unused. Loop alarms watch the inputs in
-`alarms.loop_channels`, today i6–i8.
+i4 and i5 are flow: condenser and evaporator. i6, i7 and i8 are pressure:
+`p_gen_prim`, `p_evap_prim` and `p_cond_prim`. The span of each `p` channel is
+`conversion.channels.<p>.a` at 4 mA and `b` at 20 mA. i1–i3 are unused. Loop
+alarms watch the inputs in `alarms.loop_channels`.
 
 The GD20 regulates with its own internal PID; the feedback comes from the
 inverter's AI2 input, not from the Raspberry Pi.
@@ -50,27 +50,28 @@ master already wrote, and that error is not caught.
 
 ## Temperatures
 
-Start and stop limits are in `config/devices/ck_3083es_8ch.yaml`. `hold_s` is
-120 s and `stop_hold_s` is 15 s. A hysteresis of 0 would put both edges on the
-center value.
+Start and stop limits are in `config/devices/ck_3083es_8ch.yaml`. The hold is
+`start.hold_s` and the stop dwell is `start.stop_hold_s`. A `ready_hyst` of 0
+puts both edges on the centre.
 
-| Channel | YAML now | Running drive stops | Automatic recovery |
-|---------|----------|---------------------|--------------------|
-| `t_gen_in` (t3) | `ready_min` 80 °C, `ready_hyst` 1 | below 79 °C for 15 s | at or above 81 °C |
-| `t_cond_in` (t6) | `ready_max` 28 °C, `ready_max_stable` 30 °C, `ready_hyst` 1 | above 29 °C for 15 s; above 31 °C when INVT is stable | below 27 °C |
-| `t_evap_in` (t1) | `ready_min` 18 °C, `ready_hyst` 1 | below 17 °C for 15 s | above 19 °C |
+| Channel | Centre | Running drive stops | Automatic recovery |
+|---------|--------|---------------------|--------------------|
+| `t_gen_in` (t3) | `channels.t3.ready_min`, `ready_hyst` | below `ready_min - ready_hyst` for `stop_hold_s` | at or above `ready_min + ready_hyst` |
+| `t_cond_in` (t6) | `ready_max`, `ready_max_stable`, `ready_hyst` | above `ready_max + ready_hyst` for `stop_hold_s`; above `ready_max_stable + ready_hyst` when INVT is stable | below `ready_max - ready_hyst` |
+| `t_evap_in` (t1) | `channels.t1.ready_min`, `ready_hyst` | below `ready_min - ready_hyst` for `stop_hold_s` | above `ready_min + ready_hyst` |
 
 The ordinary RUN button uses only `t_gen_in` and `t_cond_in`. Both must hold
-for the whole `hold_s`, with a fresh sample. `t_evap_in` does not grey out
-that button. From 17 °C through 19 °C the evaporator keeps its last side: that
-band does not start a new stop and does not open the recovery window.
+for the whole `start.hold_s`, with a fresh sample. `t_evap_in` does not grey
+out that button. Between `ready_min - ready_hyst` and `ready_min + ready_hyst`
+the evaporator keeps its last side: that band does not start a new stop and
+does not open the recovery window.
 
 For `t_cond_in` in ordinary RUN (not service), the stop edge depends on INVT
-stability. Unstable or missing PID samples use `ready_max + ready_hyst`
-(above 29 °C). When the drive is online, running, the sample is fresh, and
-`|pid_feedback − setpoint| ≤ p7_trim.invt_tolerance_kpa` (50 kPa), the stop
-moves to `ready_max_stable + ready_hyst` (above 31 °C). Losing stability
-returns to the 29 °C edge. Start recovery stays below 27 °C.
+stability. Unstable or missing PID samples use `ready_max + ready_hyst`. When
+the drive is online, running, the sample is fresh, and
+`|pid_feedback − setpoint| ≤ p7_trim.invt_tolerance_kpa`, the stop moves to
+`ready_max_stable + ready_hyst`. Losing stability returns to
+`ready_max + ready_hyst`. Start recovery stays below `ready_max - ready_hyst`.
 
 Outside a service run, each of those stops raises a warning and arms a
 temperature restart. A service run shows the warning and leaves the drive
@@ -79,8 +80,9 @@ do not arm the restart. After the service session ends, the normal stop
 applies again.
 
 Temperature recovery runs only after an automatic temperature stop. It still
-needs `t_gen_in` and `t_cond_in` inside their start edges for `hold_s`. After
-an evaporator stop it also needs `t_evap_in` above 19 °C for that same hold.
+needs `t_gen_in` and `t_cond_in` inside their start edges for `start.hold_s`.
+After an evaporator stop it also needs `t_evap_in` above
+`ready_min + ready_hyst` for that same hold.
 A missing or invalid evaporator sample blocks the automatic start. A manual
 STOP, open S4, or a drive fault cancels it.
 
@@ -88,8 +90,8 @@ STOP, open S4, or a drive fault cancels it.
 
 0 % means the valve is fully closed; 100 % is fully open. Saying "close the
 valve" means 0 %. After STOP, a drive fault, or power loss the valve moves to
-`valve.park_percent` (50 %). Power loss means the drive has not answered for
-`alarms.comm_fail_cycles` polls (15 s); the valve then parks the same way, even
+`valve.park_percent`. Power loss means the drive has not answered for
+`alarms.comm_fail_cycles` polls; the valve then parks the same way, even
 if only the RS485 cable is cut and the drive still runs. Parking needs a valid
 position after homing, no valve alarm and no move in progress. With a valid
 position, Manual moves run only while the drive is confirmed running. While the
@@ -101,9 +103,9 @@ still runs.
 `valve.closed_stop_percent` in `config/devices/em2rs_556.yaml` is the automatic
 STOP threshold on actual opening. Default is `0`. While the drive is running,
 a fresh valid position at or below that value stops the drive. Set the key to
-`na` (any case) to disable this stop. The park move to 50 % does not start the
-drive again. Restart waits until `t_cond_in` rises above 29 °C and the normal
-start window is true again. Manual STOP, open S4, a drive fault, and red
+`na` (any case) to disable this stop. The park move to `valve.park_percent`
+does not start the drive again. Restart waits until `t_cond_in` rises above
+`ready_max + ready_hyst` and the normal start window is true again. Manual STOP, open S4, a drive fault, and red
 cavitation cancel that recovery. A blocking alarm only holds it: after Ack and
 once the cause has cleared, the drive starts on its own when the start window
 holds. A service run does not stop for a closed valve.
@@ -150,30 +152,33 @@ Limits are in `config/devices/invt_gd20.yaml` under `cavitation`. The signal is
 i6 does not raise this alarm. `p_evap_prim` and `p_cond_prim` are measured and
 are not used for cavitation.
 
-`min_kpa` is 750, `frequency_limit_hz` is 45, and `confirm_s` is 10 s. A red
-Cavitation alarm is raised only when all of this holds:
+The keys are `cavitation.min_kpa`, `cavitation.frequency_limit_hz` and
+`cavitation.confirm_s`. A red Cavitation alarm is raised only when all of
+this holds:
 
 - The drive is running, online, and not in its own fault. The sample is at
-  most 15 s old.
-- AI2 has already reached 750 kPa in this run, or in the history of the last
-  3 hours.
-- AI2 then falls below 750 kPa and the frequency reaches the 45 Hz ceiling.
-  The register step is 0.01 Hz, so 44.98 Hz already counts.
-- Both last for 10 s.
-- `t_gen_in` is at least 80 °C. Hysteresis does not move this edge. A missing
-  temperature is treated as an alarm for the operator.
+  most `alarms.cavitation_max_age_s` old.
+- AI2 has already reached `cavitation.min_kpa` in this run, or in the history
+  of the last `alarms.cavitation_arm_lookback_s`.
+- AI2 then falls below `cavitation.min_kpa` and the frequency reaches
+  `cavitation.frequency_limit_hz`. The register step is 0.01 Hz, so
+  `frequency_limit_hz - 0.02` already counts.
+- Both last for `cavitation.confirm_s`.
+- `t_gen_in` is at least `channels.t3.ready_min`. Hysteresis does not move
+  this edge. A missing temperature is treated as an alarm for the operator.
 
 Outside a service run the drive gets STOP. The bar stays until service presses
 Ack and the condition has cleared. Ordinary RUN then also waits for the
 temperature window. During a service run the red alarm and the mail remain,
 and the drive keeps running.
 
-If `t_gen_in` is below 80 °C at that moment, no red alarm is raised. Outside
-service the drive stops and restarts itself after both start temperatures hold
-for 2 minutes. A service run does not stop.
+If `t_gen_in` is below `channels.t3.ready_min` at that moment, no red alarm is
+raised. Outside service the drive stops and restarts itself after both start
+temperatures hold for `start.hold_s`. A service run does not stop.
 
-A ramp below 750 kPa before the frequency reaches the ceiling is not
-cavitation. The pressure drop after a stop is not cavitation either.
+A ramp below `cavitation.min_kpa` before the frequency reaches
+`cavitation.frequency_limit_hz` is not cavitation. The pressure drop after a
+stop is not cavitation either.
 
 ## Running the master manually
 

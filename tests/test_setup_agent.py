@@ -216,7 +216,8 @@ class SetupAgentTest(unittest.TestCase):
 
         self.assertIn("Kavitácia", text)
         self.assertIn("p_gen_prim_from_frq", text)
-        self.assertIn("750", text)
+        self.assertIn("min_kpa", text)
+        self.assertNotIn("750", text)
         self.assertNotIn("0x", text)
         self.assertNotIn("password", text.lower())
         self.assertNotIn("100.126", text)

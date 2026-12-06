@@ -165,7 +165,7 @@ Po implementácii sa v `pravidla.md` zmaže veta „Kým ten krok v karte nie je
 ## Akceptačné scenáre
 
 1. „Štart generátora od 85 °C“ dostane otázku, či stred alebo hranu. Žiadny návrh.
-2. „Hysteréza generátora 2 stupne“ dá návrh so stredom, hysterézou a oboma hranami (štart od 82, stop pod 78).
+2. „Hysteréza generátora 2 stupne“ dá návrh so stredom, hysterézou a oboma hranami: štart `ready_min + ready_hyst`, stop `ready_min - ready_hyst`.
 3. „Spomaľ PID“ odmietne s vysvetlením, že PID beží v meniči.
 4. „Zavri ventil“ odmietne, je to povel obsluhy, nie kritérium.
 5. `hold_s` 900 s ukáže návrh s červeným druhým potvrdením.

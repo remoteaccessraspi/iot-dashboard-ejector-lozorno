@@ -130,7 +130,7 @@ class ManualInfoAgentTest(unittest.TestCase):
         _, client = self._ask({"reply": "x"}, text="kedy sa spusti menic a ventil")
         sent = client.sent["messages"][0]["content"]
 
-        self.assertIn("Park 50 % štart meniča neblokuje", sent)
+        self.assertIn("Park na `park_percent` štart meniča neblokuje", sent)
         self.assertIn("falošný kruh", sent)
         self.assertIn("t_evap_in` bežné RUN neblokuje", sent)
 

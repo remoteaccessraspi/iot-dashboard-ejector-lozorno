@@ -234,23 +234,25 @@ aby nevznikali duplicitné riadky.
 
 \begin{table}[htbp]
   \centering
-  \caption{Aktívne slučky a rozsahy}
+    \caption{Aktívne slučky}
   \label{tab:loops}
-  \begin{tabular}{@{}llll@{}}
+  \begin{tabular}{@{}lll@{}}
     \toprule
-    Slučka & Kanál & Veličina & Rozsah \\
+    Slučka & Kanál & Veličina \\
     \midrule
-    i4 & p4 & prietok kondenzátora & 0--12{,}5~l/s \\
-    i5 & p5 & prietok evaporátora  & 0--12{,}5~l/s \\
-    i6 & p6 & \texttt{p\_gen\_prim}  & 0--1500~kPa \\
-    i7 & p7 & \texttt{p\_evap\_prim} & 0--220~kPa \\
-    i8 & p8 & \texttt{p\_cond\_prim} & 0--400~kPa \\
+    i4 & p4 & prietok kondenzátora \\
+    i5 & p5 & prietok evaporátora \\
+    i6 & p6 & \texttt{p\_gen\_prim} \\
+    i7 & p7 & \texttt{p\_evap\_prim} \\
+    i8 & p8 & \texttt{p\_cond\_prim} \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-Kanály i1--i3 sú nepoužité. Alarmy na slučkách sledujú len i6--i8
-(mimo pásma približne 3{,}5--21~mA).
+Rozsah každého \texttt{p} kanála je \texttt{conversion.channels} \texttt{a}
+pri 4~mA a \texttt{b} pri 20~mA. Kanály i1--i3 sú nepoužité. Alarmy na
+slučkách sledujú \texttt{alarms.loop\_channels}, mimo
+\texttt{alarms.loop\_low\_ma} až \texttt{alarms.loop\_high\_ma}.
 
 \subsection{Frekvenčný menič GD20}
 
@@ -263,9 +265,9 @@ S4 je súčasťou bezpečnosti pohonu.
 
 Poloha ventilu: \textbf{0\,\%} = úplne zatvorený, \textbf{100\,\%} = úplne
 otvorený. Po STOP, poruche pohonu alebo výpadku napájania sa ventil
-presunie do \texttt{valve.park\_percent} (štandardne 50\,\%). Výpadok
+presunie do \texttt{valve.park\_percent}. Výpadok
 napájania master rozpozná podľa toho, že menič neodpovedá
-\texttt{alarms.comm\_fail\_cycles} cyklov (15\,s). Ventil vtedy parkuje aj
+\texttt{alarms.comm\_fail\_cycles} cyklov. Ventil vtedy parkuje aj
 pri prerušenom kábli RS485, keď menič ešte beží. Parkovanie vyžaduje platnú
 polohu po homingu, ventil bez alarmu a ukončený pohyb.
 
@@ -546,56 +548,56 @@ podľa svojho času spomalenia.
 
 \begin{table}[htbp]
   \centering
-  \caption{Prevádzkové hranice -- súbor, kľúč a aktuálna hodnota}
+  \caption{Prevádzkové hranice -- súbor a kľúč}
   \label{tab:prevadzka-keys}
   \small
-  \begin{tabular}{@{}p{4.8cm}p{5.0cm}l@{}}
+  \begin{tabular}{@{}p{6.2cm}p{6.4cm}@{}}
     \toprule
-    Čo & Súbor / kľúč & Teraz \\
+    Čo & Súbor / kľúč \\
     \midrule
     Držanie teplôt pred štartom
-      & \texttt{ck\_3083es\ldots start.hold\_s} & 120~s \\
+      & \texttt{ck\_3083es\ldots start.hold\_s} \\
     Držanie mimo stop hrany
-      & \texttt{start.stop\_hold\_s} & 15~s \\
+      & \texttt{start.stop\_hold\_s} \\
     Stred \texttt{t\_gen\_in} (t3)
-      & \texttt{channels.t3.ready\_min} & 80~\si{\celsius} \\
+      & \texttt{channels.t3.ready\_min} \\
     Hystereza generátora
-      & \texttt{channels.t3.ready\_hyst} & 1~K \\
+      & \texttt{channels.t3.ready\_hyst} \\
     Stred \texttt{t\_cond\_in} (t6)
-      & \texttt{channels.t6.ready\_max} & 28~\si{\celsius} \\
+      & \texttt{channels.t6.ready\_max} \\
     Stred pri stabilnom INVT
-      & \texttt{channels.t6.ready\_max\_stable} & 30~\si{\celsius} \\
+      & \texttt{channels.t6.ready\_max\_stable} \\
     Hystereza kondenzátora
-      & \texttt{channels.t6.ready\_hyst} & 1~K \\
+      & \texttt{channels.t6.ready\_hyst} \\
     Stred \texttt{t\_evap\_in} (t1)
-      & \texttt{channels.t1.ready\_min} & 18~\si{\celsius} \\
+      & \texttt{channels.t1.ready\_min} \\
     Hystereza evaporátora
-      & \texttt{channels.t1.ready\_hyst} & 1~K \\
+      & \texttt{channels.t1.ready\_hyst} \\
     Prah kavitácie (AI2)
-      & \texttt{cavitation.min\_kpa} & 750~kPa \\
+      & \texttt{cavitation.min\_kpa} \\
     Potvrdenie kavitácie
-      & \texttt{cavitation.confirm\_s} & 10~s \\
+      & \texttt{cavitation.confirm\_s} \\
     Strop frekvencie
-      & \texttt{cavitation.frequency\_limit\_hz} & 45~Hz \\
-    Pásmo slučiek i6--i8
-      & \texttt{alarms.loop\_low/high\_ma} & 3{,}5--21~mA \\
+      & \texttt{cavitation.frequency\_limit\_hz} \\
+    Pásmo slučiek v \texttt{alarms.loop\_channels}
+      & \texttt{alarms.loop\_low\_ma}, \texttt{loop\_high\_ma} \\
     Cyklov bez odpovede
-      & \texttt{alarms.comm\_fail\_cycles} & 3 \\
+      & \texttt{alarms.comm\_fail\_cycles} \\
     Max.\ vek teploty / polohy ventilu
-      & \texttt{alarms.ready\_max\_age\_s} & 10~s \\
+      & \texttt{alarms.ready\_max\_age\_s} \\
     Medzera pri hold
-      & \texttt{alarms.ready\_max\_gap\_s} & 15~s \\
+      & \texttt{alarms.ready\_max\_gap\_s} \\
     Vek vzorky meniča (kavitácia)
-      & \texttt{alarms.cavitation\_max\_age\_s} & 15~s \\
+      & \texttt{alarms.cavitation\_max\_age\_s} \\
     História AI2 pre \enquote{arm}
-      & \texttt{alarms.cavitation\_arm\_lookback\_s} & 3~h \\
+      & \texttt{alarms.cavitation\_arm\_lookback\_s} \\
     Idle servisu
-      & \texttt{hmi.service\_idle\_min} & 30~min \\
+      & \texttt{hmi.service\_idle\_min} \\
     STOP pri zatvorenom ventile
-      & \texttt{valve.closed\_stop\_percent} & 0\,\%
+      & \texttt{valve.closed\_stop\_percent}
       (\texttt{na} = vypnuté) \\
     Príjemcovia mailu
-      & \texttt{emails.yaml} / \texttt{recipients} & zoznam \\
+      & \texttt{emails.yaml} / \texttt{recipients} \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -605,30 +607,30 @@ podľa svojho času spomalenia.
 RUN je povolený, až keď naraz platí:
 
 \begin{itemize}[leftmargin=*]
-  \item \texttt{t\_gen\_in} $\ge$ 80~\si{\celsius}$+$\texttt{ready\_hyst}
-        (pri hyst. 1: aspoň 81~\si{\celsius}; presne 81 už stačí);
-  \item \texttt{t\_cond\_in} $<$ 28~\si{\celsius}$ - $\texttt{ready\_hyst}
-        (pri hyst. 1: pod 27~\si{\celsius}; presne 27 ešte nestačí);
-  \item obe hranice držia bez prerušenia \SI{120}{\second}
-        (\texttt{hold\_s}); \texttt{t\_evap\_in} bežné RUN \textbf{neblokuje};
-  \item posledná vzorka teploty $\le$ \SI{10}{\second}
-        (\texttt{ready\_max\_age\_s}); medzera nad \SI{15}{\second}
-        (\texttt{ready\_max\_gap\_s}) reštartuje čas držania.
+  \item \texttt{t\_gen\_in} $\ge$ \texttt{ready\_min}$+$\texttt{ready\_hyst}
+        (táto hrana už stačí);
+  \item \texttt{t\_cond\_in} $<$ \texttt{ready\_max}$ - $\texttt{ready\_hyst}
+        (hodnota presne na hrane ešte nestačí);
+  \item obe hranice držia bez prerušenia \texttt{start.hold\_s};
+        \texttt{t\_evap\_in} bežné RUN \textbf{neblokuje};
+  \item posledná vzorka teploty nie je staršia ako
+        \texttt{alarms.ready\_max\_age\_s}; medzera nad
+        \texttt{alarms.ready\_max\_gap\_s} reštartuje čas držania.
 \end{itemize}
 
 Kým to neplatí: tlačidlo RUN je sivé, na Main je NOT READY.
 Povel sa neuloží na neskôr -- po splnení podmienok treba RUN stlačiť
 znova. STOP ide vždy. Chýbajúca teplota, hodnota $-999$ alebo výpadok
-CK-3083 podmienku nespĺňa. Park ventilu na 50\,\% bežné RUN
+CK-3083 podmienku nespĺňa. Park ventilu na \texttt{park\_percent} bežné RUN
 \textbf{neblokuje}; stop od ventilu je až pri
-\texttt{closed\_stop\_percent} (0\,\%).
+\texttt{closed\_stop\_percent}.
 
 \subsection{Servisný beh}
 
 Servis: tlačidlo \textbf{Service} na Main, heslo
 \texttt{hmi.service\_password} v~\texttt{secrets.yaml} (prázdne = stačí
-Open). Pribudnú karty zariadení, Close service a Ack. Po 30~min bez
-dotyku sa servis zatvorí.
+Open). Pribudnú karty zariadení, Close service a Ack. Po
+\texttt{hmi.service\_idle\_min} bez dotyku sa servis zatvorí.
 
 Tlačidlo má nápis \textbf{RUN in service mode} (aj na karte GD20).
 Tento beh \textbf{obchádza} teplotnú podmienku aj blokovanie od alarmu.
@@ -651,32 +653,40 @@ príčina ešte trvá, najbližší cyklus zastaví podľa bežných pravidiel.
     \toprule
     Kanál & Stop bežiaceho pohonu & Automatická obnova \\
     \midrule
-    \texttt{t\_gen\_in}  & pod 79~\si{\celsius} po 15~s
-      & $\ge$ 81~\si{\celsius} (so \texttt{hold\_s}) \\
-    \texttt{t\_cond\_in} & nad 29~\si{\celsius} (alebo 31~\si{\celsius}
-      pri stabilnom INVT) po 15~s
-      & pod 27~\si{\celsius} \\
-    \texttt{t\_evap\_in} & pod 17~\si{\celsius} po 15~s
-      & nad 19~\si{\celsius} (po evaporátorovom STOPe) \\
+    \texttt{t\_gen\_in}  & pod \texttt{ready\_min}$-$\texttt{ready\_hyst}
+      po \texttt{stop\_hold\_s}
+      & $\ge$ \texttt{ready\_min}$+$\texttt{ready\_hyst}
+      (so \texttt{hold\_s}) \\
+    \texttt{t\_cond\_in} & nad \texttt{ready\_max}$+$\texttt{ready\_hyst}
+      (alebo \texttt{ready\_max\_stable}$+$\texttt{ready\_hyst}
+      pri stabilnom INVT) po \texttt{stop\_hold\_s}
+      & pod \texttt{ready\_max}$-$\texttt{ready\_hyst} \\
+    \texttt{t\_evap\_in} & pod \texttt{ready\_min}$-$\texttt{ready\_hyst}
+      po \texttt{stop\_hold\_s}
+      & nad \texttt{ready\_min}$+$\texttt{ready\_hyst}
+      (po evaporátorovom STOPe) \\
     \bottomrule
   \end{tabular}
 \end{table}
 
 Pri stabilnom meniči (online, beží, čerstvá vzorka,
-$\lvert\mathrm{pid\_feedback}-\mathrm{setpoint}\rvert \le 50$~kPa)
-sa horná hrana \texttt{t\_cond\_in} posunie na 31~\si{\celsius}.
+$\lvert\mathrm{pid\_feedback}-\mathrm{setpoint}\rvert \le$
+\texttt{p7\_trim.invt\_tolerance\_kpa})
+sa horná hrana \texttt{t\_cond\_in} posunie na
+\texttt{ready\_max\_stable}$+$\texttt{ready\_hyst}.
 
 Warning je žltý, dole na karte, \textbf{bez Ack}:
 
 \begin{itemize}[leftmargin=*]
-  \item kondenzátor: zmizne pod 27~\si{\celsius}; bez stability meniča
-        ostáva v~pásme 27--29~\si{\celsius}; pri stabilnom INVT warning/STOP
-        až nad 31~\si{\celsius}; pri výpadku vzorky warning kondenzátora
-        zmizne;
-  \item evaporátor: zmizne nad 19~\si{\celsius}; v~pásme 17--19~\si{\celsius}
-        ostáva posledný stav;
-  \item generátor: zmizne, až keď obe štartovacie teploty držia 2~min;
-        výpadok vzorky ho nezmaže.
+  \item kondenzátor: zmizne pod \texttt{ready\_max}$-$\texttt{ready\_hyst};
+        bez stability meniča ostáva medzi hranami; pri stabilnom INVT
+        warning/STOP až nad
+        \texttt{ready\_max\_stable}$+$\texttt{ready\_hyst}; pri výpadku
+        vzorky warning kondenzátora zmizne;
+  \item evaporátor: zmizne nad \texttt{ready\_min}$+$\texttt{ready\_hyst};
+        medzi hranami ostáva posledný stav;
+  \item generátor: zmizne, až keď obe štartovacie teploty držia
+        \texttt{start.hold\_s}; výpadok vzorky ho nezmaže.
 \end{itemize}
 
 \begin{table}[htbp]
@@ -689,17 +699,20 @@ Warning je žltý, dole na karte, \textbf{bez Ack}:
     Warning & Kedy vznikne & Čo systém urobí \\
     \midrule
     \texttt{t\_gen\_in} nízka
-      & pod 79~\si{\celsius} súvisle 15~s
-      & mimo servisu STOP; autoštart po 2~min platných štart. teplôt;
-        v~servise len warning \\
+      & pod \texttt{ready\_min}$-$\texttt{ready\_hyst}
+        súvisle \texttt{stop\_hold\_s}
+      & mimo servisu STOP; autoštart po \texttt{hold\_s} platných
+        štart. teplôt; v~servise len warning \\
     \texttt{t\_evap\_in} nízka
-      & pod 17~\si{\celsius} súvisle 15~s
-      & mimo servisu STOP; autoštart nad 19~\si{\celsius} + ostatné
-        štart. podmienky 2~min; neplatná vzorka autoštart blokuje \\
+      & pod \texttt{ready\_min}$-$\texttt{ready\_hyst}
+        súvisle \texttt{stop\_hold\_s}
+      & mimo servisu STOP; autoštart nad
+        \texttt{ready\_min}$+$\texttt{ready\_hyst} + ostatné
+        štart. podmienky \texttt{hold\_s}; neplatná vzorka autoštart blokuje \\
     \texttt{t\_cond\_in} vysoká
-      & nad 29~\si{\celsius} (resp.\ 31) súvisle 15~s
-      & mimo servisu STOP; obnova keď štart. podmienka 2~min
-        (štart ostáva pod 27~\si{\celsius}) \\
+      & nad stop hranou súvisle \texttt{stop\_hold\_s}
+      & mimo servisu STOP; obnova keď štart. podmienka \texttt{hold\_s}
+        (štart ostáva pod \texttt{ready\_max}$-$\texttt{ready\_hyst}) \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -709,7 +722,7 @@ generátora, horúceho kondenzátora, po kavitácii pri studenom generátore,
 alebo po zatvorení ventilu na 0\,\% (\textbf{čakajúca obnova}, na karte
 \texttt{AUTO START}). Nie vždy, keď teploty sedia. Pri ventile musí
 \texttt{t\_cond\_in} najprv prekročiť vypínaciu hranicu a až potom znova
-splniť štart. Parkovanie na 50\,\% štart nespustí a ani ho neblokuje.
+splniť štart. Parkovanie na \texttt{park\_percent} štart nespustí a ani ho neblokuje.
 Ručný STOP, S4 a porucha meniča obnovu zrušia. Keď menič už stojí bez
 obnovy, warning sa ukáže, ale stroj sa sám nespustí -- treba RUN z~karty.
 
@@ -718,15 +731,16 @@ obnovy, warning sa ukáže, ale stroj sa sám nespustí -- treba RUN z~karty.
 0\,\% = úplne zatvorený, 100\,\% = úplne otvorený.
 Po STOP, poruche meniča alebo výpadku komunikácie
 (\texttt{alarms.comm\_fail\_cycles} cyklov) ide ventil na
-\texttt{valve.park\_percent} (50\,\%), ak má platnú polohu po homingu,
+\texttt{valve.park\_percent}, ak má platnú polohu po homingu,
 je bez alarmu a pohyb je ukončený. Do auto dolaďovania sa vráti, až keď
 menič znova beží a regulácia sedí pri žiadanom tlaku.
 
-Prah \texttt{valve.closed\_stop\_percent} (teraz 0\,\%): počas behu, ak
+Prah \texttt{valve.closed\_stop\_percent}: počas behu, ak
 skutočné otvorenie $\le$ prahu (čerstvá platná poloha), menič dostane
 STOP. Hodnota \texttt{na} tento stop vypne. Žiadaná poloha ani park
-na 50\,\% stop nespúšťajú. Obnova: \texttt{t\_cond\_in} nad 29~\si{\celsius},
-potom spolu s~\texttt{t\_gen\_in} štartovacia podmienka 2~min; nízka
+na \texttt{park\_percent} stop nespúšťajú. Obnova: \texttt{t\_cond\_in} nad
+\texttt{ready\_max}$+$\texttt{ready\_hyst},
+potom spolu s~\texttt{t\_gen\_in} štartovacia podmienka \texttt{hold\_s}; nízka
 alebo chýbajúca \texttt{t\_evap\_in} aj tento štart blokuje.
 Ručný STOP, S4, porucha meniča a kavitácia obnovu zrušia.
 Blokujúci alarm ju len pozdrží (po Ack + odznení príčiny nabehne sám).
@@ -823,7 +837,7 @@ Konštanty sú v~\texttt{iot\_core/alarms/book.py}.
     \texttt{COMM\_LOSS}
       & podľa zariadenia / slave ID
       & ALARM & áno & podľa zariadenia
-      & 3 cykly bez odpovede; text
+      & \texttt{comm\_fail\_cycles} cyklov bez odpovede; text
         \texttt{no reply from \ldots} \\
     \texttt{GD20\_FAULT}
       & \texttt{invt\_gd20} / 100
@@ -845,19 +859,19 @@ Konštanty sú v~\texttt{iot\_core/alarms/book.py}.
       & ALARM pri behu,
         WARNING pri státí
       & áno/nie & áno/nie
-      & prúd i$N$ mimo 3{,}5--21~mA \\
+      & prúd i$N$ mimo \texttt{loop\_low\_ma}--\texttt{loop\_high\_ma} \\
     \texttt{T\_GEN\_LOW}
       & \texttt{ck\_3083es} / 3
       & WARNING & nie & nie
-      & \texttt{t\_gen\_in} pod stop hranou 15~s \\
+      & \texttt{t\_gen\_in} pod stop hranou \texttt{stop\_hold\_s} \\
     \texttt{T\_COND\_HIGH}
       & \texttt{ck\_3083es} / 6
       & WARNING & nie & nie
-      & \texttt{t\_cond\_in} nad stop hranou 15~s \\
+      & \texttt{t\_cond\_in} nad stop hranou \texttt{stop\_hold\_s} \\
     \texttt{T\_EVAP\_LOW}
       & \texttt{ck\_3083es} / 1
       & WARNING & nie & nie
-      & \texttt{t\_evap\_in} pod stop hranou 15~s \\
+      & \texttt{t\_evap\_in} pod stop hranou \texttt{stop\_hold\_s} \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -884,9 +898,9 @@ Príklady textov \texttt{message}:
 \begin{itemize}[leftmargin=*]
   \item \texttt{no reply from invt\_gd20}
   \item \texttt{GD20 fault 37} / \texttt{GD20 status FAULT}
-  \item \texttt{Cavitation: p\_gen\_prim\_from\_frq 251 kPa at 50.0 Hz}
-  \item \texttt{i6 2.10 mA outside 3.5–21}
-  \item \texttt{t\_gen\_in 18.8 °C below 79}
+  \item \texttt{Cavitation: p\_gen\_prim\_from\_frq <kPa> at <Hz>}
+  \item \texttt{i6 <mA> outside loop\_low\_ma–loop\_high\_ma}
+  \item \texttt{t\_gen\_in <°C> below ready\_min - ready\_hyst}
   \item text poruchy ventilu z~EM2RS (napr.\ expected/actual move).
 \end{itemize}
 
@@ -903,23 +917,30 @@ kavitáciu sa nepoužívajú.
 Podmienky červeného alarmu Cavitation (súčasne):
 
 \begin{itemize}[leftmargin=*]
-  \item pohon beží, je online, bez vlastnej poruchy; vzorka $\le$ 15~s stará;
-  \item AI2 už v~tomto behu (alebo v~histórii 3~h) dosiahlo 750~kPa;
-  \item AI2 klesne pod 750~kPa a frekvencia je na strope 45~Hz
-        (krok registra 0{,}01~Hz -- už 44{,}98~Hz sa počíta);
-  \item oboje trvá \SI{10}{\second};
-  \item \texttt{t\_gen\_in} $\ge$ 80~\si{\celsius} (hystereza túto hranicu
-        neposúva; chýbajúca teplota = alarm pre obsluhu).
+  \item pohon beží, je online, bez vlastnej poruchy; vzorka nie je staršia
+        ako \texttt{alarms.cavitation\_max\_age\_s};
+  \item AI2 už v~tomto behu (alebo v~histórii
+        \texttt{alarms.cavitation\_arm\_lookback\_s}) dosiahlo
+        \texttt{cavitation.min\_kpa};
+  \item AI2 klesne pod \texttt{cavitation.min\_kpa} a frekvencia je na
+        \texttt{cavitation.frequency\_limit\_hz}
+        (krok registra 0{,}01~Hz -- už
+        \texttt{frequency\_limit\_hz}$-0{,}02$ sa počíta);
+  \item oboje trvá \texttt{cavitation.confirm\_s};
+  \item \texttt{t\_gen\_in} $\ge$ \texttt{channels.t3.ready\_min}
+        (hystereza túto hranicu neposúva; chýbajúca teplota = alarm
+        pre obsluhu).
 \end{itemize}
 
 Mimo servisu: STOP + bar do Ack a vymiznutia príčiny; potom ručné RUN
 len pri platných teplotách.
 V~servise: alarm a mail zostávajú, pohon beží ďalej.
-Ak je \texttt{t\_gen\_in} pod 80~\si{\celsius}, červený alarm sa
-nevyvolá; mimo servisu sa pohon zastaví a po 2~minútach platného
-štartovacieho okna sa môže sám obnoviť.
+Ak je \texttt{t\_gen\_in} pod \texttt{channels.t3.ready\_min}, červený
+alarm sa nevyvolá; mimo servisu sa pohon zastaví a po \texttt{start.hold\_s}
+platného štartovacieho okna sa môže sám obnoviť.
 
-Rozbeh pod 750~kPa, kým frekvencia strop nedosiahla, alarm nie je.
+Rozbeh pod \texttt{cavitation.min\_kpa}, kým frekvencia strop nedosiahla,
+alarm nie je.
 Po zastavení tlak spadne na dno -- to tiež nie je kavitácia.
 
 \subsection{Ostatné hlásenia (prehľad pre obsluhu)}
@@ -937,7 +958,7 @@ Kódy a inhibit sú v~tab.~\ref{tab:alarm-codes}. Stručne:
     \midrule
     Výpadok komunikácie
       & \texttt{COMM\_LOSS}
-      & 3 cykly bez odpovede ($\approx$ 15~s)
+      & \texttt{comm\_fail\_cycles} cyklov bez odpovede
       & ALARM; inhibit len GD20 a slučka \\
     Porucha meniča
       & \texttt{GD20\_FAULT}
@@ -945,7 +966,8 @@ Kódy a inhibit sú v~tab.~\ref{tab:alarm-codes}. Stručne:
       & ALARM + inhibit; Ack po vymiznutí \\
     Slučky i6--i8
       & \texttt{LOOP\_RANGE}
-      & mimo 3{,}5--21~mA, vek $\le$ 10~s
+      & mimo \texttt{loop\_low\_ma}--\texttt{loop\_high\_ma},
+        vek $\le$ \texttt{loop\_max\_age\_s}
       & pri behu ALARM+inhibit; pri státí WARNING \\
     Porucha EM2RS
       & \texttt{EM2RS\_FAULT}
@@ -982,8 +1004,7 @@ Táto kapitola je operátorský manuál k~webovému HMI. Dashboard
 (\texttt{app.py}, FastAPI + uvicorn) počúva na porte~8000.
 Na kiosku beží Chromium v~režime celej obrazovky
 (\texttt{start\_kiosk.sh}); vzdialene: \texttt{http://<pi>:8000}.
-Obnovovanie kariet je typicky \SI{2}{\second}
-(\texttt{hmi.refresh\_ms}).
+Obnovovanie kariet je \texttt{hmi.refresh\_ms}.
 
 Obrázky sú screenshoty z~bežiaceho systému (adresár
 \texttt{docs/latex/figures/hmi-*.png}). Vzhľad závisí od aktuálnych
@@ -1000,7 +1021,7 @@ meraní a alarmov.
         pribudnú karty Temp, Loop, INVT~GD20, Step-Driver, Setup-Agent
         a tlačidlo \textbf{Close service}. Assistant z~menu zmizne. Heslo je v~\texttt{secrets.yaml}
         (\texttt{hmi.service\_password}). Po nečinnosti
-        (\texttt{service\_idle\_min}, predvolene 30~min) sa servis sám
+        (\texttt{service\_idle\_min}) sa servis sám
         ukončí a HMI sa vráti na Main.
 \end{description}
 
@@ -1117,8 +1138,9 @@ a setpoint tlaku p7 (trim).
   \item Tabuľka: Mode, Requested/Actual, Homing, Phase a položka \textbf{INVT}.
   \item \textbf{INVT} hovorí, či menič drží tlak v pásme pre Auto trim ventilu.
         \texttt{stable} je zelené, keď je menič online, beží, vzorka nie je
-        staršia ako 10~s a
-        $|\mathrm{pid\_feedback}-\mathrm{setpoint}| \le 50$~kPa.
+        staršia ako \texttt{stability.max\_age\_s} a
+        $|\mathrm{pid\_feedback}-\mathrm{setpoint}| \le$
+        \texttt{invt\_tolerance\_kpa}.
         Číslo v zátvorke je feedback mínus setpoint.
         Kladné znamená tlak nad žiadanou hodnotou, záporné pod ňou.
         \texttt{no} je červené, keď pásmo neplatí.
@@ -1127,7 +1149,7 @@ a setpoint tlaku p7 (trim).
 \end{itemize}
 
 Pripomienka: 0\,\% = zatvorený, 100\,\% = otvorený. Po STOP, poruche alebo
-výpadku komunikácie ide ventil do park polohy (typicky 50\,\%), ak má platnú
+výpadku komunikácie ide ventil do \texttt{park\_percent}, ak má platnú
 polohu, je bez alarmu a pohyb je ukončený.
 
 \subsection{Graph -- história a LIVE}
@@ -1246,8 +1268,9 @@ baud a riadky s~heslom. Karta Assistant tieto nástroje nemá.
 \subsection{Čo Setup-Agent môže upravovať}
 \label{sec:setup-keys}
 
-Každý povolený kľúč má typ, \enquote{rozumný} (soft) a tvrdý (hard) rozsah.
-Hodnota mimo soft vyžaduje druhé potvrdenie; mimo hard sa zamietne.
+Každý povolený kľúč má typ, mäkký (soft) a tvrdý (hard) rozsah
+v~\texttt{iot\_core/setup/keys.py}. Hodnota mimo soft vyžaduje druhé
+potvrdenie; mimo hard sa zamietne. Čísla rozsahov sú len tam.
 Zmeny v~\texttt{emails.yaml} platia hneď; všetky ostatné vyžadujú
 reštart služieb (tlačidlo Restart na karte, len keď GD20 stojí).
 
@@ -1259,20 +1282,20 @@ reštart služieb (tlačidlo Restart na karte, len keď GD20 stojí).
   \caption{Setup-Agent -- teploty a hold časy}
   \label{tab:setup-temp}
   \small
-  \begin{tabular}{@{}lllp{4.4cm}@{}}
+  \begin{tabular}{@{}lp{8.2cm}@{}}
     \toprule
-    Kľúč & Soft & Hard & Význam \\
+    Kľúč & Význam \\
     \midrule
-    \texttt{start.hold\_s} & 30--600~s & 5--3600~s & trvanie štartovacieho okna / obnovy \\
-    \texttt{start.stop\_hold\_s} & 5--120~s & 1--3600~s & trvanie stop hrany (musí byť $<$ hold\_s) \\
-    \texttt{channels.t3.ready\_min} & 60--110~\si{\celsius} & 0--150~\si{\celsius} & stred \texttt{t\_gen\_in} \\
-    \texttt{channels.t3.ready\_hyst} & 0--10~K & 0--30~K & hystereza generátora \\
-    \texttt{channels.t6.ready\_max} & 15--40~\si{\celsius} & 0--100~\si{\celsius} & stred \texttt{t\_cond\_in} \\
-    \texttt{channels.t6.ready\_max\_stable} & 15--40~\si{\celsius} & 0--100~\si{\celsius} & stred pri stabilnom INVT
+    \texttt{start.hold\_s} & trvanie štartovacieho okna / obnovy \\
+    \texttt{start.stop\_hold\_s} & trvanie stop hrany (musí byť $<$ hold\_s) \\
+    \texttt{channels.t3.ready\_min} & stred \texttt{t\_gen\_in} \\
+    \texttt{channels.t3.ready\_hyst} & hystereza generátora \\
+    \texttt{channels.t6.ready\_max} & stred \texttt{t\_cond\_in} \\
+    \texttt{channels.t6.ready\_max\_stable} & stred pri stabilnom INVT
       (musí byť $>$ \texttt{ready\_max}) \\
-    \texttt{channels.t6.ready\_hyst} & 0--10~K & 0--30~K & hystereza kondenzátora \\
-    \texttt{channels.t1.ready\_min} & 5--35~\si{\celsius} & $-$20--60~\si{\celsius} & stred \texttt{t\_evap\_in} \\
-    \texttt{channels.t1.ready\_hyst} & 0--10~K & 0--30~K & hystereza evaporátora \\
+    \texttt{channels.t6.ready\_hyst} & hystereza kondenzátora \\
+    \texttt{channels.t1.ready\_min} & stred \texttt{t\_evap\_in} \\
+    \texttt{channels.t1.ready\_hyst} & hystereza evaporátora \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -1284,17 +1307,17 @@ reštart služieb (tlačidlo Restart na karte, len keď GD20 stojí).
   \caption{Setup-Agent -- kavitácia a rampy meniča}
   \label{tab:setup-cav}
   \small
-  \begin{tabular}{@{}lllp{4.4cm}@{}}
+  \begin{tabular}{@{}lp{8.2cm}@{}}
     \toprule
-    Kľúč & Soft & Hard & Význam \\
+    Kľúč & Význam \\
     \midrule
-    \texttt{cavitation.enabled} & áno/nie & áno/nie & zapnutie sledovania kavitácie;
+    \texttt{cavitation.enabled} & zapnutie sledovania kavitácie;
       po vypnutí aktívny alarm uvoľní Ack \\
-    \texttt{cavitation.min\_kpa} & 200--1400~kPa & 0--1500~kPa & prah AI2 \\
-    \texttt{cavitation.confirm\_s} & 5--120~s & 1--3600~s & potvrdenie podmienky \\
-    \texttt{cavitation.frequency\_limit\_hz} & 20--50~Hz & 1--100~Hz & frekvenčný strop \\
-    \texttt{drive.acceleration\_s} & 1--60~s & 0--3600~s & rozbeh P00.11, krok 0,1~s \\
-    \texttt{drive.deceleration\_s} & 1--60~s & 0--3600~s & dobeh P00.12, krok 0,1~s \\
+    \texttt{cavitation.min\_kpa} & prah AI2 \\
+    \texttt{cavitation.confirm\_s} & potvrdenie podmienky \\
+    \texttt{cavitation.frequency\_limit\_hz} & frekvenčný strop \\
+    \texttt{drive.acceleration\_s} & rozbeh P00.11, krok 0,1~s \\
+    \texttt{drive.deceleration\_s} & dobeh P00.12, krok 0,1~s \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -1306,20 +1329,20 @@ reštart služieb (tlačidlo Restart na karte, len keď GD20 stojí).
   \caption{Setup-Agent -- alarmy a idle servisu}
   \label{tab:setup-alarms}
   \small
-  \begin{tabular}{@{}lllp{4.0cm}@{}}
+  \begin{tabular}{@{}lp{8.2cm}@{}}
     \toprule
-    Kľúč & Soft & Hard & Význam \\
+    Kľúč & Význam \\
     \midrule
-    \texttt{alarms.loop\_low\_ma} & 0--4~mA & 0--4~mA & dolná medza slučky \\
-    \texttt{alarms.loop\_high\_ma} & 15--25~mA & 15--25~mA & horná medza (musí byť $>$ low) \\
-    \texttt{alarms.loop\_max\_age\_s} & 5--60~s & 1--600~s & max.\ vek vzorky slučky \\
-    \texttt{alarms.ready\_max\_age\_s} & 5--60~s & 1--600~s & vek teploty / polohy ventilu \\
-    \texttt{alarms.ready\_max\_gap\_s} & 5--60~s & 1--600~s & medzera medzi vzorkami pri hold \\
-    \texttt{alarms.cavitation\_max\_age\_s} & 5--60~s & 1--600~s & vek vzorky meniča pri kavitácii \\
-    \texttt{alarms.cavitation\_arm\_lookback\_s} & 600--86400~s & 60--604800~s & história AI2 pre \enquote{arm} \\
-    \texttt{alarms.comm\_fail\_cycles} & 2--10 & 1--100 & cykly bez odpovede $\rightarrow$ alarm;
+    \texttt{alarms.loop\_low\_ma} & dolná medza slučky \\
+    \texttt{alarms.loop\_high\_ma} & horná medza (musí byť $>$ low) \\
+    \texttt{alarms.loop\_max\_age\_s} & max.\ vek vzorky slučky \\
+    \texttt{alarms.ready\_max\_age\_s} & vek teploty / polohy ventilu \\
+    \texttt{alarms.ready\_max\_gap\_s} & medzera medzi vzorkami pri hold \\
+    \texttt{alarms.cavitation\_max\_age\_s} & vek vzorky meniča pri kavitácii \\
+    \texttt{alarms.cavitation\_arm\_lookback\_s} & história AI2 pre \enquote{arm} \\
+    \texttt{alarms.comm\_fail\_cycles} & cykly bez odpovede $\rightarrow$ alarm;
       zároveň čas, po ktorom ventil zaparkuje pri výpadku meniča \\
-    \texttt{hmi.service\_idle\_min} & 5--240~min & 1--1440~min & timeout servisnej relácie \\
+    \texttt{hmi.service\_idle\_min} & timeout servisnej relácie \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -1331,12 +1354,12 @@ reštart služieb (tlačidlo Restart na karte, len keď GD20 stojí).
   \caption{Setup-Agent -- ventil}
   \label{tab:setup-valve}
   \small
-  \begin{tabular}{@{}lllp{4.4cm}@{}}
+  \begin{tabular}{@{}lp{8.2cm}@{}}
     \toprule
-    Kľúč & Soft & Hard & Význam \\
+    Kľúč & Význam \\
     \midrule
-    \texttt{valve.park\_percent} & 0--100\,\% & 0--100\,\% & poloha po STOP / poruche / výpadku meniča \\
-    \texttt{valve.closed\_stop\_percent} & 0--10\,\% alebo \texttt{na} & 0--100\,\%
+    \texttt{valve.park\_percent} & poloha po STOP / poruche / výpadku meniča \\
+    \texttt{valve.closed\_stop\_percent}
       & automatický STOP pri zatvorení; \texttt{na} vypne túto medzu \\
     \bottomrule
   \end{tabular}
@@ -1680,8 +1703,8 @@ Kanál s~\texttt{name: NA} nie je zapojený.
 \end{table}
 
 Aktívne senzory: p4/i4 condenser\_flow, p5/i5 evaporator\_flow,
-p6/i6 p\_gen\_prim (0--1500~kPa), p7/i7 p\_evap\_prim (0--220~kPa),
-p8/i8 p\_cond\_prim (0--400~kPa). p1--p3 sú zástupné.
+p6/i6 p\_gen\_prim, p7/i7 p\_evap\_prim, p8/i8 p\_cond\_prim.
+Rozsah je \texttt{conversion} \texttt{a} a \texttt{b}. p1--p3 sú zástupné.
 
 \subsection{\texttt{devices/invt\_gd20.yaml} (INVT GD20)}
 
