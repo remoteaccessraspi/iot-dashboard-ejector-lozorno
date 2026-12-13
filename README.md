@@ -35,7 +35,14 @@ and dashboard start. `iot-master` polls the bus and writes to the RAM MariaDB
 on port 3307. `iot-dashboard` serves the HMI on port 8000 and reads the same
 instance. `iot-db-archive` copies new history to the SD MariaDB on port 3306.
 `iot-kiosk-watchdog` restarts a dead master, a silent dashboard, or a lost
-kiosk session. `sudo ./scripts/install_mariadb_hot.sh` installs the RAM
+kiosk session. The Pi cannot see a Tailscale-only outage of its own address,
+so `scripts/hmi-external-watch.sh` (Linux/macOS) or
+`scripts/hmi-external-watch.ps1` (Windows) is meant to run on another machine
+in the tailnet: it checks the HMI URL and `/api/latest`, then restarts
+`iot-dashboard` over SSH after repeated failures. That needs key-based SSH and
+the same sudoers rule for `systemctl restart iot-dashboard`. Cron or Task
+Scheduler every minute is enough; the script itself is not a systemd unit on
+the Pi. `sudo ./scripts/install_mariadb_hot.sh` installs the RAM
 instance; it is separate from `install_services.sh`. Run it first: master,
 dashboard and `iot-db-warm` require `mariadb-hot`, so `install_services.sh`
 stops with a message on a Pi without it. `install_services.sh` does not install

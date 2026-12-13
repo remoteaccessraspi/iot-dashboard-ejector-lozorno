@@ -31,7 +31,7 @@ MUTED = Color(0.28, 0.31, 0.34)
 LINE = Color(0.78, 0.80, 0.82)
 ROW = Color(0.95, 0.96, 0.96)
 OUT = Path(__file__).with_suffix(".pdf")
-DATE = "15. november 2026"
+DATE = "13. december 2026"
 
 
 def P(text, style):
@@ -135,6 +135,8 @@ def build():
         Spacer(1, 2),
         P("Kým to neplatí, bežné tlačidlo RUN je sivé a vypnuté. Na úvodnej karte je NOT READY. Povel sa neuloží na neskôr: keď teploty podmienku splnia, RUN treba stlačiť znova. STOP ide vždy. Park ventilu na valve.park_percent bežné RUN neblokuje; stop od ventilu je až pri valve.closed_stop_percent. Automatický štart nie je „teploty sedia → menič sa sám zapne“; ide len po čakajúcej obnove (na karte AUTO START). Keď je vzorka meniča stará alebo offline, pilulky ukazujú UNKNOWN (nie STOP / NO FAULT) a tlačidlo na Main ostáva STOP, aby sa dal zaradiť stop. RUN ponúkne až čerstvá vzorka so stojacim meničom. Servisný beh tieto teploty obchádza.", s["body"]),
         P("Chýbajúca teplota, hodnota −999 alebo výpadok modulu CK-3083 podmienku nespĺňa.", s["body"]),
+        P("HMI – spoločné", s["h2"]),
+        P("Vpravo v navigácii je zelený nápis Alt+F4 ends the connection. Na vzdialenom prehliadači (nie na kiosku) tým ukončíte spojenie so stránkou HMI. Platí na všetkých kartách.", s["body"]),
         P("Servisný beh", s["h2"]),
         P("Servis sa otvára na úvodnej karte tlačidlom Service. Heslo je v secrets.yaml, kľúč hmi.service_password. Prázdne heslo znamená, že stačí Open. V menu pribudnú karty zariadení a Close service. Ack na červenej lište je len v servise. Po hmi.service_idle_min bez dotyku sa servis sám zatvorí a obraz sa vráti na hlavnú kartu.", s["body"]),
         P("Kým je servis otvorený, tlačidlo štartu má nápis RUN in service mode. Rovnaký povel je na karte meniča. Tento beh obchádza teplotnú podmienku aj blokovanie od alarmu. Externý stop S4 ostáva: rozopnutý spínač menič nespustí.", s["body"]),

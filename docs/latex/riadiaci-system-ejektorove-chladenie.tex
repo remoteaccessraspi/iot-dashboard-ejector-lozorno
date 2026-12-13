@@ -1029,6 +1029,9 @@ meraní a alarmov.
 
 \begin{itemize}[leftmargin=*]
   \item \textbf{Navigácia} -- odkazy na karty; aktívna má podčiarknutie.
+  \item \textbf{Poznámka vpravo v~navigácii} (zelený rámik) -- text
+        \texttt{Alt+F4 ends the connection}. Na vzdialenom prehliadači
+        (nie na kiosku) tým ukončíte spojenie so stránkou HMI.
   \item \textbf{Alarmový pruh} (červený) -- aktívne ALARM; v~servise
         tlačidlo \textbf{Ack}.
   \item \textbf{Varovania} (žltý pruh dole na karte) -- Warning, bez Ack.
@@ -1430,6 +1433,16 @@ Služba \texttt{iot-kiosk-watchdog} periodicky kontroluje:
 
 Cieľom je, aby po výpadku procesu alebo zaseknutí kiosku systém sám
 obnovil operátorské rozhranie bez zásahu na mieste.
+
+Pi vlastnú Tailscale adresu overí lokálne, preto výpadok HMI
+\textit{zvonka} siete (cez Tailscale) týmto watchdogom nespozná.
+Na to slúži voliteľný skript \texttt{scripts/hmi-external-watch.sh}
+(Linux/macOS) alebo \texttt{scripts/hmi-external-watch.ps1} (Windows)
+na inom počítači v~tailnete: periodicky overí stránku a
+\texttt{/api/latest} a pri opakovanom zlyhaní cez SSH reštartuje
+\texttt{iot-dashboard}. Predpokladá SSH kľúč bez hesla a sudoers
+pravidlo na \texttt{systemctl restart iot-dashboard}
+(súbor \texttt{systemd/sudoers-iot-ejector}).
 
 %==============================================================================
 \section{Štruktúra softvéru}

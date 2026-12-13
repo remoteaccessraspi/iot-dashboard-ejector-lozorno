@@ -883,6 +883,42 @@ class GraphQueryTests(unittest.TestCase):
         self.assertEqual(getattr(caught.exception, "status_code", None), 400)
         connect.assert_not_called()
 
+    def test_stats_keep_the_sample_the_graph_drops(self):
+
+        rows = []
+
+        for index in range(2000):
+            rows.append({"t3": -999 if index == 10 else 16.0, "t1": 10.0})
+
+        rows[21]["t3"] = 15.7
+        rows[22]["t3"] = 16.4
+        stats = {item["column"]: item for item in dashboard._stats_from_rows(rows)}
+        drawn = dashboard._downsample_rows(rows)
+
+        self.assertEqual(stats["t3"]["n"], 1999)
+        self.assertEqual(stats["t3"]["min"], 15.7)
+        self.assertEqual(stats["t3"]["max"], 16.4)
+        self.assertEqual(stats["t3"]["n_below_81"], 1999)
+        self.assertNotIn(15.7, [row["t3"] for row in drawn])
+
+    def test_week_history_does_not_load_the_graph(self):
+
+        archive = {
+            "requested": {"window_hours": 168, "channels": []},
+            "1h": {"window_hours": 1, "channels": []},
+            "24h": {"window_hours": 24, "channels": []},
+            "7d": {"window_hours": 168, "channels": []},
+        }
+
+        with patch.object(dashboard, "_archive_temperature_stats", return_value=archive):
+            with patch.object(dashboard, "db_connect") as connect:
+                payload = dashboard.api_history(168)
+
+        connect.assert_not_called()
+        self.assertEqual(payload["series"], "omitted")
+        self.assertEqual(payload["stats_7d"]["window_hours"], 168)
+        self.assertEqual(payload["time"], [])
+
 
 class GraphScaleTests(unittest.TestCase):
 
@@ -907,6 +943,15 @@ class GraphScaleTests(unittest.TestCase):
 
         self.assertNotIn('fillText("kPa"', draw)
         self.assertIn("pressAxisTitle()", draw)
+        self.assertIn('drawTitle(chart.scales.yFlow, "l/s")', draw)
+
+    def test_flow_uses_its_own_axis(self):
+
+        text = (Path(dashboard.BASE_DIR) / "static/js/graph.js").read_text(encoding="utf-8")
+
+        self.assertIn('includes("l/s")', text)
+        self.assertIn('return "yFlow"', text)
+        self.assertIn("yAxisID: axisId", text)
 
 
 class GraphWindowTests(unittest.TestCase):

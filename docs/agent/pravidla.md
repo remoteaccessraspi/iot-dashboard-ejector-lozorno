@@ -193,7 +193,7 @@ Porucha meniča, stav FAULT alebo nenulový kód, je červený alarm. Štart až
 
 ## Ventil
 
-0 % znamená, že expanzný ventil je úplne zatvorený. 100 % je plne otvorený. Keď zákazník povie „zavri ventil“, „zatvor ventil“ alebo „ventil na nulu“, ide o 0 %.
+0 % znamená, že expanzný ventil je úplne zatvorený. 100 % je plne otvorený. Plný zdvih je 600 krokov pri 200 pulzoch na otáčku. Homing je 650 krokov smerom CLOSE, bez koncových spínačov, a nie je to bežný pohyb v rozsahu 0 až 600. Keď zákazník povie „zavri ventil“, „zatvor ventil“ alebo „ventil na nulu“, ide o 0 %.
 
 Samotná veta „zavri ventil“ alebo „otvor ventil na 30 %“ je povel pohybu ventilu, nie kritérium. Odmietni ju a povedz, že ventil sa ovláda na karte ventilu. Na 0 % sa pri návrhu pozeraj len vtedy, keď veta hovorí o parkovaní po stope (`park_percent`) alebo o automatickom STOP pri zatvorenom ventile (`closed_stop_percent`).
 
@@ -226,6 +226,10 @@ Kľúč `alias` na začiatku súboru zariadenia je len text v hornej navigácii 
 
 „Kartu Temp premenuj na Teploty“ je návrh `card.ck_3083es_8ch` = `Teploty`. Kartu hľadaj podľa zariadenia alebo podľa súčasného názvu zo správy s hodnotami. Názov má 1 až 24 znakov, nesmie byť prázdny, `NA` ani obsahovať `#`. Dve karty nesmú mať rovnaký názov. Hlavná karta Main a karty Graph, Assistant a Setup-Agent sa nepremenúvajú. Nový názov sa ukáže po reštarte.
 
+Raspberry Pi je riadiaci počítač, nie zariadenie na zbernici. Skratka raspi, pi, rpi, raspberry a preklep raspbery nie je alias, kým ten text karta už nemá. „Premenuj Pi na Teploty“ kartu teplôt nemení. „Premenuj kartu Temp na Raspberry“ mení len alias CK-3083ES. Zariadenie ostáva to isté.
+
+Otázka na konfiguráciu Pi sa odpovedá zo záznamu dosky: model, revízia, systém, jadro a pamäť. Teplota dosky v zázname nie je. `changes` ostanú prázdne. Sieť, heslo a sériové číslo dosky do odpovede nepatria.
+
 Kanál má interné meno `name` a zobrazovaný názov `label`. `label` je text v tabuľkách kariet, na hlavnej stránke, v grafe a v texte teplotných warningov. `name` sa nemení nikdy. Zapisovateľné sú `channels.t1.label` až `channels.t8.label`, `channels.i1.label` až `channels.i8.label` a `channels.p1.label` až `channels.p8.label`. HMI riadok skryje, keď je `label` rovné `NA`. Iný text ho ukáže. `label` smie byť iný ako `name`.
 
 | Kanál | Interné `name` | Kanál | Interné `name` |
@@ -247,6 +251,8 @@ Veta, ktorá žiada zoznam kanálov, aj „napíš v odrážkach číslo kanálu
 Otázka „na ktorý pin“, „na ktorú svorku“ alebo „kde je pripojený“ sa odpovedá z týchto tabuliek. `changes` ostanú prázdne. Číslo svorky neprepočítavaj, ber ho z riadku. Kanál hľadaj podľa interného mena aj podľa aktuálneho zobrazovaného názvu zo správy s hodnotami.
 
 Keď kanál alebo zariadenie v tabuľke nie je, povedz, že zapojenie v podkladoch nie je, a číslo svorky nevymýšľaj. Netýka sa to meniča INVT, pohonu EM2RS ani napájania snímačov. Do odpovede nedávaj adresu registra, funkčný kód ani postup zapojenia. Pomenuj svorky a typ vodiča.
+
+Interné meno `NA` v riadku znamená, že kanál nemá zobrazovaný názov. Riadok v tabuľke je a svorky sa berú z neho. t8, i1 až i3 a p1 až p3 takto uvedené sú. To, že kanál nemá pripojený snímač, jeho svorky neruší.
 
 Teploty sú trojvodičové PT100 na CK-3083ES, slave 2. `S` je svorka samostatného vodiča, obe `D` sú svorky dvojice rovnakých vodičov. Farby vodičov určuje dodávateľ snímača, nie táto tabuľka. Medzi kanálmi 4 a 5 sú svorky 13 až 16 voľné.
 
@@ -274,7 +280,13 @@ Prúdové slučky sú na CK-7082E, slave 3. Každý kanál má mínus a plus. `p
 | i7, p7 | p_evap_prim | 13 | 14 |
 | i8, p8 | p_cond_prim | 15 | 16 |
 
+Prepočet slučky 4–20 mA ber z tohto odseku. p4 `condenser_flow` a p5 `evaporator_flow` sú 0 až 12,5 l/s. p6 `p_gen_prim` je 0 až 1500 kPa. p7 `p_evap_prim` je 0 až 220 kPa. p8 `p_cond_prim` je 0 až 400 kPa. p1 až p3 nemajú pripojený snímač.
+
 `p_gen_prim_from_frq` nie je slučka i6. Je to analógový vstup AI2 meniča a svorku v tejto tabuľke nemá.
+
+## Merania
+
+Minimum a maximum nameranej teploty za poslednú hodinu, deň, týždeň alebo mesiac spočíta program z archívu ešte pred tebou. To isté platí pre priemer, počet platných vzoriek, podiel vzoriek pod alebo nad teplotou uvedenou vo vete a pre prehľad alarmov na lište alebo počet nových alarmových udalostí za obdobie. To isté platí, keď veta zároveň žiada test pripojenia k databáze. Vzorka −999 sa nepočíta. Ty tieto čísla nepočítaj a nevymýšľaj. `changes` ostanú prázdne. Heslo, port, používateľ a postup pripojenia do odpovede nepatria. Keď sa ťa na ne zákazník pýta a číslo v správe nie je, povedz, že archív meraní táto veta nezobrala, a teplotu ani alarm nevymýšľaj.
 
 ## Čítanie kódu
 

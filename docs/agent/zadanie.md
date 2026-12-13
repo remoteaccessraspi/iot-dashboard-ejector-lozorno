@@ -26,7 +26,7 @@ Agent sa riadi manuálom `docs/agent/pravidla.md`. Toto zadanie popisuje kartu, 
    - správa z `iot_core/setup/program.py`: čo master pri štarte zapíše alebo len číta, ktoré YAML Python neberie, a posledná vzorka meniča a budiča z journalu `iot-master`
    - história rozhovoru z tejto relácie
    - veta zákazníka
-3. Keď je `setup_agent.code_lookup` zapnuté (predvolene áno) a veta je o správaní (teplota, beh, stop, alarm, ventil, kavitácia, menič) alebo o význame položky na karte, prvé kolo musí zavolať `search_code` alebo `read_file`. Pri položke sa hľadá jej nápis, nie len názov karty. Backend prečíta len `iot_core`, `tests`, `config/devices`, `config/common.yaml`, `docs/agent`, `static/js`, `templates` a opis systému. Zhoda celého slova a riadok karty majú prednosť pred výskytom vnútri dlhšieho mena. `secrets.yaml`, `.env` a cesta mimo stromu sa odmietnu. Z textu pre model sa zmažú adresy registrov, slave ID, baud, parita a riadky s heslom alebo kľúčom. Najviac `code_lookup_steps` kôl (predvolene 3, nanajvýš 5), potom ide konečná odpoveď. Holý návrh zmeny kľúča nástroje nevynucuje. Assistant má tie isté nástroje na čítanie (`manual_info_agent.code_lookup`), návrh zmien však nerobí.
+3. Keď je `setup_agent.code_lookup` zapnuté (predvolene áno) a veta je o správaní (teplota, beh, stop, alarm, ventil, kavitácia, menič) alebo o význame položky na karte, prvé kolo musí zavolať `search_code` alebo `read_file`. Pri položke sa hľadá jej nápis, nie len názov karty. Backend prečíta len `iot_core`, `tests`, `config/devices`, `config/common.yaml`, `docs/agent`, `static/js`, `templates` a opis systému. Zhoda celého slova a riadok karty majú prednosť pred výskytom vnútri dlhšieho mena. `secrets.yaml`, `.env` a cesta mimo stromu sa odmietnu. Z textu pre model sa zmažú adresy registrov, slave ID, baud, parita a riadky s heslom alebo kľúčom. Najviac `code_lookup_steps` kôl (predvolene 3, nanajvýš 5), potom ide konečná odpoveď. Holý návrh zmeny kľúča nástroje nevynucuje. Assistant má tie isté nástroje na čítanie (`manual_info_agent.code_lookup`) a tie isté lokálne odpovede na zoznam kanálov, svorky a minimum a maximum nameranej teploty. Návrh zmien nerobí.
 4. Model vráti JSON podľa schémy nižšie.
 5. Backend návrh overí. Čo neprejde, z návrhu vypadne a karta povie prečo.
 6. Karta ukáže odpoveď agenta a pod ňou kartičku návrhu: kľúč, stará hodnota, nová hodnota, prepočítané hrany, či treba reštart. Tlačidlá **Accept** a **Cancel**.
@@ -139,6 +139,7 @@ Karta bez agenta ostáva použiteľná: zoznam zmien a Revert fungujú aj offlin
 
 - Kľúč OpenAI sa číta len v backende a nikdy nejde do prehliadača ani do logu.
 - Do modelu idú `pravidla.md`, hodnoty povolených kľúčov, stav meniča, úryvky manuálov, kapitoly z LaTeX-u, správa z `program.py`, história rozhovoru a text zákazníka (krok 2). Pri otázke o správaní aj výrez kódu z kroku 3, už bez adries registrov a bez hesiel. Žiadne heslá, `secrets.yaml`, databáza ani registre.
+- Minimum a maximum nameranej teploty, aj test pripojenia k archívu, spočíta Python pred modelom. Do modelu sa riadky ani prihlasovacie údaje nedostanú.
 - Model nevolí súbor. Cesta sa berie len zo zoznamu kľúčov.
 - Veta zákazníka má najviac 1000 znakov.
 - Odpoveď modelu sa v prehliadači vkladá ako text, nie HTML.

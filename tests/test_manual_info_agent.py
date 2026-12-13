@@ -1,3 +1,4 @@
+import datetime
 import json
 import shutil
 import tempfile
@@ -7,6 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from iot_core.manual_info import agent
+from iot_core.setup import agent as setup_agent
 from iot_core.setup.keys import read_values
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,14 +58,78 @@ class ManualInfoAgentTest(unittest.TestCase):
         )
         return result, client
 
-    def test_wiring_table_reaches_the_assistant(self):
+    def test_wiring_reply_matches_setup(self):
 
-        _, client = self._ask({"reply": "x"}, text="na ktoru svorku je t_gen_in")
-        sent = client.sent["messages"][0]["content"]
+        def fail(key, timeout):
+            raise AssertionError("a wiring question does not call the model")
 
-        self.assertIn("| t3 | t_gen_in | 7 | 8 | 9 |", sent)
-        self.assertIn("| i7, p7 | p_evap_prim | 13 | 14 |", sent)
-        self.assertNotIn("Setup-Agent ju nemení", sent)
+        text = "na ktoru svorku je t_gen_in"
+        result = agent.ask(
+            text, [], self.values, False, {}, var_dir=self.var, client_factory=fail,
+        )
+
+        self.assertEqual(result, {"reply": setup_agent.wiring_answer(text, self.values)["reply"]})
+        self.assertIn("svorka 7", result["reply"])
+        self.assertNotIn("proposal", result)
+        self.assertFalse((self.var / "manual-info-usage.json").exists())
+
+    def test_archive_reply_matches_setup(self):
+
+        def fail(key, timeout):
+            raise AssertionError("an archive question does not call the model")
+
+        text = (
+            "test pripojenia k db. zisti aka bola minimalna a maximalna "
+            "teplota za posledny mesiac t_evap_in"
+        )
+        sample = {
+            "hours": 24 * 30,
+            "edges": {
+                "t1": {
+                    "min": {"value": 14.8, "ts": datetime.datetime(2026, 12, 6, 4, 41, 3)},
+                    "max": {"value": 20.4, "ts": datetime.datetime(2026, 11, 7, 11, 23)},
+                }
+            },
+        }
+
+        def read(spec):
+            return sample
+
+        with patch.object(setup_agent, "_read_measurement", read):
+            result = agent.ask(
+                text, [], self.values, False, {}, var_dir=self.var, client_factory=fail,
+            )
+            expected = setup_agent.measurement_answer(text, self.values, read=read)
+
+        self.assertEqual(result, {"reply": expected["reply"]})
+        self.assertIn("14,8 °C", result["reply"])
+        self.assertIn("20,4 °C", result["reply"])
+        self.assertNotIn("proposal", result)
+        self.assertFalse((self.var / "manual-info-usage.json").exists())
+
+    def test_channel_catalog_matches_setup(self):
+
+        def fail(key, timeout):
+            raise AssertionError("a channel catalog does not call the model")
+
+        text = "napis s v odrazkach cislo kanalu device a jeho alias"
+        result = agent.ask(
+            text, [], self.values, False, {}, var_dir=self.var, client_factory=fail,
+        )
+
+        self.assertEqual(result, {"reply": setup_agent.channel_catalog()})
+        self.assertNotIn("proposal", result)
+
+    def test_a_rename_stays_with_the_model_and_has_no_proposal(self):
+
+        result, client = self._ask(
+            {"reply": "Zmenu robí karta Setup-Agent v servise.", "changes": [{"key": "channels.t1.label", "new": "x"}]},
+            text="premenuj t_evap_in na t-evap_in",
+        )
+
+        self.assertEqual(result, {"reply": "Zmenu robí karta Setup-Agent v servise."})
+        self.assertIsNotNone(client.sent)
+        self.assertNotIn("changes", result)
 
     def test_reply_only_no_proposal_fields(self):
 
@@ -81,6 +147,7 @@ class ManualInfoAgentTest(unittest.TestCase):
         self.assertIn("Manuál agenta Assistant", client.sent["messages"][0]["content"])
         self.assertIn("Nič z nich sa cez túto kartu nemení", client.sent["messages"][1]["content"])
         self.assertIn("bez kruhu", client.sent["messages"][0]["content"])
+        self.assertNotIn("Setup-Agent ju nemení", client.sent["messages"][0]["content"])
 
     def test_code_lookup_is_off_when_disabled(self):
 
@@ -162,6 +229,105 @@ class ManualInfoAgentTest(unittest.TestCase):
         summary = agent.usage_summary({}, var_dir=self.var)
 
         self.assertEqual(summary, {"questions_today": 1, "daily_limit": 100})
+
+    def test_pi_abbreviation_does_not_rename_a_card(self):
+
+        def fail(key, timeout):
+            raise AssertionError("a card name does not call the model")
+
+        renamed = agent.ask(
+            "Premenuj kartu Temp na Raspberry",
+            [],
+            self.values,
+            False,
+            {},
+            var_dir=self.var,
+            client_factory=fail,
+        )
+        missed = agent.ask(
+            "Premenuj Pi na Teploty",
+            [],
+            self.values,
+            False,
+            {},
+            var_dir=self.var,
+            client_factory=fail,
+        )
+        menu = agent.ask(
+            "Premenuj kartu Main na raspi",
+            [],
+            self.values,
+            False,
+            {},
+            var_dir=self.var,
+            client_factory=fail,
+        )
+
+        self.assertNotIn("proposal", renamed)
+        self.assertNotIn("Navrhujem", renamed["reply"])
+        self.assertIn("Setup-Agent", renamed["reply"])
+        self.assertIn("CK-3083ES", renamed["reply"])
+        self.assertIn("nie je karta", missed["reply"])
+        self.assertIn("Main", menu["reply"])
+        self.assertNotIn("vykonáva", menu["reply"])
+        channel = agent.ask(
+            "Premenuj t_gen_in na pi",
+            [],
+            self.values,
+            False,
+            {},
+            var_dir=self.var,
+            client_factory=fail,
+        )
+        self.assertIn("t3", channel["reply"])
+        self.assertIn("t_gen_in ostáva", channel["reply"])
+        self.assertNotIn("Navrhujem", channel["reply"])
+        with patch.object(setup_agent, "_read_pi_record", return_value={
+            "model": "Raspberry Pi 4 Model B Rev 1.5",
+            "revision": "c03115",
+            "os": "Debian GNU/Linux 13 (trixie)",
+            "kernel": "6.18.34+rpt-rpi-v8",
+            "mem_mb": 3795,
+        }):
+            board = agent.ask(
+                "aka je konfiguracia pi",
+                [],
+                self.values,
+                False,
+                {},
+                var_dir=self.var,
+                client_factory=fail,
+            )
+        self.assertEqual(set(board), {"reply"})
+        self.assertIn("3795 MB", board["reply"])
+        sentence = "Su labely priradene senzorom spravne?"
+        labels = agent.ask(
+            sentence,
+            [],
+            self.values,
+            False,
+            {},
+            var_dir=self.var,
+            client_factory=fail,
+        )
+        self.assertEqual(labels, {"reply": setup_agent.sensor_label_answer(sentence)["reply"]})
+        inventory = "analyzuj hmi karty, co obsahuju"
+        cards = agent.ask(
+            inventory,
+            [],
+            self.values,
+            False,
+            {},
+            var_dir=self.var,
+            client_factory=fail,
+        )
+        self.assertEqual(cards, {"reply": setup_agent.hmi_cards_answer(inventory, self.values)["reply"]})
+        meaning = "Co znamena PID feedback?"
+        item = agent.ask(meaning, [], self.values, False, {}, var_dir=self.var, client_factory=fail)
+        self.assertEqual(item, {"reply": setup_agent.item_meaning_answer(meaning)["reply"]})
+        self.assertIn("iný riadok ako AI2", item["reply"])
+        self.assertNotIn("Navrhujem", board["reply"])
+        self.assertFalse((self.var / "manual-info-usage.json").exists())
 
     def test_disabled_agent(self):
 

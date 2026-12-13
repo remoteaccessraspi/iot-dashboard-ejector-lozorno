@@ -8,6 +8,7 @@ from iot_core.core.config import load_openai_secrets
 from iot_core.setup import code_lookup
 from iot_core.setup.keys import KEYS, ROOT
 from iot_core.setup.manuals import excerpts as manual_excerpts, wiring_section
+from iot_core.setup.manual_pdf import excerpts as pdf_excerpts
 from iot_core.setup.program import program_sheet
 from iot_core.setup.system_doc import excerpts as system_excerpts
 
@@ -80,7 +81,14 @@ def _state_message(values, drive):
     ]
 
     for key, item in KEYS.items():
-        lines.append(f"- {key} = {json.dumps(values[key], ensure_ascii=False)} ({item.label}; {item.file})")
+        span = ""
+        if item.soft:
+            span += f"; mäkký rozsah {item.soft[0]} až {item.soft[1]}"
+        if item.hard:
+            span += f"; tvrdý rozsah {item.hard[0]} až {item.hard[1]}"
+        lines.append(
+            f"- {key} = {json.dumps(values[key], ensure_ascii=False)} ({item.label}; {item.file}{span})"
+        )
 
     lines.append("")
     lines.append({True: "Menič práve beží.", False: "Menič práve stojí."}.get(drive, "Stav meniča nie je známy."))
@@ -103,6 +111,11 @@ def build_messages(text, history, values, drive):
 
     if manuals:
         messages.append({"role": "system", "content": manuals})
+
+    pdf = pdf_excerpts(text)
+
+    if pdf:
+        messages.append({"role": "system", "content": pdf})
 
     system = system_excerpts(text)
 
@@ -365,6 +378,26 @@ def _call(messages, opts, client_factory):
     raise AgentError("The agent replied unclearly. Try another sentence.")
 
 
+def _label_explanation(renamed):
+
+    from iot_core.setup import agent as setup_agent
+
+    proposal = renamed.get("proposal") or {}
+    changes = proposal.get("changes") or []
+
+    if not changes:
+        return renamed["reply"]
+
+    change = changes[0]
+    channel = change["key"].split(".")[1]
+    internal = setup_agent.CHANNEL_LABELS[channel][1]
+
+    return (
+        f"Zmenu zobrazovaného názvu kanála {channel} z {change['old']} na {change['new']} "
+        f"robí karta Setup-Agent v servisnom režime. Interné meno {internal} ostáva."
+    )
+
+
 def ask(text, history, values, drive, cfg, var_dir=None, client_factory=_client):
 
     opts = settings(cfg)
@@ -379,6 +412,26 @@ def ask(text, history, values, drive, cfg, var_dir=None, client_factory=_client)
 
     if len(text) > MAX_TEXT:
         raise AgentError(f"The sentence is longer than {MAX_TEXT} characters.")
+
+    from iot_core.setup import agent as setup_agent
+
+    if setup_agent.is_channel_catalog(text):
+        return {"reply": setup_agent.channel_catalog()}
+
+    renamed = setup_agent.label_change(text, values)
+
+    if renamed:
+        return {"reply": _label_explanation(renamed)}
+
+    cards = setup_agent.card_alias_answer(text, values, propose=False)
+
+    if cards:
+        return {"reply": cards["reply"]}
+
+    explained = setup_agent.explained_answer(text, values)
+
+    if explained:
+        return {"reply": explained["reply"]}
 
     _reserve(var_dir, opts)
     answer = _call(build_messages(text, history, values, drive), opts, client_factory)

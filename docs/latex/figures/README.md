@@ -40,3 +40,5 @@ dashboardu (`http://127.0.0.1:8000`). Manuál HMI ich vkladá priamo.
 
 Servisné karty vyžadujú cookie relácie (`POST /api/hmi/service`).
 Obsah screenshotov sa mení podľa aktuálnych meraní a alarmov.
+Vpravo v navigácii má byť zelený nápis `Alt+F4 ends the connection`;
+pri obnove záberov ho zachyťte.

@@ -199,6 +199,8 @@ function buildSeries(data) {
     let tempMax = -Infinity
     let pressMin = Infinity
     let pressMax = -Infinity
+    let flowMin = Infinity
+    let flowMax = -Infinity
 
     for (const ch of tChannels) {
 
@@ -243,18 +245,24 @@ function buildSeries(data) {
             raw = Array(labels.length - raw.length).fill(null).concat(raw)
 
         let values = avgFilter(raw, 5)
+        const axisId = axisOfChannel(ch)
 
         values.forEach(v => {
             if (v != null && Number.isFinite(v)) {
-                if (v < pressMin) pressMin = v
-                if (v > pressMax) pressMax = v
+                if (axisId === "yFlow") {
+                    if (v < flowMin) flowMin = v
+                    if (v > flowMax) flowMax = v
+                } else {
+                    if (v < pressMin) pressMin = v
+                    if (v > pressMax) pressMax = v
+                }
             }
         })
 
         datasets.push({
             label: channelLabel(ch),
             data: values,
-            yAxisID: "yPress",
+            yAxisID: axisId,
             pointRadius: 0,
             spanGaps: false,
             tension: 0.2
@@ -302,7 +310,8 @@ function buildSeries(data) {
         labels,
         datasets,
         tempScale: autoScale(tempMin, tempMax),
-        pressScale: autoScale(pressMin, pressMax)
+        pressScale: autoScale(pressMin, pressMax),
+        flowScale: autoScale(flowMin, flowMax)
     }
 }
 
@@ -342,20 +351,19 @@ const axisUnits = {
         ctx.font = "bold 18px Arial"
         ctx.textBaseline = "bottom"
 
-        const press = chart.scales.yPress
-        const temp = chart.scales.yTemp
         const line = 22
         const y = area.top - 6 - line
 
-        if (press) {
-            ctx.textAlign = "left"
-            ctx.fillText(pressAxisTitle(), press.left, y)
+        const drawTitle = (scale, text) => {
+            if (!scale || scale.options.display === false) return
+            const onRight = scale.position === "right"
+            ctx.textAlign = onRight ? "right" : "left"
+            ctx.fillText(text, onRight ? scale.right : scale.left, y)
         }
 
-        if (temp) {
-            ctx.textAlign = "right"
-            ctx.fillText("°C", temp.right, y)
-        }
+        drawTitle(chart.scales.yPress, pressAxisTitle())
+        drawTitle(chart.scales.yFlow, "l/s")
+        drawTitle(chart.scales.yTemp, "°C")
 
         ctx.restore()
     }
@@ -383,6 +391,8 @@ function renderChart(series) {
 
     if (chart)
         chart.destroy()
+
+    const place = placeAxes(series)
 
     chart = new Chart(document.getElementById("chart"), {
 
@@ -448,7 +458,9 @@ function renderChart(series) {
                 },
 
                 yPress: {
-                    position: "left",
+                    display: place.yPress.display,
+                    position: place.yPress.position,
+                    weight: place.yPress.weight,
                     min: limitsFor("yPress", series.pressScale).min,
                     max: limitsFor("yPress", series.pressScale).max,
                     ticks: {
@@ -458,11 +470,31 @@ function renderChart(series) {
                     border: {
                         color: "#fff",
                         width: 2
-                    }
+                    },
+                    grid: { drawOnChartArea: place.yPress.grid }
+                },
+
+                yFlow: {
+                    display: place.yFlow.display,
+                    position: place.yFlow.position,
+                    weight: place.yFlow.weight,
+                    min: limitsFor("yFlow", series.flowScale).min,
+                    max: limitsFor("yFlow", series.flowScale).max,
+                    ticks: {
+                        font: { size: 18, weight: "bold" },
+                        color: "#fff"
+                    },
+                    border: {
+                        color: "#fff",
+                        width: 2
+                    },
+                    grid: { drawOnChartArea: place.yFlow.grid }
                 },
 
                 yTemp: {
-                    position: "right",
+                    display: place.yTemp.display,
+                    position: place.yTemp.position,
+                    weight: place.yTemp.weight,
                     min: limitsFor("yTemp", series.tempScale).min,
                     max: limitsFor("yTemp", series.tempScale).max,
                     ticks: {
@@ -473,11 +505,13 @@ function renderChart(series) {
                         color: "#fff",
                         width: 2
                     },
-                    grid: { drawOnChartArea: false }
+                    grid: { drawOnChartArea: place.yTemp.grid }
                 }
             }
         }
     })
+
+    syncAxes(series)
 }
 
 function axisExtent(datasets, axisId) {
@@ -505,7 +539,59 @@ function axisExtent(datasets, axisId) {
     return autoScale(min, max)
 }
 
-const axisMode = { yPress: "auto", yTemp: "auto" }
+const AXIS_IDS = ["yPress", "yFlow", "yTemp"]
+const axisMode = { yPress: "auto", yFlow: "auto", yTemp: "auto" }
+const axisVisible = { yPress: false, yFlow: false, yTemp: false }
+
+function placeAxes(series) {
+
+    const visible = AXIS_IDS.filter(id => seriesUses(series, id))
+    const place = {}
+
+    visible.forEach((id, index) => {
+        const onRight = visible.length > 1 && index > 0
+        place[id] = {
+            display: true,
+            position: onRight ? "right" : "left",
+            weight: onRight ? index : 0,
+            grid: index === 0
+        }
+    })
+
+    for (const id of AXIS_IDS) {
+        if (place[id]) continue
+        place[id] = { display: false, position: "left", weight: 0, grid: false }
+    }
+
+    return place
+}
+
+function seriesUses(series, axisId) {
+
+    return (series.datasets || []).some(ds => ds.yAxisID === axisId)
+}
+
+function syncAxes(series) {
+
+    const place = placeAxes(series)
+
+    for (const id of AXIS_IDS)
+        axisVisible[id] = place[id].display
+
+    paintAxisButtons()
+
+    if (!chart) return
+
+    for (const id of AXIS_IDS) {
+        const scale = chart.options.scales[id]
+        if (!scale) continue
+        scale.display = place[id].display
+        scale.position = place[id].position
+        scale.weight = place[id].weight
+        if (scale.grid)
+            scale.grid.drawOnChartArea = place[id].grid
+    }
+}
 
 function channelFullRange(cb) {
 
@@ -525,7 +611,16 @@ function channelFullRange(cb) {
 
 function axisOfChannel(value) {
 
-    return value.toLowerCase().startsWith("t") ? "yTemp" : "yPress"
+    const key = String(value || "").toLowerCase()
+    if (key.startsWith("t")) return "yTemp"
+
+    const boxes = document.querySelectorAll("input[type=checkbox]")
+    for (const cb of boxes) {
+        if (cb.value.toLowerCase() !== key) continue
+        if (unitName(cb.dataset.unit).toLowerCase().includes("l/s")) return "yFlow"
+    }
+
+    return "yPress"
 }
 
 function fullSpan(axisId) {
@@ -563,6 +658,7 @@ function paintAxisButtons() {
 
     const buttons = [
         ["yPress", "btnScalePress"],
+        ["yFlow", "btnScaleFlow"],
         ["yTemp", "btnScaleTemp"],
     ]
 
@@ -570,6 +666,8 @@ function paintAxisButtons() {
 
         const btn = document.getElementById(id)
         if (!btn) continue
+
+        btn.hidden = !axisVisible[axisId]
 
         const full = axisMode[axisId] === "full"
         btn.classList.toggle("axis-full", full)
@@ -595,21 +693,31 @@ function toggleAxisScale(axisId) {
 
 function applySeriesToChart(series) {
 
-    if (!chart) {
+    const scales = chart && chart.options.scales
+    const missingAxis = AXIS_IDS.some(id => seriesUses(series, id) && !(scales && scales[id]))
+
+    if (!chart || missingAxis) {
         renderChart(series)
         return
     }
 
     chart.data.labels = series.labels
     chart.data.datasets = series.datasets
+    syncAxes(series)
 
-    const tempLimits = limitsFor("yTemp", series.tempScale)
-    const pressLimits = limitsFor("yPress", series.pressScale)
+    const fitted = {
+        yTemp: series.tempScale,
+        yPress: series.pressScale,
+        yFlow: series.flowScale
+    }
 
-    chart.options.scales.yTemp.min = tempLimits.min
-    chart.options.scales.yTemp.max = tempLimits.max
-    chart.options.scales.yPress.min = pressLimits.min
-    chart.options.scales.yPress.max = pressLimits.max
+    for (const id of AXIS_IDS) {
+        const scale = chart.options.scales[id]
+        if (!scale) continue
+        const limits = limitsFor(id, fitted[id])
+        scale.min = limits.min
+        scale.max = limits.max
+    }
 
     chart.update("none")
 }
@@ -733,9 +841,11 @@ document.addEventListener("DOMContentLoaded", () => {
     ensureSelection()
 
     const pressBtn = document.getElementById("btnScalePress")
+    const flowBtn = document.getElementById("btnScaleFlow")
     const tempBtn = document.getElementById("btnScaleTemp")
 
     if (pressBtn) pressBtn.addEventListener("click", () => toggleAxisScale("yPress"))
+    if (flowBtn) flowBtn.addEventListener("click", () => toggleAxisScale("yFlow"))
     if (tempBtn) tempBtn.addEventListener("click", () => toggleAxisScale("yTemp"))
     paintAxisButtons()
 

@@ -157,6 +157,47 @@ relaunch_kiosk() {
     "$KIOSK_SCRIPT"
 }
 
+REFUSED_LOG_READY=0
+
+ensure_refused_log() {
+  local err
+  if (( REFUSED_LOG_READY == 1 )); then
+    return 0
+  fi
+  nft delete table inet hmi >/dev/null 2>&1 || true
+  if ! iptables -N HMIREFUSE >/dev/null 2>&1; then
+    iptables -F HMIREFUSE >/dev/null 2>&1 || true
+  fi
+  if ! err="$(iptables -A HMIREFUSE -m socket --nowildcard -j RETURN 2>&1)"; then
+    log "kernelovy zapis: ${err}"
+    return 1
+  fi
+  if ! err="$(iptables -A HMIREFUSE -m limit --limit 6/minute --limit-burst 6 -j LOG --log-prefix "HMI-REFUSED " --log-level 4 2>&1)"; then
+    log "kernelovy zapis: ${err}"
+    return 1
+  fi
+  local jump
+  while IFS= read -r jump; do
+    [[ -n "$jump" ]] || continue
+    iptables ${jump/-A/-D} >/dev/null 2>&1 || true
+  done < <(iptables -S INPUT | grep -- '-j HMIREFUSE' || true)
+  if ! err="$(iptables -I INPUT 1 -p tcp --syn -m multiport --dports 80,8000 -j HMIREFUSE 2>&1)"; then
+    log "kernelovy zapis: ${err}"
+    return 1
+  fi
+  REFUSED_LOG_READY=1
+  log "kernel zapisuje zamietnute spojenia na portoch 80 a 8000"
+  return 0
+}
+
+ensure_port80() {
+  if pgrep -f "$ROOT/scripts/hmi_port80_redirect.py" >/dev/null 2>&1; then
+    return 0
+  fi
+  log "spustam presmerovanie portu 80 na 8000"
+  PYTHONUNBUFFERED=1 python3 "$ROOT/scripts/hmi_port80_redirect.py" &
+}
+
 check_once() {
   local now uptime_sec http_fails kiosk_fails relaunch_fails wayland_fails healthy_since
   now="$(date +%s)"
@@ -164,6 +205,10 @@ check_once() {
   if [[ -r /proc/uptime ]]; then
     uptime_sec="$(awk '{print int($1)}' /proc/uptime)"
   fi
+
+  ensure_refused_log || true
+  ensure_port80
+
   if (( uptime_sec < GRACE_SEC )); then
     log "ochranna doba po starte (${uptime_sec}s < ${GRACE_SEC}s), zatial bez zasahu"
     return 0

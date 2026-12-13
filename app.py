@@ -1365,6 +1365,148 @@ def _gd20_device_id():
     return int((current_cfg().get("invt_gd20") or {}).get("slave_id", 100))
 
 
+def _history_limit_hours():
+
+    try:
+        days = int(current_cfg()["archive_sync"]["archive_retention_days"])
+    except (TypeError, ValueError, KeyError):
+        days = 90
+
+    return max(24, days * 24)
+
+
+def _valid_temperature(value):
+
+    if value is None:
+        return None
+
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+
+    if abs(number - (-999)) <= 0.01:
+        return None
+
+    return number
+
+
+def _stats_from_rows(rows):
+
+    """Min, max, priemer a počet z každej vzorky. Graf ich potom zriedi."""
+
+    _, _, names = build_channel_cfg("t", ids=True)
+    channels = []
+
+    for index, name in enumerate(names, start=1):
+        values = []
+
+        for row in rows:
+            number = _valid_temperature(row.get(f"t{index}"))
+
+            if number is not None:
+                values.append(number)
+
+        count = len(values)
+        item = {"column": f"t{index}", "name": name, "n": count}
+
+        if count:
+            item["min"] = round(min(values), 1)
+            item["max"] = round(max(values), 1)
+            item["avg"] = round(sum(values) / count, 1)
+            item["n_below_81"] = sum(1 for number in values if number < 81)
+
+        channels.append(item)
+
+    return channels
+
+
+def _archive_connect():
+
+    db_cfg = current_cfg()["database_archive"]
+
+    return pymysql.connect(
+        host=db_cfg["host"],
+        port=int(db_cfg.get("port", 3306)),
+        user=db_cfg["user"],
+        password=db_cfg["password"],
+        database=db_cfg["name"],
+        autocommit=True,
+        connect_timeout=5,
+        read_timeout=60,
+        cursorclass=pymysql.cursors.DictCursor,
+    )
+
+
+def _archive_temperature_stats(hours):
+
+    """Jedna agregácia archívu pre požadované hodiny a pre 1 h, 24 h a 7 dní."""
+
+    requested = max(1, int(hours))
+    windows = (("requested", requested), ("1h", 1), ("24h", 24), ("7d", 168))
+    spans = []
+
+    for _, span in windows:
+        if span not in spans:
+            spans.append(span)
+
+    selects = []
+
+    for span in spans:
+        for index in range(1, 9):
+            column = f"t{index}"
+            valid = (
+                f"`{column}` IS NOT NULL AND ABS(`{column}` - (-999)) > 0.01 "
+                f"AND ts >= NOW() - INTERVAL {int(span)} HOUR"
+            )
+            selects.append(f"MIN(CASE WHEN {valid} THEN `{column}` END) AS {column}_s{span}_min")
+            selects.append(f"MAX(CASE WHEN {valid} THEN `{column}` END) AS {column}_s{span}_max")
+            selects.append(f"AVG(CASE WHEN {valid} THEN `{column}` END) AS {column}_s{span}_avg")
+            selects.append(
+                f"SUM(CASE WHEN {valid} THEN 1 ELSE 0 END) AS {column}_s{span}_n"
+            )
+            selects.append(
+                f"SUM(CASE WHEN {valid} AND `{column}` < 81 THEN 1 ELSE 0 END) "
+                f"AS {column}_s{span}_below"
+            )
+
+    sql = (
+        "SELECT "
+        + ", ".join(selects)
+        + " FROM temperature WHERE ts >= NOW() - INTERVAL %s HOUR"
+    )
+    conn = _archive_connect()
+
+    try:
+        with conn.cursor() as cur:
+            cur.execute(sql, (max(spans),))
+            row = cur.fetchone() or {}
+    finally:
+        conn.close()
+
+    _, _, names = build_channel_cfg("t", ids=True)
+
+    def pack(span):
+        channels = []
+
+        for index, label in enumerate(names, start=1):
+            column = f"t{index}"
+            count = int(row.get(f"{column}_s{span}_n") or 0)
+            item = {"column": column, "name": label, "n": count}
+
+            if count:
+                item["min"] = round(float(row[f"{column}_s{span}_min"]), 1)
+                item["max"] = round(float(row[f"{column}_s{span}_max"]), 1)
+                item["avg"] = round(float(row[f"{column}_s{span}_avg"]), 1)
+                item["n_below_81"] = int(row.get(f"{column}_s{span}_below") or 0)
+
+            channels.append(item)
+
+        return {"window_hours": span, "channels": channels}
+
+    return {name: pack(span) for name, span in windows}
+
+
 def _downsample_rows(rows, limit=500):
 
     if len(rows) <= limit:
@@ -1434,11 +1576,29 @@ def _graph_payload(rows):
 @app.get("/api/history")
 def api_history(hours: int = 24):
 
-    if hours < 1 or hours > 24:
-        raise HTTPException(status_code=400, detail="hours must be 1..24")
+    """Graf do 24 h. stats je z každej vzorky, nie zo zriedeného grafu.
+
+    stats_1h, stats_24h a stats_7d sú archív. Vzorka -999 sa nepočíta.
+    Týždeň nie je /api/live.
+    """
+
+    limit = _history_limit_hours()
+
+    if hours < 1 or hours > limit:
+        raise HTTPException(status_code=400, detail=f"hours must be 1..{limit}")
+
+    if hours > 24:
+        archive = _archive_temperature_stats(hours)
+        payload = _graph_payload([])
+        payload["series"] = "omitted"
+        payload["window_hours"] = hours
+        payload["stats"] = archive.get("requested")
+        payload["stats_1h"] = archive.get("1h")
+        payload["stats_24h"] = archive.get("24h")
+        payload["stats_7d"] = archive.get("7d")
+        return payload
 
     start = datetime.now() - timedelta(hours=hours)
-
     conn = None
 
     try:
@@ -1450,7 +1610,13 @@ def api_history(hours: int = 24):
             cur.execute(SQL_JOIN, (start, _gd20_device_id(), start, start))
             rows = cur.fetchall()
 
-        return _graph_payload(_downsample_rows(rows))
+        payload = _graph_payload(_downsample_rows(rows))
+        payload["window_hours"] = hours
+        payload["stats"] = {
+            "window_hours": hours,
+            "channels": _stats_from_rows(rows),
+        }
+        return payload
 
     finally:
 
@@ -1480,7 +1646,13 @@ def api_live(minutes: int = 10):
             cur.execute(SQL_JOIN, (start, _gd20_device_id(), start, start))
             rows = cur.fetchall()
 
-        return _graph_payload(_downsample_rows(rows))
+        payload = _graph_payload(_downsample_rows(rows))
+        payload["window_minutes"] = minutes
+        payload["stats"] = {
+            "window_minutes": minutes,
+            "channels": _stats_from_rows(rows),
+        }
+        return payload
 
     finally:
 

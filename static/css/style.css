@@ -180,6 +180,19 @@ table tr > *:first-child * {
   font-size: 1.8rem;
 }
 
+.conn-hint {
+  margin-left: auto;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #ffffff;
+  background: #2e7d32;
+  border: 1px solid #1b5e20;
+  border-radius: 10px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
 .nav a {
   color: #ffffff;
   text-decoration: none;

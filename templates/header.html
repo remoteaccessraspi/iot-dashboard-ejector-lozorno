@@ -17,6 +17,7 @@
   {% if service %}
   <button type="button" id="serviceClose" class="btn-service">Close service</button>
   {% endif %}
+  <div class="conn-hint">Alt+F4 ends the connection</div>
 </div>
 <div id="alarmBar" class="alarm-bar" data-show-ack="{{ 1 if service else 0 }}" hidden></div>
 <script>
