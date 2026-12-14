@@ -867,3 +867,28 @@ button.btn-service {
   margin-top: 12px;
   line-height: 1.4;
 }
+
+.test-plan-card h2 {
+  margin-top: 0;
+}
+
+.test-plan-pressure {
+  margin: 0 0 12px;
+  font-size: 1.25rem;
+}
+
+.test-plan-pressure strong {
+  margin-left: 8px;
+}
+
+.test-plan-actions {
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.test-plan-actions select,
+.test-plan-actions input[type="number"] {
+  font-size: 1rem;
+  padding: 8px 12px;
+  min-width: 8rem;
+}

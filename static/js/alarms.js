@@ -40,7 +40,7 @@ function renderAlarms(rows) {
   const alarms = warnings ? rows.filter((row) => row.class === "ALARM") : rows;
   const warns = warnings ? rows.filter((row) => row.class !== "ALARM") : [];
 
-  renderAlarmRows(bar, alarms, bar && bar.dataset.showAck !== "0");
+  renderAlarmRows(bar, alarms, Boolean(bar && bar.dataset.showAck !== "0"));
   renderAlarmRows(warnings, warns, false);
 }
 
@@ -68,7 +68,7 @@ async function refreshAlarms() {
 }
 
 
-document.getElementById("alarmBar")?.addEventListener("click", async (event) => {
+document.addEventListener("click", async (event) => {
 
   const button = event.target.closest("button[data-ack]");
 

@@ -61,7 +61,7 @@ Adresy sú podľa pravidla z kapitoly 7.4.1. Pri štarte mastera sa zapisujú le
 | P00.03 | `0x0003` | max. frekvencia, 0,01 Hz (str. 40) | — | nezapisuje |
 | P00.04 | `0x0004` | horný limit frekvencie, 0,01 Hz | — | nezapisuje |
 | P00.05 | `0x0005` | dolný limit frekvencie, 0,01 Hz | — | nezapisuje |
-| P00.06 | `0x0006` | zdroj frekvencie A; `7` = procesný PID (str. 40) | 7 | nečíta ani nezapisuje; sedmička v YAML je len očakávaná hodnota |
+| P00.06 | `0x0006` | zdroj frekvencie A; `7` = procesný PID, `8` = frekvencia z komunikácie (str. 40) | 7 | pri štarte nezapisuje; karta Test-Plans ho prepína, pozri TEST_PLANS.md |
 | P00.11 | `0x000B` | rozbeh, limit 0,0–3600,0 s, krok 0,1 s | číslo z YAML, nie limit | zápis pri štarte, aj za chodu |
 | P00.12 | `0x000C` | dobeh, limit 0,0–3600,0 s, krok 0,1 s | číslo z YAML, nie limit | zápis pri štarte, aj za chodu |
 | P01.21 | `0x0115` | reštart po výpadku; `0` vypnutý, `1` zapnutý (str. 50) | 0 | zápis pri štarte |

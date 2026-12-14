@@ -756,12 +756,20 @@ class Em2rs556Device(BaseDevice):
         # V AUTO, pri alarme a pri stojacom/neznámom meniči pohyb neberieme
         # (okrem prvého Homingu bez platnej polohy). Bez označenia by sa starý
         # povel spustil až pri Manual, po Clear alarm alebo po návrate meniča.
+        waiting_for_drive = (
+            not self.alarm
+            and self.hmi_mode == "MANUAL"
+            and self.position_valid
+            and self.gd20_running is not True
+            and self._test_plan_open(db_conn)
+        )
         if (
             self.alarm
             or self.hmi_mode != "MANUAL"
             or (self.gd20_running is not True and self.position_valid)
         ):
-            self._mark_motion_requests(rows)
+            if not waiting_for_drive:
+                self._mark_motion_requests(rows)
             return
 
         homing_row = rows["em2rs_homing"]
@@ -774,6 +782,16 @@ class Em2rs556Device(BaseDevice):
         if position_row is not None and _request_key(position_row) != self._seen.get("em2rs_position_pct"):
             self._seen["em2rs_position_pct"] = _request_key(position_row)
             self._start_position(client, actual_steps, position_row[0])
+
+    def _test_plan_open(self, db_conn):
+
+        from iot_core.test_plans import read_rows
+
+        try:
+            return bool(read_rows(db_conn).get("plan"))
+        except Exception as exc:
+            print("EM2RS test plan:", exc)
+            return False
 
     def _motion_allowed(self):
 

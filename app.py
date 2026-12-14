@@ -397,6 +397,7 @@ def hmi_service_logout(request: Request):
     # Bez platnej cookie sa globálny servisný beh nerieši. Sám vyprší podľa service_idle_min.
     if service_active(request):
         store_service_session(False)
+        _end_test_plan()
     response = JSONResponse({"status": "ok"})
     _clear_service_cookie(response)
     return response
@@ -454,6 +455,259 @@ def ck7082_page(request: Request):
             "model": card_alias("ck_7082e_8ch"),
         }
     )
+
+
+# --------------------------------------------------
+# TEST PLANS
+# --------------------------------------------------
+
+def _control_map(cur, names):
+
+    found = {}
+
+    for name in names:
+        cur.execute(
+            "SELECT value FROM control_state WHERE parameter = %s",
+            (name,),
+        )
+        row = cur.fetchone()
+        found[name] = "" if not row or row.get("value") is None else str(row.get("value")).strip()
+
+    return found
+
+
+def _end_test_plan():
+
+    from iot_core.test_plans import FREQUENCY, MODE, PLAN, RESTORE, store
+
+    conn = None
+
+    try:
+        conn = db_connect()
+        with conn.cursor() as cur:
+            store(cur, PLAN, "")
+            store(cur, MODE, "")
+            store(cur, FREQUENCY, "")
+            store(cur, RESTORE, "1")
+            store(cur, "gd20_run", "0")
+            store(cur, "em2rs_mode", "AUTO")
+    except Exception as exc:
+        print("test plan end:", exc)
+    finally:
+        if conn:
+            conn.close()
+
+
+@app.get("/test-plans", response_class=HTMLResponse)
+def test_plans_page(request: Request):
+
+    denied = _service_page(request)
+
+    if denied:
+        return denied
+
+    return templates.TemplateResponse(
+        request,
+        "test_plans.html",
+        {"refresh_ms": _refresh_ms},
+    )
+
+
+@app.get("/api/test-plans")
+def test_plans_status(request: Request):
+
+    _service_api(request)
+
+    from iot_core.test_plans import FREQUENCY, MODE, PLAN, RESTORE, SOURCE, load_plans
+
+    plans = load_plans()
+    conn = None
+
+    try:
+        conn = db_connect()
+        with conn.cursor() as cur:
+            state = _control_map(cur, (PLAN, MODE, FREQUENCY, RESTORE, SOURCE, "gd20_setpoint_kpa"))
+            gd20_id = int((current_cfg().get("invt_gd20") or {}).get("slave_id", 100))
+            cur.execute(
+                """
+                SELECT online, running, external_stop, frequency_actual_hz, frequency_set_hz, ai2_kpa
+                FROM invt_gd20_state
+                WHERE device_id = %s
+                """,
+                (gd20_id,),
+            )
+            drive = cur.fetchone() or {}
+            valve_id = int((current_cfg().get("em2rs_556") or {}).get("slave_id", 31))
+            cur.execute(
+                """
+                SELECT mode, requested_position_pct, actual_position_steps, motion_phase, position_valid
+                FROM em2rs_556_state
+                WHERE device_id = %s
+                """,
+                (valve_id,),
+            )
+            valve = cur.fetchone() or {}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="test plan status was not read") from exc
+    finally:
+        if conn:
+            conn.close()
+
+    full = int(((current_cfg().get("em2rs_556") or {}).get("valve") or {}).get("full_travel_steps") or 0)
+    steps = valve.get("actual_position_steps")
+    actual_pct = None
+
+    if full > 0 and steps is not None:
+        actual_pct = round(int(steps) * 100 / full, 1)
+
+    active = next((plan for plan in plans if plan["id"] == state[PLAN]), None)
+    low, high = _gd20_setpoint_limits()
+    monitoring = (current_cfg().get("invt_gd20") or {}).get("monitoring") or {}
+    pressure_alias = (monitoring.get("ai2") or {}).get("alias") or "p_gen_prim_from_frq"
+
+    return {
+        "plans": plans,
+        "active": active,
+        "mode": state[MODE],
+        "frequency_hz": state[FREQUENCY],
+        "restore": state[RESTORE] == "1",
+        "frequency_source": state[SOURCE],
+        "setpoint_kpa": state["gd20_setpoint_kpa"],
+        "setpoint_min": low,
+        "setpoint_max": high,
+        "drive_online": int(drive.get("online") or 0),
+        "drive_running": int(drive.get("running") or 0),
+        "external_stop": int(drive.get("external_stop") or 0),
+        "frequency_actual_hz": drive.get("frequency_actual_hz"),
+        "frequency_set_hz": drive.get("frequency_set_hz"),
+        "pressure_alias": pressure_alias,
+        "pressure_kpa": drive.get("ai2_kpa"),
+        "valve_mode": valve.get("mode"),
+        "valve_target_pct": valve.get("requested_position_pct"),
+        "valve_actual_pct": actual_pct,
+        "valve_phase": valve.get("motion_phase"),
+    }
+
+
+@app.post("/api/test-plans/confirm")
+async def test_plans_confirm(request: Request):
+
+    _service_api(request)
+
+    from iot_core.test_plans import FREQUENCY, MODE, PLAN, RESTORE, find_plan, store
+
+    body = await request.json()
+    plan = find_plan(str((body or {}).get("id") or "").strip())
+
+    if plan is None:
+        raise HTTPException(status_code=400, detail="unknown test plan")
+
+    conn = None
+
+    try:
+        conn = db_connect()
+        with conn.cursor() as cur:
+            current = _control_map(cur, (PLAN,))
+            if current[PLAN] and current[PLAN] != plan["id"]:
+                raise HTTPException(status_code=409, detail="another test plan is active")
+            store(cur, PLAN, plan["id"])
+            store(cur, MODE, "")
+            store(cur, FREQUENCY, "")
+            store(cur, RESTORE, "0")
+            store(cur, "em2rs_mode", "MANUAL")
+            store(cur, "em2rs_position_pct", format(plan["valve_percent"], "g"))
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="test plan was not stored") from exc
+    finally:
+        if conn:
+            conn.close()
+
+    return {"status": "ok", "id": plan["id"]}
+
+
+@app.post("/api/test-plans/mode")
+async def test_plans_mode(request: Request):
+
+    _service_api(request)
+
+    from iot_core.test_plans import FREQUENCY, MODE, PLAN, store
+
+    body = await request.json()
+    mode = str((body or {}).get("mode") or "").strip().lower()
+
+    if mode not in ("manual", "automatic"):
+        raise HTTPException(status_code=400, detail="mode must be manual or automatic")
+
+    conn = None
+
+    try:
+        conn = db_connect()
+        with conn.cursor() as cur:
+            current = _control_map(cur, (PLAN,))
+            if not current[PLAN]:
+                raise HTTPException(status_code=409, detail="no test plan is active")
+            store(cur, MODE, mode)
+            # Manual vždy začína na 0 Hz. Automatic frekvenčný príkaz zahodí.
+            store(cur, FREQUENCY, "0" if mode == "manual" else "")
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="test plan mode was not stored") from exc
+    finally:
+        if conn:
+            conn.close()
+
+    return {"status": "ok", "mode": mode}
+
+
+@app.post("/api/test-plans/frequency")
+async def test_plans_frequency(request: Request):
+
+    _service_api(request)
+
+    from iot_core.test_plans import FREQUENCY, MODE, PLAN, clamp_frequency, find_plan, store
+
+    body = await request.json()
+    hz = (body or {}).get("hz")
+
+    if isinstance(hz, bool) or not isinstance(hz, (int, float)) or not math.isfinite(float(hz)):
+        raise HTTPException(status_code=400, detail="hz must be a number")
+
+    conn = None
+
+    try:
+        conn = db_connect()
+        with conn.cursor() as cur:
+            current = _control_map(cur, (PLAN, MODE))
+            plan = find_plan(current[PLAN])
+            if plan is None or current[MODE] != "manual":
+                raise HTTPException(status_code=409, detail="manual frequency is not active")
+            chosen = clamp_frequency(hz, plan["frequency_min_hz"], plan["frequency_max_hz"])
+            if chosen is None:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"hz must be {plan['frequency_min_hz']:g}..{plan['frequency_max_hz']:g}",
+                )
+            store(cur, FREQUENCY, format(chosen, "f").rstrip("0").rstrip(".") or "0")
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="frequency was not stored") from exc
+    finally:
+        if conn:
+            conn.close()
+
+    return {"status": "ok", "hz": chosen}
+
+
+@app.post("/api/test-plans/end")
+def test_plans_end(request: Request):
+
+    _service_api(request)
+    _end_test_plan()
+    return {"status": "ok"}
 
 
 # --------------------------------------------------

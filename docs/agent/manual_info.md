@@ -41,6 +41,20 @@ Tieto body majú prednosť pred skráteným súhrnom.
 - Plný zdvih ventilu je 600 krokov pri 200 pulzoch na otáčku. Homing je 650 krokov smerom CLOSE, bez koncových spínačov.
 - Servisný beh obchádza automatický STOP od teploty, od zatvoreného ventilu a od kavitácie. S4 ostáva aj v servise. Čakajúca obnova sa zruší. Teplá kavitácia ostane červený alarm a mail odíde.
 
+## Karta Test-Plans
+
+Tieto body majú prednosť pred skráteným súhrnom. Karta je len v servise, aj na mobile. V menu sa volá Test-Plans.
+
+1. Zoznam plánov je v `config/test_plans.yaml`. Teraz je tam jeden plán, Pump test.
+2. Confirm plán otvorí. Naraz beží len jeden. Potom sú Manual, Automatic, RUN a STOP. End test čerpadlo zastaví, ventil vráti do AUTO a PID sa vráti, keď menič stojí. RUN spustí menič v servisnom behu, STOP ho zastaví. Pri Manual sú − a + krok 0,5 Hz v rozsahu 0–50 Hz a SET odošle frekvenciu. Pri Automatic SET odošle žiadaný tlak v kPa.
+3. Manual zadáva frekvenciu v limite plánu, teraz 0–50 Hz, krok 0,5 Hz, tlačidlami − a + a tlačidlom SET. Zapnutie Manual dá menič najprv na 0 Hz a až potom prepne zdroj frekvencie A na ručné zadávanie, P00.06 = 8.
+4. Automatic vracia riadenie tlakom, P00.06 = 7. To isté urobí odchod z karty na inú stránku. Plán pritom ostáva otvorený.
+5. End test alebo odhlásenie zo servisu čerpadlo zastaví, ventil vráti do AUTO a zdroj frekvencie vráti na PID, keď menič stojí.
+6. Kým je plán otvorený a servis je čerstvý, nové alarmy sa nezakladajú, mail neodíde a automatický stop od teploty, zatvoreného ventilu a kavitácie sa neurobí. Rozopnuté S4 menič zastaví aj počas plánu. Už zapnuté alarmy ostanú a samy sa nepotvrdia.
+7. Pump test dá expanzný ventil do Manual a na 50 %. Pri stojacom meniči a platnej polohe povel čaká a ventil sa pohne, až keď čerpadlo beží.
+8. p_gen_prim_from_frq je na karte raz, pod výberom plánu. Je to AI2 meniča v kPa. Slučka p_gen_prim nie je ten istý snímač. Po potvrdení plánu tabuľka ukazuje Drive (RUN alebo STOP), External stop (rozopnuté S4), Frequency (skutočná Hz), Set frequency (žiadaná Hz z meniča), Frequency source je aktuálne nastavenie v meniči: Pressure control (internal PID regulator) znamená interný PID regulátor meniča, Manual frequency je ručná frekvencia. Po Manual sa popis zmení na Manual frequency, Valve (režim a poloha v %) a Valve phase (fáza pohybu ventilu).
+9. Červené alarmy sú hore pod menu. Žlté warningy sú dole na karte. Ack majú len alarmy a len v servise.
+
 ## Čo nesmieš
 
 - Navrhovať, zapisovať ani „pripravovať“ zmenu YAML, e-mailov, mien kariet alebo iných parametrov.

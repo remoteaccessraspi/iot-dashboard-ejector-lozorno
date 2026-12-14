@@ -2041,6 +2041,128 @@ def _card_alias(values, key, fallback):
     return text or fallback
 
 
+def _hz(value):
+
+    return format(float(value), "g").replace(".", ",")
+
+
+def test_plan_answer(text):
+
+    """Karta Test-Plans. None, keď veta nie je táto otázka."""
+
+    from iot_core.setup.manuals import fold
+    from iot_core.test_plans import find_plan
+
+    folded = fold(text or "")
+
+    if _CHANGE.search(folded):
+        return None
+
+    about = (
+        "test-plans" in folded
+        or "test plans" in folded
+        or "testovac" in folded
+        or "pump test" in folded
+        or "test cerpad" in folded
+        or ("test" in folded and "plan" in folded)
+    )
+
+    if not about:
+        return None
+
+    plan = find_plan("pump_test") or {}
+    low = _hz(plan.get("frequency_min_hz", 0))
+    high = _hz(plan.get("frequency_max_hz", 50))
+    step = _hz(plan.get("frequency_step_hz", 0.5))
+    valve = _hz(plan.get("valve_percent", 50))
+
+    if "hodnot" in folded or "zobraz" in folded:
+        reply = (
+            "p_gen_prim_from_frq pod plánom je tlak z AI2 meniča v kPa, nie slučka p_gen_prim. "
+            "Drive je RUN alebo STOP meniča. External stop ON znamená rozopnuté S4. "
+            "Frequency je skutočná frekvencia v Hz, Set frequency je frekvencia, ktorú menič hlási ako žiadanú. "
+            "Frequency source je aktuálne nastavenie v meniči. "
+            "Pressure control (internal PID regulator) znamená, že tlak riadi interný PID regulátor meniča. "
+            "Manual frequency je ručná frekvencia. "
+            "Po Manual sa popis zmení na Manual frequency, po Automatic späť na Pressure control (internal PID regulator). "
+            f"Valve je režim ventilu a jeho skutočná poloha v percentách. Cieľ Pump test je {valve} %. "
+            "Valve phase je fáza pohybu: IDLE pokoj, HOMING referenčný pohyb, POSITION_MOVE jazda na polohu, "
+            "TRIM_SETTLE čakanie po doladení, ALARM porucha pohybu. "
+            "Poznámka Alarms off znamená, že počas plánu sa nové alarmy nezakladajú. "
+            "Leaving this card switches back to Automatic znamená návrat na PID pri odchode z karty. "
+            "Valve moves to the target when the pump is running znamená, že 50 % sa vykoná až pri behu čerpadla."
+        )
+    elif "tlacid" in folded or "button" in folded:
+        reply = (
+            f"Confirm otvorí vybraný plán. Naraz je otvorený len jeden. "
+            f"End test čerpadlo zastaví, ventil vráti do AUTO a zdroj frekvencie vráti na PID, keď menič stojí. "
+            f"Manual zapne ručnú frekvenciu: menič ide najprv na 0 Hz a potom na P00.06 = 8. "
+            f"Automatic vráti riadenie tlakom, P00.06 = 7. "
+            f"RUN spustí menič v servisnom behu. STOP ho zastaví. "
+            f"Pri Manual sú − a + krok {step} Hz v rozsahu {low}–{high} Hz a SET odošle zadanú frekvenciu. "
+            f"Mimo rozsahu sa nepošle. Pri Automatic SET odošle žiadaný tlak v kPa."
+        )
+    elif "p_gen" in folded or "ai2" in folded:
+        reply = (
+            "p_gen_prim_from_frq je na karte Test-Plans raz, pod výberom plánu, v kPa. "
+            "Je to AI2 meniča. Slučka p_gen_prim je iný snímač."
+        )
+    elif "ventil" in folded or "expanz" in folded:
+        reply = (
+            f"Pump test dá expanzný ventil do Manual a na {valve} %. "
+            "Pri stojacom meniči a platnej polohe povel čaká a ventil sa pohne, až keď čerpadlo beží. "
+            "End test alebo odhlásenie zo servisu vráti ventil do AUTO."
+        )
+    elif "alarm" in folded or "warning" in folded or "s4" in folded or "extern" in folded:
+        reply = (
+            "Kým je plán otvorený a servis je čerstvý, nové alarmy sa nezakladajú, mail neodíde "
+            "a automatický stop od teploty, zatvoreného ventilu a kavitácie sa neurobí. "
+            "Rozopnuté S4 menič zastaví aj počas plánu. Už zapnuté alarmy ostanú a samy sa nepotvrdia. "
+            "Červené alarmy sú hore pod menu. Žlté warningy sú dole na karte."
+        )
+    elif "end" in folded or "ukon" in folded or "odhlas" in folded:
+        reply = (
+            "End test alebo odhlásenie zo servisu čerpadlo zastaví, ventil vráti do AUTO "
+            "a zdroj frekvencie vráti na PID, parameter P00.06 = 7, keď menič stojí."
+        )
+    elif "odid" in folded or "odchod" in folded or "opust" in folded or "pust" in folded:
+        reply = (
+            "Odchod z karty Test-Plans na inú stránku prepne režim na Automatic "
+            "a vráti zdroj frekvencie na PID, P00.06 = 7. Plán ostáva otvorený."
+        )
+    elif "manual" in folded and ("zapn" in folded or "0" in folded or "nula" in folded):
+        reply = (
+            "Zapnutie Manual dá menič najprv na 0 Hz a až potom prepne zdroj frekvencie A "
+            "na ručné zadávanie, P00.06 = 8. Menič tak neprevezme starú frekvenciu."
+        )
+    elif "limit" in folded or "krok" in folded or "hz" in folded:
+        reply = (
+            f"Ručná frekvencia na karte Test-Plans je {low}–{high} Hz s krokom {step} Hz. "
+            "Zadáva sa tlačidlami − a + a tlačidlom SET. Hodnota mimo limitu sa do meniča nepošle."
+        )
+    elif "potvrd" in folded or "confirm" in folded:
+        reply = (
+            "Confirm otvorí vybraný plán. Naraz je otvorený len jeden. "
+            "Potom sa objavia Manual, Automatic, RUN a STOP."
+        )
+    elif "ake" in folded or "zoznam" in folded or "pump" in folded:
+        reply = "Na karte Test-Plans je teraz jeden plán, Pump test. Zoznam je v config/test_plans.yaml."
+    else:
+        reply = (
+            "Test-Plans je servisná karta, aj na mobile. Mimo servisu v menu nie je. "
+            "Má zoznam plánov, teraz Pump test. Confirm plán otvorí. "
+            "Manual zadáva frekvenciu, Automatic vracia riadenie tlakom. "
+            "Červené alarmy sú hore pod menu a žlté warningy dole na karte."
+        )
+
+    return {
+        "reply": reply,
+        "understood": "karta Test-Plans",
+        "question": False,
+        "proposal": None,
+    }
+
+
 def hmi_cards_answer(text, values):
 
     """Obsah kariet HMI. None, keď veta nie je táto otázka."""
@@ -2064,7 +2186,7 @@ def hmi_cards_answer(text, values):
         "reply": (
             "Menu má vždy Main a Graph. Lišta alarmov je na každej stránke. "
             "Mimo servisu je v menu Assistant. "
-            f"V servise sú karty {temp}, {loops}, {drive} a {valve}. "
+            f"V servise sú karty {temp}, {loops}, {drive}, {valve} a Test-Plans. "
             "Setup-Agent je v servise a na mobile v menu nie je. "
             "Main ukazuje t_evap_in a t_evap_out, stavy READY alebo NOT READY, "
             "ONLINE alebo OFFLINE, RUN, STOP alebo UNKNOWN, RUN HOURS, "
@@ -2236,6 +2358,11 @@ def explained_answer(text, values):
 
     if labeled:
         return labeled
+
+    planned = test_plan_answer(text)
+
+    if planned:
+        return planned
 
     cards = hmi_cards_answer(text, values)
 

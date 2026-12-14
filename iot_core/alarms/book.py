@@ -264,7 +264,7 @@ class AlarmBook:
             else:
                 self._clear(conn, EM2RS_FAULT, "em2rs_556", device_id, now)
 
-        self._service_bypass = self._service_run_holds(conn, now)
+        self._service_bypass = self._service_run_holds(conn, now) or self._test_plan_active(conn, now)
         if self._service_bypass:
             self.repo.clear_temp_recover(conn)
             self.repo.clear_valve_recover(conn)
@@ -1049,7 +1049,38 @@ class AlarmBook:
 
         return list(self.repo.list_state(conn))
 
+    def _test_plan_active(self, conn, now):
+
+        reader = getattr(self.repo, "read_control", None)
+
+        if reader is None:
+            return False
+
+        try:
+            row = reader(conn, "test_plan")
+        except Exception as exc:
+            print("test plan:", exc)
+            return False
+
+        if not row or not str(row.get("value") or "").strip():
+            return False
+
+        service = self.repo.read_service(conn)
+
+        if not service:
+            return False
+
+        return service_is_fresh(
+            service.get("value"),
+            service.get("updated_ts"),
+            now,
+            self.service_idle_s,
+        )
+
     def _raise(self, conn, spec, now):
+
+        if self._test_plan_active(conn, now):
+            return
 
         current = self.repo.get_state(
             conn, spec["code"], spec["source"], int(spec["device_id"])
@@ -1407,6 +1438,19 @@ class SqlRepo:
                 FROM control_state
                 WHERE parameter = 'gd20_run'
                 """
+            )
+            return cur.fetchone()
+
+    def read_control(self, conn, parameter):
+
+        with self._cursor(conn) as cur:
+            cur.execute(
+                """
+                SELECT value, updated_ts
+                FROM control_state
+                WHERE parameter = %s
+                """,
+                (parameter,),
             )
             return cur.fetchone()
 

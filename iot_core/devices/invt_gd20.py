@@ -429,12 +429,15 @@ class InvtGd20Device(BaseDevice):
                 except Exception as e:
                     print("GD20 alarm check:", e)
 
+            self._expire_test_plan(db_conn)
             self._apply_pending_command(
                 client,
                 db_conn,
                 values["external_stop"],
                 run_blocked=run_blocked,
             )
+            self._apply_test_plan(client, db_conn, values["running"])
+            self._publish_frequency_source(client, db_conn)
             synced_kpa = self._apply_pending_setpoint(
                 client,
                 db_conn,
@@ -782,6 +785,151 @@ class InvtGd20Device(BaseDevice):
         self._command_key = _command_key(row)
         print(f"GD20 command {label} -> 0x{int(control['address']):04X} = 0x{raw:04X}")
 
+    def _test_plan_rows(self, db_conn):
+
+        from iot_core.test_plans import read_rows
+
+        try:
+            return read_rows(db_conn)
+        except Exception as exc:
+            print("GD20 test plan read:", exc)
+            return {}
+
+    def _expire_test_plan(self, db_conn):
+
+        from iot_core.test_plans import FREQUENCY, MODE, PLAN, RESTORE, store
+
+        rows = self._test_plan_rows(db_conn)
+
+        if not rows.get("plan") or self._service_session_open(db_conn):
+            return
+
+        try:
+            with db_conn.cursor() as cur:
+                store(cur, PLAN, "", "test-plan")
+                store(cur, MODE, "", "test-plan")
+                store(cur, FREQUENCY, "", "test-plan")
+                store(cur, RESTORE, "1", "test-plan")
+                store(cur, "gd20_run", "0", "hmi")
+        except Exception as exc:
+            print("GD20 test plan expire:", exc)
+
+    def _write_frequency_source(self, client, source):
+
+        from iot_core.test_plans import SOURCE_ADDRESS
+
+        current = _read_holding(client, SOURCE_ADDRESS, 1, self.slave_id)
+
+        if current is None:
+            print("GD20 test plan frequency source read failed")
+            return False
+
+        if int(current[0]) == int(source):
+            return True
+
+        time.sleep(0.03)
+
+        try:
+            written = _write_register(client, SOURCE_ADDRESS, int(source), self.slave_id)
+        except Exception as exc:
+            print("GD20 test plan frequency source write:", exc)
+            return False
+
+        if not written or (hasattr(written, "isError") and written.isError()):
+            print(f"GD20 test plan frequency source {source} WRITE_FAILED")
+            return False
+
+        print(f"GD20 test plan frequency source {int(current[0])} -> {int(source)}")
+        return True
+
+    def _publish_frequency_source(self, client, db_conn):
+
+        """Karta ukazuje zdroj, ktorý menič práve má, nie posledný príkaz."""
+
+        from iot_core.test_plans import SOURCE, SOURCE_ADDRESS
+
+        current = _read_holding(client, SOURCE_ADDRESS, 1, self.slave_id)
+
+        if current is None:
+            return
+
+        try:
+            with db_conn.cursor() as cur:
+                cur.execute(
+                    """
+                    REPLACE INTO control_state (parameter, value, source)
+                    VALUES (%s, %s, 'gd20')
+                    """,
+                    (SOURCE, str(int(current[0]))),
+                )
+        except Exception as exc:
+            print("GD20 frequency source state:", exc)
+
+    def _write_test_frequency(self, client, hz):
+
+        from iot_core.test_plans import FREQUENCY_ADDRESS, frequency_word
+
+        word = frequency_word(hz)
+
+        if word is None:
+            return False
+
+        if getattr(self, "_test_frequency_word", None) == word:
+            return True
+
+        time.sleep(0.03)
+
+        try:
+            written = _write_register(client, FREQUENCY_ADDRESS, word, self.slave_id)
+        except Exception as exc:
+            print("GD20 test plan frequency write:", exc)
+            return False
+
+        if not written or (hasattr(written, "isError") and written.isError()):
+            print(f"GD20 test plan frequency {word} WRITE_FAILED")
+            return False
+
+        self._test_frequency_word = word
+        print(f"GD20 test plan frequency {hz} Hz")
+        return True
+
+    def _apply_test_plan(self, client, db_conn, running):
+
+        from iot_core.test_plans import MANUAL_SOURCE, PID_SOURCE, SOURCE, store
+
+        rows = self._test_plan_rows(db_conn)
+        plan = rows.get("plan") or ""
+        mode = rows.get("mode") or ""
+        restore = rows.get("restore") == "1"
+        wanted = None
+
+        if plan and mode == "manual":
+            wanted = MANUAL_SOURCE
+        elif (plan and mode == "automatic") or restore:
+            wanted = PID_SOURCE
+
+        # Najprv 0x2001, až potom zdroj. Inak by prepnutie na Modbus zobralo starú frekvenciu.
+        frequency_ready = mode != "manual"
+        if plan and mode == "manual" and rows.get("frequency") != "":
+            frequency_ready = self._write_test_frequency(client, rows["frequency"])
+
+        if not plan or mode != "manual":
+            self._test_frequency_word = None
+
+        # Obnovenie po skončení plánu len pri stojacom meniči. Prepnutie Manual/Automatic aj za behu.
+        live_mode = bool(plan and mode in ("manual", "automatic"))
+        if wanted is None or not frequency_ready or (running != 0 and not live_mode):
+            return
+
+        if self._write_frequency_source(client, wanted):
+            try:
+                with db_conn.cursor() as cur:
+                    store(cur, SOURCE, str(wanted), "test-plan")
+                    if restore and wanted == PID_SOURCE:
+                        store(cur, "test_plan_restore", "0", "test-plan")
+            except Exception as exc:
+                print("GD20 test plan source state:", exc)
+
     def _apply_pending_setpoint(self, client, db_conn, actual_kpa, running=None):
 
         try:
@@ -800,6 +948,9 @@ class InvtGd20Device(BaseDevice):
             return None
 
         if row is None:
+            return None
+
+        if self._test_plan_rows(db_conn).get("mode") == "manual":
             return None
 
         command = self.device_cfg["commands"]["pid_reference"]

@@ -1018,8 +1018,9 @@ meraní a alarmov.
         ak to limity dovolia, a pýtať sa poradňu Assistant.
         Servisné karty sú skryté.
   \item[Servis] po zadaní hesla (tlačidlo \textbf{Service} na Main)
-        pribudnú karty Temp, Loop, INVT~GD20, Step-Driver, Setup-Agent
-        a tlačidlo \textbf{Close service}. Assistant z~menu zmizne. Heslo je v~\texttt{secrets.yaml}
+        pribudnú karty Temp, Loop, INVT~GD20, Step-Driver, Test-Plans, Setup-Agent
+        a tlačidlo \textbf{Close service}. Test-Plans ostáva v~menu aj na mobile.
+        Assistant z~menu zmizne. Heslo je v~\texttt{secrets.yaml}
         (\texttt{hmi.service\_password}). Po nečinnosti
         (\texttt{service\_idle\_min}) sa servis sám
         ukončí a HMI sa vráti na Main.
@@ -1116,6 +1117,14 @@ výstupné napätie a DC bus. DC bus je napätie medziobvodu vo voltoch
   \item Pri aktívnych červených alarmoch je v~servise dostupný
         \textbf{Ack} v~hornom pruhu.
 \end{itemize}
+
+\subsection{Test-Plans}
+
+Karta \textbf{Test-Plans} je len v~servise. Zoznam plánov je v~\texttt{config/test\_plans.yaml}. Teraz je tam jeden plán, Pump test. \textbf{Confirm} plán otvorí; naraz beží len jeden. Potom sú \textbf{Manual}, \textbf{Automatic}, \textbf{RUN} a \textbf{STOP}.
+
+Manual zadáva frekvenciu v~limite plánu, teraz 0--50~Hz s~krokom 0,5~Hz. Zapnutie Manual dá menič najprv na 0~Hz a až potom prepne zdroj frekvencie A na ručné zadávanie, P00.06 = 8. Automatic aj odchod z~karty vracajú P00.06 = 7 a plán ostáva otvorený. \textbf{End test} alebo odhlásenie zo servisu čerpadlo zastaví, ventil vráti do AUTO a PID sa vráti, keď menič stojí. Pri štarte a zo Setup-Agent sa P00.06 nezapisuje.
+
+Kým je plán otvorený a servis je čerstvý, nové alarmy sa nezakladajú, mail neodíde a automatický stop od teploty, zatvoreného ventilu a kavitácie sa neurobí. Rozopnuté S4 menič zastaví. Už zapnuté alarmy ostanú. Pump test dá ventil do Manual na 50\,\%; pri stojacom meniči a platnej polohe sa pohne, až keď čerpadlo beží. \texttt{p\_gen\_prim\_from\_frq} je na karte raz, pod výberom plánu. Je to AI2 meniča, nie slučka \texttt{p\_gen\_prim}.
 
 \subsection{Step-Driver -- ETS ventil (EM2RS-556)}
 

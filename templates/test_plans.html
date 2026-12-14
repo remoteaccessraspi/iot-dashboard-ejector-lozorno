@@ -1,0 +1,70 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>IOT HMI - Test-Plans</title>
+  <link rel="stylesheet" href="{{ request.url_for('static', path='css/style.css') }}?v={{ static_version('css/style.css') }}">
+</head>
+<body>
+
+{% include "header.html" %}
+
+<div class="meta">
+  <span>
+    Auto refresh: <span id="refreshMs"></span> ms |
+    Last update: <span id="lastUpdate">-</span> |
+    DB: <span id="dbStatus" class="pill bad">?</span>
+  </span>
+</div>
+
+<div class="row">
+  <div class="card test-plan-card">
+    <h2>Test-Plans</h2>
+    <div class="actions test-plan-actions">
+      <label for="planSelect">Plan</label>
+      <select id="planSelect">
+        <option value="pump_test">Pump test</option>
+      </select>
+      <button id="planConfirm" class="btn-run" type="button">Confirm</button>
+      <button id="planEnd" class="btn-stop" type="button" hidden>End test</button>
+    </div>
+    <p class="test-plan-pressure"><span id="genPressureName">p_gen_prim_from_frq</span> <strong id="genPressure">-</strong></p>
+    <p class="small" id="planNote"></p>
+
+    <div id="planControls" hidden>
+      <div class="actions test-plan-actions">
+        <button id="modeManual" type="button">Manual</button>
+        <button id="modeAutomatic" type="button">Automatic</button>
+        <button id="planRun" class="btn-run" type="button">RUN</button>
+        <button id="planStop" class="btn-stop" type="button">STOP</button>
+      </div>
+
+      <div id="manualBox" class="actions test-plan-actions" hidden>
+        <label id="freqLabel" for="freqInput">Frequency 0–50 Hz</label>
+        <button id="freqDown" class="em2rs-step" type="button" aria-label="Decrease frequency">−</button>
+        <input id="freqInput" type="number" inputmode="decimal" min="0" max="50" step="0.5" aria-label="Frequency 0 to 50 Hz">
+        <button id="freqUp" class="em2rs-step" type="button" aria-label="Increase frequency">+</button>
+        <button id="freqSet" class="btn-run" type="button">SET</button>
+      </div>
+
+      <div id="autoBox" class="actions test-plan-actions" hidden>
+        <label for="kpaInput">Setpoint kPa</label>
+        <input id="kpaInput" type="number" inputmode="decimal" step="0.1" aria-label="Setpoint kPa">
+        <button id="kpaSet" class="btn-run" type="button">SET</button>
+      </div>
+
+      <table>
+        <tbody id="planTable"></tbody>
+      </table>
+      <p class="small" id="planStatus"></p>
+    </div>
+    <div id="warnBar" class="alarm-bar" hidden></div>
+  </div>
+</div>
+
+<script>
+const REFRESH_MS = {{ refresh_ms }};
+</script>
+<script src="{{ request.url_for('static', path='js/test_plans.js') }}?v={{ static_version('js/test_plans.js') }}"></script>
+</body>
+</html>

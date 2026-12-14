@@ -5,13 +5,13 @@ Zdroj: INVT Goodrive20-EU V1.9, `docs/manuals/GD20-EU VFD Manual _V1.9.pdf`. Sku
 | Parameter | Funkcia | Hodnota v PDF | Čo s tým robí program |
 |---|---|---|---|
 | `P00.01` | zdroj RUN/STOP | `2` = komunikácia | pri štarte zapíše 2, keď menič stojí |
-| `P00.06` | zdroj frekvencie A | `7` = procesný PID | nečíta ani nezapisuje |
+| `P00.06` | zdroj frekvencie A | `7` = procesný PID, `8` = frekvencia z komunikácie | pri štarte nezapisuje; karta Test-Plans ho prepína, pozri TEST_PLANS.md |
 | `P00.07` | zdroj frekvencie B | PID beží aj keď je tu `7` | nečíta ani nezapisuje |
 | `P09.00` | zdroj PID referencie | `6` = Modbus `0x2002` | nezapisuje |
 | `P09.02` | zdroj spätnej väzby | `1` = AI2 | nezapisuje |
 | `P09.03` | smer PID | `0` kladný, `1` záporný | nezapisuje |
 
-Interný PID sa aktivuje len na meniči: P00.06 = 7, alebo P00.07 = 7. Master oba parametre pri behu nečíta a do meniča ich nezapisuje. Sedmička pri P00.06 v YAML je len očakávaná hodnota pre diagnostický skript, nie nastavenie, ktoré by program posielal.
+Interný PID sa aktivuje hodnotou P00.06 = 7, alebo P00.07 = 7. P00.07 master nezapisuje. P00.06 pri štarte nezapisuje a Setup-Agent ho nezapisuje. Sedmička v YAML je očakávaná hodnota pre diagnostiku. Počas karty Test-Plans master P00.06 prepne na 8 pri Manual a späť na 7 pri Automatic, pri odchode z karty a po skončení plánu. Podrobnosti sú v TEST_PLANS.md.
 
 PID referencia v meniči je relatívna: 100 % zodpovedá 100 % signálu spätnej väzby. Register `0x2002` má rozsah 0–1000 = 0–100,0 %.
 

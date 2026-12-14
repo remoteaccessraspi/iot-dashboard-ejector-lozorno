@@ -1,0 +1,9 @@
+# Plány na karte Test plans. Karta je len v servise.
+plans:
+  - id: pump_test
+    name: Pump test
+    frequency_min_hz: 0
+    frequency_max_hz: 50
+    frequency_step_hz: 0.5
+    valve_percent: 50
+    alarms: false

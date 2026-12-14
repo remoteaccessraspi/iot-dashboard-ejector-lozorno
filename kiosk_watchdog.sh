@@ -2,6 +2,7 @@
 # Po výpadku napätia skontroluje dashboard, Modbus master a Chromium kiosk.
 # Najprv reštartuje len to, čo nebeží. Reštart celého počítača je až posledný krok
 # a je obmedzený, aby sa stroj nezacyklil.
+# Bežiaci kiosk s prázdnym obrazom (stránka sa nenakreslila) sa tiež spúšťa znova.
 set -u
 
 ROOT="/home/pi/iot-dashboard-ejector-lozorno"
@@ -66,6 +67,70 @@ kiosk_browser_running() {
     esac
   done
   return 1
+}
+
+# 0 = na HDMI je stránka, 1 = celý obraz je jedna farba, 2 = snímka sa nedá spraviť
+kiosk_frame_state() {
+  local shot err rc
+  shot="$(mktemp /tmp/iot-kiosk-frame.XXXXXX.ppm 2>/dev/null)" || return 2
+  err="$(XDG_RUNTIME_DIR="$RUNTIME_DIR" WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}" \
+    grim -t ppm "$shot" 2>&1)" || {
+    log "snimka obrazu zlyhala: ${err}"
+    rm -f "$shot"
+    return 2
+  }
+  python3 - "$shot" << 'PY'
+import sys
+data = open(sys.argv[1], "rb").read()
+if not data.startswith(b"P6"):
+    sys.exit(2)
+i = 0
+n = len(data)
+tokens = []
+while len(tokens) < 4 and i < n:
+    c = data[i]
+    if c in (9, 10, 13, 32):
+        i += 1
+        continue
+    if c == ord("#"):
+        while i < n and data[i] != 10:
+            i += 1
+        continue
+    start = i
+    while i < n and data[i] not in (9, 10, 13, 32):
+        i += 1
+    tokens.append(data[start:i])
+if len(tokens) < 4 or tokens[0] != b"P6":
+    sys.exit(2)
+try:
+    width = int(tokens[1])
+    height = int(tokens[2])
+    depth = int(tokens[3])
+except ValueError:
+    sys.exit(2)
+if depth != 255 or width < 1 or height < 1:
+    sys.exit(2)
+if i < n and data[i] in (9, 10, 13, 32):
+    i += 1
+need = width * height * 3
+if len(data) < i + need:
+    sys.exit(2)
+body = data[i:i + need]
+first = body[:3]
+step = 16 * 3
+for off in range(0, need, step):
+    if body[off:off + 3] != first:
+        sys.exit(1)
+sys.exit(0)
+PY
+  rc=$?
+  rm -f "$shot"
+  if (( rc == 0 )); then
+    return 1
+  elif (( rc == 1 )); then
+    return 0
+  fi
+  return 2
 }
 
 kiosk_script_running() {
@@ -199,7 +264,7 @@ ensure_port80() {
 }
 
 check_once() {
-  local now uptime_sec http_fails kiosk_fails relaunch_fails wayland_fails healthy_since
+  local now uptime_sec http_fails kiosk_fails blank_fails relaunch_fails wayland_fails healthy_since
   now="$(date +%s)"
   uptime_sec="${now}"
   if [[ -r /proc/uptime ]]; then
@@ -216,6 +281,7 @@ check_once() {
 
   http_fails="$(read_int "$STATE_DIR/http_fails")"
   kiosk_fails="$(read_int "$STATE_DIR/kiosk_fails")"
+  blank_fails="$(read_int "$STATE_DIR/blank_fails")"
   relaunch_fails="$(read_int "$STATE_DIR/relaunch_fails")"
   wayland_fails="$(read_int "$STATE_DIR/wayland_fails")"
   healthy_since="$(read_int "$STATE_DIR/healthy_since")"
@@ -271,9 +337,34 @@ check_once() {
 
   if (( session_ok == 1 )); then
     if kiosk_browser_running; then
-      kiosk_ok=1
-      kiosk_fails=0
-      relaunch_fails=0
+      local frame=0
+      kiosk_frame_state
+      frame=$?
+      if (( frame == 0 )); then
+        kiosk_ok=1
+        kiosk_fails=0
+        blank_fails=0
+        relaunch_fails=0
+      elif (( frame == 1 )); then
+        healthy=0
+        blank_fails=$((blank_fails + 1))
+        log "obraz kiosku je prazdny (${blank_fails}/${KIOSK_FAILS_BEFORE_RELAUNCH})"
+        if (( blank_fails >= KIOSK_FAILS_BEFORE_RELAUNCH )); then
+          log "kiosk ma prazdny obraz, ukončujem chromium"
+          kill_kiosk_browser
+          blank_fails=0
+          relaunch_fails=$((relaunch_fails + 1))
+          if (( relaunch_fails >= RELAUNCH_FAILS_BEFORE_REBOOT )); then
+            maybe_reboot "kiosk ostava bez obrazu"
+            relaunch_fails=0
+          fi
+        fi
+      else
+        log "obraz kiosku sa neda precitat, rozhodujem podla procesu"
+        kiosk_ok=1
+        kiosk_fails=0
+        relaunch_fails=0
+      fi
     else
       healthy=0
       kiosk_fails=$((kiosk_fails + 1))
@@ -317,6 +408,7 @@ check_once() {
 
   write_int "$STATE_DIR/http_fails" "$http_fails"
   write_int "$STATE_DIR/kiosk_fails" "$kiosk_fails"
+  write_int "$STATE_DIR/blank_fails" "$blank_fails"
   write_int "$STATE_DIR/relaunch_fails" "$relaunch_fails"
   write_int "$STATE_DIR/wayland_fails" "$wayland_fails"
   write_int "$STATE_DIR/healthy_since" "$healthy_since"

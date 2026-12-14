@@ -222,6 +222,15 @@ def _gd20_lines(cfg):
             continue
 
         label = spec.get("parameter") or key
+
+        if label == "P00.06":
+            lines.append(
+                "- P00.06 required_value 7 sa pri štarte a zo Setup-Agent nezapisuje. "
+                "Karta Test-Plans ho počas plánu prepne: Manual je 8 a frekvencia ide najprv na 0 Hz, "
+                "Automatic, odchod z karty a skončenie plánu sú 7, keď pri návrate menič stojí."
+            )
+            continue
+
         lines.append(
             f"- {label} required_value {spec['required_value']} master nezapisuje ani nečíta. "
             "Je to len očakávanie pre diagnostiku."
