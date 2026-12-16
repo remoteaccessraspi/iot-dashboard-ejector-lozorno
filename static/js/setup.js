@@ -60,7 +60,9 @@
       ["This month", costs.month_usd],
       ["Since tracking start", costs.total_since_tracking_start_usd],
     ].forEach((pair) => {
-      const row = el("div", "", pair[0] + "  " + pair[1] + " " + costs.currency);
+      const row = el("div", "setup-cost");
+      row.appendChild(el("span", "", pair[0]));
+      row.appendChild(el("b", "", pair[1] + " " + costs.currency));
       costsBox.appendChild(row);
     });
     const note = el("div", "small");
@@ -70,6 +72,20 @@
     note.textContent = bits.join(" · ");
     note.classList.toggle("setup-error", Boolean(costs.stale));
     costsBox.appendChild(note);
+  }
+
+  async function refreshConnection() {
+    const connection = document.getElementById("connState");
+    if (!connection) return;
+    let up = false;
+    try {
+      const response = await fetch("/api/latest", {cache: "no-store"});
+      if (response.ok) up = (await response.json()).ssh_connected === true;
+    } catch (error) {
+      up = false;
+    }
+    connection.textContent = up ? "Connected" : "No connection";
+    connection.classList.toggle("ok", up);
   }
 
   async function loadCosts() {
@@ -308,6 +324,7 @@
       renderHistory(data.history || []);
       renderUsage(data.usage);
       loadCosts();
+      refreshConnection();
       agentNote.textContent = data.agent ? "" : "The agent is disabled in common.yaml. The change list and Revert still work.";
       restartBox.hidden = !data.restart_pending;
       restartBtn.disabled = data.drive_running !== false;

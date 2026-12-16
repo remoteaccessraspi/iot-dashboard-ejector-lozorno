@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <title>IOT HMI</title>
   <link rel="stylesheet" href="{{ request.url_for('static', path='css/style.css') }}?v={{ static_version('css/style.css') }}">
+  <style>html { background: #061923; }</style>
 </head>
-<body>
+<body class="hmi-theme{% if service_active(request) %} hmi-service{% endif %}">
 
 {% include "header.html" %}
 

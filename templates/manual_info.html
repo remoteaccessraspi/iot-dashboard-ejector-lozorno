@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <title>IOT HMI - Assistant</title>
   <link rel="stylesheet" href="{{ request.url_for('static', path='css/style.css') }}?v={{ static_version('css/style.css') }}">
+  <style>html { background: #061923; }</style>
 </head>
-<body>
+<body class="hmi-theme{% if service_active(request) %} hmi-service{% endif %}">
 
 {% include "header.html" %}
 
@@ -26,7 +27,11 @@
 
   <div class="card setup-history-card">
     <div class="section-title">Usage</div>
-    <div id="manualInfoUsage" class="small setup-usage"></div>
+    <div id="manualInfoUsage" class="small setup-usage">
+      <div class="usage-kicker">Questions today</div>
+      <div class="usage-count"><span id="manualInfoUsageNow">-</span> / <span id="manualInfoUsageLimit">-</span></div>
+      <div class="usage-track" aria-hidden="true"><div id="manualInfoUsageFill" class="usage-fill"></div></div>
+    </div>
     <div class="small manual-info-hint">
       This card never writes YAML, restarts services, or sends Modbus commands.
       Parameter changes belong to Setup-Agent in service mode.

@@ -1,6 +1,8 @@
 {% set service = service_active(request) %}
 {% set idle_min = service_idle_min() %}
 <div class="nav">
+  <button type="button" id="navHandle" class="nav-handle" aria-label="Menu" aria-controls="navLinks" aria-expanded="false"></button>
+  <div id="navLinks" class="nav-links">
   <a href="/" {% if request.url.path == '/' %}class="active"{% endif %}>Main</a>
   {% if service %}
   <a href="/ck-3083es" {% if request.url.path == '/ck-3083es' %}class="active"{% endif %}>{{ card_alias("ck_3083es_8ch") }}</a>
@@ -15,10 +17,16 @@
   <a href="/manual-info" {% if request.url.path == '/manual-info' %}class="active"{% endif %}>Assistant</a>
   {% endif %}
   <a href="/graph" {% if request.url.path == '/graph' %}class="active"{% endif %}>Graph</a>
-  {% if service %}
-  <button type="button" id="serviceClose" class="btn-service">Close service</button>
-  {% endif %}
-  <div class="conn-hint">Alt+F4 ends the connection</div>
+  </div>
+  <div class="nav-side">
+    {% if request.url.path == '/' or request.url.path == '/manual-info' or request.url.path == '/ck-3083es' or request.url.path == '/ck-7082e' or request.url.path == '/gd20' or request.url.path == '/em2rs' or request.url.path == '/test-plans' or request.url.path == '/setup' %}
+    <div id="connState" class="conn-state">No connection</div>
+    {% endif %}
+    {% if service %}
+    <button type="button" id="serviceClose" class="btn-service">Close service</button>
+    {% endif %}
+    <div class="conn-hint">Alt+F4 ends the connection</div>
+  </div>
 </div>
 <div id="alarmBar" class="alarm-bar" data-show-ack="{{ 1 if service else 0 }}" hidden></div>
 <script>
@@ -27,3 +35,4 @@ window.HMI_IDLE_MIN = {{ idle_min }};
 </script>
 <script src="{{ request.url_for('static', path='js/alarms.js') }}?v={{ static_version('js/alarms.js') }}"></script>
 <script src="{{ request.url_for('static', path='js/hmi.js') }}?v={{ static_version('js/hmi.js') }}"></script>
+<script src="{{ request.url_for('static', path='js/nav.js') }}?v={{ static_version('js/nav.js') }}"></script>

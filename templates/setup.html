@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <title>IOT HMI - Setup-Agent</title>
   <link rel="stylesheet" href="{{ request.url_for('static', path='css/style.css') }}?v={{ static_version('css/style.css') }}">
+  <style>html { background: #061923; }</style>
 </head>
-<body>
+<body class="setup-page hmi-theme{% if service_active(request) %} hmi-service{% endif %}">
 
 {% include "header.html" %}
 
@@ -17,7 +18,7 @@
 
 <div class="row">
 
-  <div class="card setup-card">
+  <div class="card hmi-frame setup-card">
     <div class="section-title">Setup-Agent</div>
     <div id="setupLog" class="setup-log" aria-live="polite"></div>
     <form id="setupForm" class="setup-form">
@@ -29,7 +30,7 @@
     <div id="warnBar" class="alarm-bar" hidden></div>
   </div>
 
-  <div class="card setup-history-card">
+  <div class="card hmi-frame setup-history-card">
     <div class="section-title">Recent changes</div>
     <table id="setupHistory"></table>
     <div id="setupUsage" class="small setup-usage"></div>

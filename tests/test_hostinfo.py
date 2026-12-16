@@ -5,7 +5,15 @@ from pathlib import Path
 
 import yaml
 
-from iot_core.hostinfo import BOOT_RETRY_S, POLL_S, collect, refresh, wait_seconds
+from iot_core.hostinfo import (
+    BOOT_RETRY_S,
+    POLL_S,
+    collect,
+    refresh,
+    ssh_connected,
+    ssh_established,
+    wait_seconds,
+)
 
 PI = {
     "model": "Raspberry Pi 4 Model B Rev 1.5",
@@ -132,6 +140,14 @@ class HostinfoTest(unittest.TestCase):
         self.assertEqual(wait_seconds({"tailscale": {"online": False}}, 0, 10), BOOT_RETRY_S)
         self.assertEqual(wait_seconds({"tailscale": {"online": True}}, 0, 10), POLL_S)
         self.assertEqual(wait_seconds({"tailscale": {"online": False}}, 0, 120), POLL_S)
+
+    def test_ssh_session_is_an_established_port_22_line(self):
+
+        self.assertFalse(ssh_established(""))
+        self.assertFalse(ssh_established("\n"))
+        self.assertTrue(ssh_established("0 0 100.126.38.37:22 100.85.194.57:50000\n"))
+        self.assertFalse(ssh_connected(run=lambda args, timeout=1: (None, "ss missing")))
+        self.assertTrue(ssh_connected(run=lambda args, timeout=1: ("0 0 10.0.0.1:22 10.0.0.2:9\n", "")))
 
 
 if __name__ == "__main__":

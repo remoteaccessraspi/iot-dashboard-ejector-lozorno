@@ -4,68 +4,91 @@
   <meta charset="utf-8">
   <title>IOT HMI - Test-Plans</title>
   <link rel="stylesheet" href="{{ request.url_for('static', path='css/style.css') }}?v={{ static_version('css/style.css') }}">
+  <style>html { background: #061923; }</style>
 </head>
-<body>
+<body class="plan-page hmi-theme{% if service_active(request) %} hmi-service{% endif %}">
 
 {% include "header.html" %}
 
 <div class="meta">
-  <span>
-    Auto refresh: <span id="refreshMs"></span> ms |
-    Last update: <span id="lastUpdate">-</span> |
-    DB: <span id="dbStatus" class="pill bad">?</span>
-  </span>
+  Auto refresh: <span id="refreshMs"></span> ms |
+  Last update: <span id="lastUpdate">-</span> |
+  DB: <span id="dbStatus" class="pill bad">?</span>
 </div>
 
 <div class="row">
-  <div class="card test-plan-card">
-    <h2>Test-Plans</h2>
-    <div class="actions test-plan-actions">
-      <label for="planSelect">Plan</label>
-      <select id="planSelect">
-        <option value="pump_test">Pump test</option>
-        <option value="valve_test">Valve test</option>
-      </select>
-      <button id="planConfirm" class="btn-run" type="button">Confirm</button>
+  <div class="card hmi-frame plan-card">
+    <div class="title plan-title">
+      Test-Plans
       <button id="planEnd" class="btn-stop" type="button" hidden>End test</button>
     </div>
-    <p id="planPressure" class="test-plan-pressure" hidden><span id="genPressureName">p_gen_prim_from_frq</span> <strong id="genPressure">-</strong></p>
-    <p class="small" id="planNote"></p>
+    <div class="plan-cols">
+      <section class="hmi-panel plan-settings">
+        <h2>Settings</h2>
+        <div class="plan-line plan-pick">
+          <label class="plan-label" for="planSelect">Plan</label>
+          <select id="planSelect">
+            <option value="pump_test">Pump test</option>
+            <option value="valve_test">Valve test</option>
+          </select>
+          <button id="planConfirm" class="btn-run" type="button">Confirm</button>
+        </div>
+        <div id="planControls" hidden>
+          <div id="driveControls" class="plan-line plan-pair" hidden>
+            <button id="modeManual" type="button" hidden>Manual</button>
+            <button id="modeAutomatic" type="button" hidden>Automatic</button>
+            <button id="planRun" class="btn-run" type="button" disabled>RUN</button>
+            <button id="planStop" class="btn-stop" type="button">STOP</button>
+          </div>
 
-    <div id="planControls" hidden>
-      <div id="driveControls" class="actions test-plan-actions">
-        <button id="modeManual" type="button" hidden>Manual</button>
-        <button id="modeAutomatic" type="button" hidden>Automatic</button>
-        <button id="planRun" class="btn-run" type="button" disabled>RUN</button>
-        <button id="planStop" class="btn-stop" type="button">STOP</button>
-      </div>
+          <div id="manualBox" hidden>
+            <label id="freqLabel" class="plan-label" for="freqInput"><span class="plan-mark">FRQ</span> 0–50 Hz</label>
+            <div class="plan-line">
+              <button id="freqDown" class="plan-step" type="button" aria-label="Decrease frequency">−</button>
+              <input id="freqInput" type="number" inputmode="decimal" min="0" max="50" step="0.5" aria-label="Frequency 0 to 50 Hz">
+              <button id="freqUp" class="plan-step" type="button" aria-label="Increase frequency">+</button>
+              <button id="freqSet" class="btn-run" type="button">SET</button>
+            </div>
+          </div>
 
-      <div id="manualBox" class="actions test-plan-actions" hidden>
-        <label id="freqLabel" for="freqInput">Frequency 0–50 Hz</label>
-        <button id="freqDown" class="em2rs-step" type="button" aria-label="Decrease frequency">−</button>
-        <input id="freqInput" type="number" inputmode="decimal" min="0" max="50" step="0.5" aria-label="Frequency 0 to 50 Hz">
-        <button id="freqUp" class="em2rs-step" type="button" aria-label="Increase frequency">+</button>
-        <button id="freqSet" class="btn-run" type="button">SET</button>
-      </div>
+          <div id="autoBox" hidden>
+            <label class="plan-label" for="kpaInput">Setpoint kPa</label>
+            <div class="plan-line">
+              <input id="kpaInput" type="number" inputmode="decimal" step="0.1" aria-label="Setpoint kPa">
+              <button id="kpaSet" class="btn-run" type="button">SET</button>
+            </div>
+          </div>
 
-      <div id="autoBox" class="actions test-plan-actions" hidden>
-        <label for="kpaInput">Setpoint kPa</label>
-        <input id="kpaInput" type="number" inputmode="decimal" step="0.1" aria-label="Setpoint kPa">
-        <button id="kpaSet" class="btn-run" type="button">SET</button>
-      </div>
+          <div id="valveBox" hidden>
+            <label id="valveLabel" class="plan-label" for="valveInput"><span class="plan-mark">Valve</span> 0–100 %</label>
+            <div class="plan-line">
+              <button id="valveDown" class="plan-step" type="button" aria-label="Decrease valve position">−</button>
+              <input id="valveInput" type="number" inputmode="decimal" min="0" max="100" step="1" aria-label="Valve position 0 to 100 percent">
+              <button id="valveUp" class="plan-step" type="button" aria-label="Increase valve position">+</button>
+              <button id="valveSet" class="btn-run" type="button">SET</button>
+            </div>
+          </div>
 
-      <div id="valveBox" class="actions test-plan-actions" hidden>
-        <label id="valveLabel" for="valveInput">Valve 0–100 %</label>
-        <button id="valveDown" class="em2rs-step" type="button" aria-label="Decrease valve position">−</button>
-        <input id="valveInput" type="number" inputmode="decimal" min="0" max="100" step="1" aria-label="Valve position 0 to 100 percent">
-        <button id="valveUp" class="em2rs-step" type="button" aria-label="Increase valve position">+</button>
-        <button id="valveSet" class="btn-run" type="button">SET</button>
-      </div>
-
-      <table id="planReadings">
-        <tbody id="planTable"></tbody>
-      </table>
-      <p class="small" id="planStatus"></p>
+          <p class="plan-note" id="planNote"></p>
+          <p class="plan-note" id="planStatus"></p>
+        </div>
+      </section>
+      <section class="hmi-panel plan-system">
+        <h2>System</h2>
+        <table id="planReadings" class="plan-table" hidden>
+          <tbody id="planTable"></tbody>
+        </table>
+        <div id="planPos" class="plan-pos" hidden>
+          <svg id="planRing" viewBox="0 0 78 78" aria-hidden="true">
+            <circle cx="39" cy="39" r="28" fill="none" stroke="#24627c" stroke-width="7"></circle>
+            <circle id="planRingArc" cx="39" cy="39" r="28" fill="none" stroke="#36c5ed" stroke-width="7" stroke-linecap="round" transform="rotate(-90 39 39)" stroke-dasharray="0 175.9"></circle>
+            <text id="planRingText" x="39" y="44" text-anchor="middle">-</text>
+          </svg>
+          <table class="plan-table">
+            <tbody id="planPosTable"></tbody>
+          </table>
+        </div>
+      </section>
     </div>
     <div id="warnBar" class="alarm-bar" hidden></div>
   </div>

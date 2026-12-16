@@ -4,36 +4,40 @@
   <meta charset="utf-8">
   <title>IOT HMI - {{ card_alias("invt_gd20") }}</title>
   <link rel="stylesheet" href="{{ request.url_for('static', path='css/style.css') }}?v={{ static_version('css/style.css') }}">
+  <style>html { background: #061923; }</style>
 </head>
-<body>
+<body class="gd20-page hmi-theme{% if service_active(request) %} hmi-service{% endif %}">
 
 {% include "header.html" %}
 
-<div class="meta gd20-meta">
-  <span>
-    Auto refresh: <span id="refreshMs"></span> ms |
-    Last update: <span id="lastUpdate">-</span> |
-    DB: <span id="dbStatus" class="pill bad">?</span>
-  </span>
-  <span class="small gd20-last">
-    Last DB write: <span id="gd20LastDb">-</span>
-  </span>
+<div class="meta">
+  Auto refresh: <span id="refreshMs"></span> ms |
+  Last update: <span id="lastUpdate">-</span> |
+  DB: <span id="dbStatus" class="pill bad">?</span> |
+  Last DB write: <span id="gd20LastDb">-</span>
 </div>
 
 <div class="row gd20-row">
 
-  <div class="card gd20-card">
-    <div class="gd20-head">
-      <div id="gd20Status" class="status-row"></div>
-      <div class="actions gd20-actions">
-        <input id="gd20Setpoint" type="number" min="{{ setpoint_min }}" max="{{ setpoint_max }}" step="0.1" inputmode="decimal" aria-label="Setpoint kPa" placeholder="Setpoint kPa">
-        <button id="gd20Set" type="button">SET</button>
-        <button id="gd20Run" class="btn-run" type="button">RUN in service mode</button>
-        <button id="gd20Stop" class="btn-stop" type="button">STOP</button>
-      </div>
+  <div class="card hmi-frame gd20-card">
+    <div class="title gd20-head">{{ card_alias("invt_gd20") }}</div>
+    <div class="gd20-cols">
+      <section class="hmi-panel gd20-drive">
+        <h2>Drive</h2>
+        <div id="gd20Status" class="status-row"></div>
+        <div class="gd20-actions">
+          <input id="gd20Setpoint" type="number" min="{{ setpoint_min }}" max="{{ setpoint_max }}" step="0.1" inputmode="decimal" aria-label="Setpoint kPa" placeholder="Setpoint kPa">
+          <button id="gd20Set" type="button">SET</button>
+          <button id="gd20Run" class="btn-run" type="button">RUN in service mode</button>
+          <button id="gd20Stop" class="btn-stop" type="button">STOP</button>
+        </div>
+        <div class="small" id="gd20Cmd"></div>
+      </section>
+      <section class="hmi-panel gd20-live">
+        <h2>Live</h2>
+        <div id="gd20Live"></div>
+      </section>
     </div>
-    <table id="gd20Table"></table>
-    <div class="small" id="gd20Cmd"></div>
     <div id="warnBar" class="alarm-bar" hidden></div>
   </div>
 

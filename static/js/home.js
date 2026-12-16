@@ -104,6 +104,19 @@ function homeSetDb(status) {
 }
 
 
+function homeSetConnection(up) {
+
+  const connection = document.getElementById("connState");
+
+  if (!connection) {
+    return;
+  }
+
+  connection.textContent = up ? "Connected" : "No connection";
+  connection.classList.toggle("ok", Boolean(up));
+}
+
+
 function homeShowChannel(labelId, valueId, channel, stale) {
 
   const label = document.getElementById(labelId);
@@ -293,6 +306,7 @@ async function homeTick() {
     }
 
     homeSetDb(data.db_status);
+    homeSetConnection(data.ssh_connected === true);
     homeShowChannel(
       "evapInLabel",
       "evapInValue",
@@ -309,6 +323,7 @@ async function homeTick() {
     homeRenderReady(data.ready);
   } catch (error) {
     homeSetDb("ERR");
+    homeSetConnection(false);
   } finally {
     homeTickInFlight = false;
   }

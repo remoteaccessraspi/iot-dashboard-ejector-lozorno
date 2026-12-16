@@ -305,10 +305,13 @@ class HmiRouteTests(unittest.TestCase):
         dashboard.load_hmi_secrets = lambda: self.hmi
         self.service_flag = patch.object(dashboard, "store_service_session")
         self.store = self.service_flag.start()
+        self.plan_end = patch.object(dashboard, "_end_test_plan")
+        self.end_plan = self.plan_end.start()
         self.client = _AppClient(dashboard.app)
 
     def tearDown(self):
 
+        self.plan_end.stop()
         self.service_flag.stop()
         dashboard.load_hmi_secrets = self.original
         self.client.close()
@@ -422,6 +425,7 @@ class HmiRouteTests(unittest.TestCase):
 
         self.assertEqual(self.client.post("/api/hmi/logout").status_code, 200)
         self.store.assert_any_call(False)
+        self.end_plan.assert_called_once_with()
 
     def test_logout_without_a_session_keeps_the_service_flag(self):
 
@@ -431,6 +435,7 @@ class HmiRouteTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.store.assert_not_called()
+        self.end_plan.assert_not_called()
 
         expired = sign_session("test-secret", int(time.time()) - 1)
         self.client.cookies.set("hmi_service", expired)
@@ -1372,9 +1377,10 @@ class TestPlanApiTests(unittest.TestCase):
         self.assertIn("runBtn.disabled = !state.set_ready", script)
         self.assertIn("test_plan: true", script)
         self.assertIn("/api/test-plans/valve/stop", script)
-        self.assertIn("pressureWrap.hidden = !plan", script)
+        self.assertIn("row(pressureName, pressureText)", script)
+        self.assertNotIn('id="planPressure"', page)
         self.assertIn("readings.hidden = !plan", script)
-        self.assertIn('row("Actual position"', script)
+        self.assertIn('row("Valve Actual Position"', script)
         self.assertIn('row("State"', script)
         self.assertIn(".actions[hidden]", (Path(dashboard.BASE_DIR) / "static" / "css" / "style.css").read_text(encoding="utf-8"))
         self.assertIn('row("Frequency source"', script)

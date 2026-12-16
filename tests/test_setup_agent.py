@@ -1025,7 +1025,7 @@ class SetupAgentTest(unittest.TestCase):
             "Co znamena Homing na karte ventilu?": "650 krokov",
             "Co znamena LIVE na grafe?": "posledných 10 min",
             "Co znamena Autoscale na grafe?": "Full",
-            "Co znamena Clear alarm na karte ventilu?": "lište toto tlačidlo neruší",
+            "Co znamena Clear alarm na karte ventilu?": "potvrdí len alarm tohto ventilu",
             "Co znamena RUN in service mode?": "S4 ostáva",
         }
 
@@ -1040,6 +1040,44 @@ class SetupAgentTest(unittest.TestCase):
         self.assertFalse((self.var / "setup-usage.json").exists())
         self.assertIsNone(agent.pi_configuration_answer("Meria sa teplota Pi?"))
         self.assertFalse((self.var / "setup-usage.json").exists())
+
+    def test_step_driver_items_come_from_the_screen(self):
+
+        def fail(key, timeout):
+            raise AssertionError("a Step-Driver item does not call the model")
+
+        expected = {
+            "Co znamena ONLINE na karte ventilu?": "budič ventilu odpovedá",
+            "Co znamena OFFLINE na karte ventilu?": "neodpovedá",
+            "Co znamena AUTO na karte ventilu?": "sivý stav",
+            "Co znamena MANUAL na karte ventilu?": "zelený stav",
+            "Co znamena RUNNING na karte ventilu?": "práve ide",
+            "Co znamena STOP na karte ventilu?": "sivý stav, keď budič práve nejde",
+            "Co znamena ALARM na karte ventilu?": "poruchy pohybu",
+            "Co znamena OK na karte ventilu?": "poruchu pohybu nemá",
+            "Co znamena tlacidlo Manual na karte ventilu?": "prepne ventil do Manual",
+            "Co znamena tlacidlo Auto na karte ventilu?": "prepne ventil do Auto",
+            "Co znamena Position 0-100 % na karte ventilu?": "nie Actual",
+            "Co znamena minus a plus pri polohe na karte ventilu?": "Príkaz nepošlú",
+            "Co znamena SET polohy na karte ventilu?": "Mimo rozsahu sa nepošle",
+            "Co znamena Setpoint na karte ventilu?": "žiadaný tlak p7",
+            "Co znamena SET setpointu na karte ventilu?": "rozsahu na štítku",
+            "Co znamena Mode na karte ventilu?": "AUTO alebo MANUAL",
+            "Co znamena Requested na karte ventilu?": "posledná zadaná poloha",
+            "Co znamena Actual na karte ventilu?": "600 krokov je 100 %",
+            "Co znamena p_evap_prim na karte ventilu?": "nameraný tlak p7",
+            "Co znamena Last DB write na karte ventilu?": "starší ako 15 s",
+            "Co znamena Values unchanged since na karte ventilu?": "uložené hodnoty ventilu",
+            "Co znamena Phase na karte ventilu?": "TRIM_HOLD",
+            "som na karte step driver, ale neviem zmenit position": "menič nebeží a poloha už je platná",
+            "preco nejde zmenit polohu ventilu": "RUN in service mode",
+            "preco je position siva na karte ventilu": "pole zelené",
+        }
+
+        for text, piece in expected.items():
+            result = agent.ask(text, [], self.values, False, {}, var_dir=self.var, client_factory=fail)
+            self.assertIsNone(result["proposal"], text)
+            self.assertIn(piece, result["reply"], text)
 
     def test_card_alias_follows_the_device_not_a_pi_abbreviation(self):
 

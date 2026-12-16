@@ -42,6 +42,7 @@ function renderAlarms(rows) {
 
   renderAlarmRows(bar, alarms, Boolean(bar && bar.dataset.showAck !== "0"));
   renderAlarmRows(warnings, warns, false);
+  if (typeof paintTempWarning === "function") paintTempWarning();
 }
 
 

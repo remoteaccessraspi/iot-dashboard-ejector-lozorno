@@ -1382,7 +1382,7 @@ Autoscale prispôsobí osu grafu nameraným hodnotám. Druhý stav tlačidla je 
 
 **85. Čo znamená Clear alarm na karte ventilu?**
 
-Pred opravou Setup povedal, že čaká na stojaci menič a režim Manual. Clear alarm ruší alarm krokového pohonu. Master ho prijme, keď ventil práve nejde. Fáza sa vráti na IDLE a Pulse check sa vymaže. Červený alarm na lište toto tlačidlo neruší.
+Pred opravou Setup povedal, že čaká na stojaci menič a režim Manual. Clear alarm ruší alarm krokového pohonu. Master ho vykoná, až keď ventil stojí. Keď ventil práve ide, povel počká a vykoná sa po zastavení. Fáza sa vráti na IDLE a Pulse check sa vymaže. Homing alebo poloha zadané počas alarmu sa nespustia, treba ich stlačiť znova. Tlačidlo potvrdí len alarm tohto ventilu. Žlté varovania a porucha meniča ostanú.
 
 **86. Čo znamená RUN in service mode?**
 

@@ -2090,14 +2090,15 @@ def test_plan_answer(text):
     if "hodnot" in folded or "zobraz" in folded:
         reply = (
             "Pump test aj Valve test ukazujú tú istú tabuľku. "
-            "Je v nej p_gen_prim_from_frq, tlak z AI2 meniča v kPa, nie slučka p_gen_prim. "
-            "Ďalej Drive (RUN alebo STOP), External stop (rozopnuté S4), "
+            "p_gen_prim_from_frq, tlak z AI2 meniča v kPa, je v tabuľke. "
+            "Bez otvoreného plánu sa neukazuje. Nie je to slučka p_gen_prim. "
+            "Ďalej FRQ Drive (RUN alebo STOP), External stop (rozopnuté S4), "
             "Frequency (skutočná Hz), Set frequency (žiadaná Hz) a Frequency source. "
             "Pressure control (internal PID regulator) znamená interný PID regulátor meniča. "
             "Manual frequency je ručná frekvencia. "
             "Keď je zdroj ručná frekvencia, popis je Manual frequency. "
             "Keď je interný PID, popis je Pressure control (internal PID regulator). "
-            "V tej istej tabuľke sú Actual position, Set position a State: Idle keď ventil stojí, Active keď ide, Alarm pri poruche. "
+            "V tej istej tabuľke sú Valve Actual Position, Set position a State: Idle keď ventil stojí, Active keď ide, Alarm pri poruche. "
             "Prepínanie plánov kvôli aktuálnemu nastaveniu netreba. "
             "Tlačidlá frekvencie Valve test neukazuje a tlačidlá polohy Pump test neukazuje. "
             "Poznámka Alarms off znamená, že počas plánu sa nové alarmy nezakladajú. "
@@ -2138,8 +2139,9 @@ def test_plan_answer(text):
         )
     elif "p_gen" in folded or "ai2" in folded:
         reply = (
-            "p_gen_prim_from_frq je na karte Test-Plans raz, pod výberom plánu, v kPa. "
-            "Je to AI2 meniča. Slučka p_gen_prim je iný snímač."
+            "p_gen_prim_from_frq je na karte Test-Plans v tabuľke, keď je plán otvorený. "
+            "Bez otvoreného plánu sa neukazuje. "
+            "Je to AI2 meniča v kPa. Slučka p_gen_prim je iný snímač."
         )
     elif "ventil" in folded or "expanz" in folded or "valve" in folded:
         reply = (
@@ -2309,8 +2311,11 @@ _ITEM_MEANINGS = (
         "V zátvorke je skutočný posun a očakávaný posun."
     )),
     ("clear alarm", (
-        "Clear alarm ruší alarm krokového pohonu. Master ho prijme, keď ventil práve nejde. "
-        "Fáza sa vráti na IDLE a Pulse check sa vymaže. Červený alarm na lište toto tlačidlo neruší."
+        "Clear alarm ruší alarm krokového pohonu. Master ho vykoná, až keď ventil stojí. "
+        "Keď ventil práve ide, povel počká a vykoná sa po zastavení. "
+        "Fáza sa vráti na IDLE a Pulse check sa vymaže. "
+        "Homing alebo poloha zadané počas alarmu sa nespustia, treba ich stlačiť znova. "
+        "Tlačidlo potvrdí len alarm tohto ventilu. Žlté varovania a porucha meniča ostanú."
     )),
     ("dc bus", "DC bus je napätie medziobvodu meniča vo voltoch."),
     ("autoscale", (
@@ -2333,7 +2338,7 @@ _ITEM_MEANINGS = (
     ("(?<![a-z0-9])phase(?![a-z0-9])", (
         "Phase je fáza pohybu ventilu. IDLE je pokoj, HOMING_MOVE a HOMING_ZERO sú referenčný pohyb, "
         "POSITION_MOVE je jazda na polohu, TRIM_SETTLE je čakanie po kroku doladenia a pri ňom beží odpočet, "
-        "ALARM je porucha pohybu."
+        "TRIM_HOLD je čakanie, kým menič nie je v pásme, a ALARM je porucha pohybu."
     )),
     ("(?<![a-z0-9])live(?![a-z0-9])", (
         "LIVE na grafe obnovuje okno 5 min, 10 min, 30 min alebo 1 h. "
@@ -2380,6 +2385,128 @@ def item_meaning_answer(text):
             "question": False,
             "proposal": None,
         }
+
+    return None
+
+
+def valve_card_item_answer(text):
+
+    """Význam jednej položky na karte Step-Driver. None, keď veta nie je táto otázka."""
+
+    from iot_core.setup.manuals import fold
+
+    folded = fold(text or "")
+
+    if "ventil" not in folded and "step-driver" not in folded and "step driver" not in folded:
+        return None
+
+    if not re.search(r"znamena|vyznam|(?<![a-z0-9])co je(?![a-z0-9])", folded):
+        return None
+
+    if _CHANGE.search(folded) or _LABEL_VERB.search(folded):
+        return None
+
+    blocked = (
+        "Tlačidlá polohy, −, + a jej SET sú sivé, keď je ventil offline, v AUTO, práve ide, "
+        "v alarme, alebo keď menič nebeží a poloha už je platná."
+    )
+    items = (
+        ("offline", (
+            "OFFLINE je červený stav, keď budič ventilu neodpovedá. "
+            "Nie je to tlačidlo. Last DB write je pri tom červený."
+        )),
+        ("(?<![a-z0-9])online(?![a-z0-9])", (
+            "ONLINE je zelený stav, keď budič ventilu odpovedá. "
+            "Čerstvosť vzorky tým sama nie je. Tú farbí Last DB write."
+        )),
+        ("running", (
+            "RUNNING je zelený stav, keď budič ventilu práve ide. "
+            "Nie je to RUN meniča a nie je to tlačidlo."
+        )),
+        ("(?<![a-z0-9])stop(?![a-z0-9])", (
+            "STOP na karte ventilu je sivý stav, keď budič práve nejde. "
+            "Nie je to tlačidlo STOP. Táto karta tlačidlo STOP nemá."
+        )),
+        ("(?<![a-z0-9])alarm(?![a-z0-9])", (
+            "ALARM je červený stav poruchy pohybu ventilu. Text je pod tlačidlami. "
+            "Žlté varovanie teploty a porucha meniča sú iné. Ruší ho Clear alarm."
+        )),
+        ("(?<![a-z0-9])ok(?![a-z0-9])", (
+            "OK je zelený stav, keď ventil poruchu pohybu nemá."
+        )),
+        ("tlacidlo manual|manual tlacidlo", (
+            "Tlačidlo Manual prepne ventil do Manual. Samo ním nepohne. "
+            "Ostáva dostupné aj v AUTO. Posun polohy ide až potom, keď sú jeho tlačidlá zelené."
+        )),
+        ("tlacidlo auto|auto tlacidlo", (
+            "Tlačidlo Auto prepne ventil do Auto. Samo polohu nezadá. "
+            "V Auto ventil dolaďuje p7 a ručný posun percentami neberie. Tlačidlo ostáva dostupné."
+        )),
+        ("(?<![a-z0-9])auto(?![a-z0-9])", (
+            "AUTO na karte ventilu je sivý stav, keď je ventil v doladení p7. "
+            "Nie je to tlačidlo Auto a nie je to Auto na karte Test-Plans."
+        )),
+        ("(?<![a-z0-9])manual(?![a-z0-9])", (
+            "MANUAL na karte ventilu je zelený stav, keď ventil nie je v Auto. "
+            "Vtedy sa dá zadať poloha. Nie je to ručná frekvencia meniča."
+        )),
+        ("minus|plus", (
+            "− a + na karte ventilu len menia návrh polohy o 1 % v rozsahu 0 až 100. "
+            "Príkaz nepošlú. Pošle ho až SET. " + blocked
+        )),
+        ("set poloh|set polo", (
+            "SET pri polohe pošle návrh 0 až 100 %. Mimo rozsahu sa nepošle. "
+            "Ventil ide, len keď sú splnené podmienky pohybu. " + blocked
+        )),
+        ("position|poloh 0|0-100|0 az 100", (
+            "Position 0–100 % je návrh polohy. Po otvorení karty je v ňom 0, nie Actual. "
+            "− a + ho len menia a SET ho pošle. " + blocked
+        )),
+        ("set setpoint", (
+            "SET pri setpointe uloží zadaný tlak p7, keď je v rozsahu na štítku. "
+            "Mimo rozsahu sa neuloží. Ventilom sám nepohne. "
+            "Ide v Manual aj v Auto a tlačidlo ostáva dostupné."
+        )),
+        ("setpoint", (
+            "Setpoint na karte ventilu je žiadaný tlak p7. "
+            "Štítok ukazuje dovolený rozsah. SET ho uloží v Manual aj v Auto a ventilom sám nepohne. "
+            "Riadok Setpoint p7 ukazuje uloženú hodnotu v kPa na jedno desatinné miesto."
+        )),
+        ("(?<![a-z0-9])mode(?![a-z0-9])", (
+            "Mode je uložený režim ventilu, AUTO alebo MANUAL."
+        )),
+        ("requested", (
+            "Requested je posledná zadaná poloha. "
+            "Percentá sú celé číslo a za lomkou sú kroky. Keď príkaz chýba, je tam pomlčka."
+        )),
+        ("(?<![a-z0-9])actual(?![a-z0-9])", (
+            "Actual je poloha z počítadla krokov budiča, nie zo snímača na ventile. "
+            "Percentá sú na jedno desatinné miesto a za lomkou sú kroky. "
+            "600 krokov je 100 %. Keď počítadlo chýba, je tam pomlčka."
+        )),
+        ("p_evap_prim", (
+            "p_evap_prim na karte ventilu je nameraný tlak p7 zo slučky, v kPa na jedno desatinné miesto. "
+            "Auto ho porovnáva so setpointom. Nie je to žiadaná hodnota."
+        )),
+        ("last db write|posledn.{0,12}zapis", (
+            "Last DB write na karte ventilu je čas poslednej vzorky budiča. "
+            "Keď vzorka chýba, je tam čas stavu. "
+            "Červený a tučný je, keď je ventil offline alebo je tento čas starší ako 15 s."
+        )),
+        ("values unchanged|hodnot.{0,24}nezmen", (
+            "Values unchanged since sa ukáže, keď je nová vzorka čerstvá, "
+            "ale uložené hodnoty ventilu sa nezmenili a ich čas je iný a starší ako 15 s."
+        )),
+    )
+
+    for pattern, reply in items:
+        if re.search(pattern, folded):
+            return {
+                "reply": reply,
+                "understood": "položka na karte Step-Driver",
+                "question": False,
+                "proposal": None,
+            }
 
     return None
 
@@ -2676,9 +2803,47 @@ def valve_setpoint_answer(text):
         "reply": (
             "Žiadaný tlak p7 sa zadáva na karte ventilu, v Manual aj v Auto. "
             "Ukladá sa do riadiaceho stavu, nie do YAML. "
-            "V YAML blok p7_trim tento kľúč nemá. Doladenie ho použije, keď je ventil v Auto."
+            "V YAML blok p7_trim tento kľúč nemá. Doladenie ho použije, keď je ventil v Auto. "
+            "Riadok Setpoint p7 ukazuje uloženú hodnotu v kPa na jedno desatinné miesto. "
+            "Keď chýba, je tam pomlčka."
         ),
         "understood": "žiadaný tlak p7 expanzného ventilu",
+        "question": False,
+        "proposal": None,
+    }
+
+
+def valve_position_locked_answer(text):
+
+    """Prečo nejde zadať polohu na karte Step-Driver. None, keď veta nie je táto otázka."""
+
+    from iot_core.setup.manuals import fold
+
+    folded = fold(text or "")
+
+    if "ventil" not in folded and "step-driver" not in folded and "step driver" not in folded and "position" not in folded and "poloh" not in folded:
+        return None
+
+    if not re.search(r"position|poloh", folded):
+        return None
+
+    if re.search(r"znamena|vyznam|(?<![a-z0-9])co je(?![a-z0-9])", folded):
+        return None
+
+    if not re.search(r"neviem|nejde|nemozem|neda|sivy|siva|sive|vypnut|zablok|nedari", folded):
+        return None
+
+    return {
+        "reply": (
+            "Position na karte Step-Driver je sivá, keď je ventil offline, v AUTO, práve ide, v alarme, "
+            "alebo keď menič nebeží a poloha už je platná. "
+            "− a + len menia číslo v rozsahu 0 až 100 a príkaz nepošlú. "
+            "Pošle ho až SET, a to len keď je pole zelené. "
+            "Pole sa odomkne, keď je ventil ONLINE, v MANUAL, stojí, bez alarmu a menič beží. "
+            "Bežiaci menič zapne RUN in service mode na karte INVT. "
+            "Prvý Homing bez platnej polohy ide aj pri stojacom meniči, posun percentami nie."
+        ),
+        "understood": "sivá poloha na karte Step-Driver",
         "question": False,
         "proposal": None,
     }
@@ -2908,6 +3073,11 @@ def explained_answer(text, values):
     if later:
         return later
 
+    locked = valve_position_locked_answer(text)
+
+    if locked:
+        return locked
+
     position = valve_position_answer(text)
 
     if position:
@@ -2927,6 +3097,11 @@ def explained_answer(text, values):
 
     if item:
         return item
+
+    valve_item = valve_card_item_answer(text)
+
+    if valve_item:
+        return valve_item
 
     return ambiguous_start_answer(text, values)
 

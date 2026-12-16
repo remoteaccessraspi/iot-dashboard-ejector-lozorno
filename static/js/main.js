@@ -94,72 +94,89 @@ function isStale(dbTimeStr,serverTimeStr,thresholdSec=10){
 }
 
 
-// =====================================================
-// GENERIC TABLE (T, I, P)
-// =====================================================
+const TEMP_GROUPS = [
+  ["Evaporator", ["t_evap_in", "t_evap_out", "t_control"]],
+  ["Generator", ["t_gen_in", "t_gen_out"]],
+  ["Condenser", ["t_cond_in", "t_cond_out"]],
+];
 
-function renderTable(el,names,values,units=null,columns=1){
 
-  if(!el) return;
+function renderTemp(root, names, values, units, ids) {
 
-  const cols=Math.max(1, columns|0);
-  const items=[];
+  if (!root) return;
 
-  if(values && Array.isArray(values)){
+  const byId = new Map();
 
-    for(let i=0;i<values.length;i++){
-
-      const label=names ? safeName(names[i]) : `CH${i+1}`;
-      if(label===null) continue;
-
-      const unit=(units && units[i]) ? units[i] : null;
-      const v=fmt(values[i],unit);
-      const vtxt=(v===null) ? "-" : v;
-      const unitTxt=unit ? " "+unit : "";
-
-      items.push({
-        label: label,
-        text: vtxt+unitTxt
+  if (values && Array.isArray(values)) {
+    for (let i = 0; i < values.length; i++) {
+      const id = ids && ids[i] ? ids[i] : (names ? names[i] : null);
+      const label = names ? safeName(names[i]) : null;
+      if (!id || label === null) continue;
+      const unit = units && units[i] ? units[i] : null;
+      const value = fmt(values[i], unit);
+      byId.set(id, {
+        label,
+        text: (value === null ? "-" : value) + (unit ? " " + unit : ""),
       });
     }
   }
 
-  let html="";
+  const used = new Set();
+  const sections = TEMP_GROUPS.map(([title, channels]) => {
+    const rows = channels.filter((id) => byId.has(id));
+    rows.forEach((id) => used.add(id));
+    return [title, rows];
+  });
+  const rest = [...byId.keys()].filter((id) => !used.has(id));
+  if (rest.length) sections.push(["", rest]);
 
-  if(items.length===0){
+  root.innerHTML = sections
+    .filter(([, rows]) => rows.length)
+    .map(([title, rows]) => {
+      const body = rows.map((id) => {
+        const item = byId.get(id);
+        return `<div class="temp-row" data-channel="${escapeHtml(id)}" data-label="${escapeHtml(item.label)}"><span>${escapeHtml(item.label)}</span><b>${escapeHtml(item.text)}</b></div>`;
+      }).join("");
+      const heading = title ? `<h2>${escapeHtml(title)}</h2>` : "";
+      return `<section class="hmi-panel temp-group">${heading}${body}</section>`;
+    })
+    .join("");
 
-    html+=`
-      <tr>
-        <td colspan="${cols*2}">No sensors</td>
-      </tr>
-    `;
-    el.innerHTML=html;
-    return;
-  }
+  paintTempWarning();
+}
 
-  for(let i=0;i<items.length;i+=cols){
 
-    html+="<tr>";
+function renderChannelRows(root, names, values, units) {
 
-    for(let c=0;c<cols;c++){
+  if (!root) return;
 
-      const item=items[i+c];
+  const rows = [];
 
-      if(!item){
-        html+="<td></td><td></td>";
-        continue;
-      }
-
-      html+=`
-        <td class="ch-label">${escapeHtml(item.label)}</td>
-        <td class="ch-value">${escapeHtml(item.text)}</td>
-      `;
+  if (values && Array.isArray(values)) {
+    for (let i = 0; i < values.length; i++) {
+      const label = names ? safeName(names[i]) : null;
+      if (label === null) continue;
+      const unit = units && units[i] ? units[i] : null;
+      const value = fmt(values[i], unit);
+      const text = (value === null ? "-" : value) + (unit ? " " + unit : "");
+      rows.push(`<div class="loop-row"><span>${escapeHtml(label)}</span><b>${escapeHtml(text)}</b></div>`);
     }
-
-    html+="</tr>";
   }
 
-  el.innerHTML=html;
+  root.innerHTML = rows.length ? rows.join("") : `<div class="loop-row"><span>No sensors</span><b>-</b></div>`;
+}
+
+
+function paintTempWarning() {
+
+  const row = document.querySelector('.temp-row[data-channel="t_cond_in"]');
+  const bar = document.getElementById("warnBar");
+
+  if (!row) return;
+
+  const label = row.dataset.label || "";
+  const text = bar && !bar.hidden ? bar.textContent : "";
+  row.classList.toggle("warn", Boolean(text) && (text.includes(label) || text.includes("t_cond_in")));
 }
 
 
@@ -209,6 +226,13 @@ async function tick(){
 
     setDb(data.db_status);
 
+    const connection = document.getElementById("connState");
+    if (connection) {
+      const up = data.ssh_connected === true;
+      connection.textContent = up ? "Connected" : "No connection";
+      connection.classList.toggle("ok", up);
+    }
+
 
     // --------------------------------------------------
     // LAST DB WRITE TIMES
@@ -248,27 +272,17 @@ async function tick(){
     // SENSOR TABLES
     // --------------------------------------------------
 
-    renderTable(
-      document.getElementById("tTable"),
-      data.t_names,
-      data.t,
-      data.t_units,
-      3
-    );
+    const tempGroups = document.getElementById("tempGroups");
+    if (tempGroups) {
+      renderTemp(tempGroups, data.t_names, data.t, data.t_units, data.t_ids);
+    }
 
-    renderTable(
-      document.getElementById("iTable"),
-      data.i_names,
-      data.i,
-      data.i_units
-    );
-
-    renderTable(
-      document.getElementById("pTable"),
-      data.p_names,
-      data.p,
-      data.p_units
-    );
+    const loopCurrents = document.getElementById("loopCurrents");
+    const loopConverted = document.getElementById("loopConverted");
+    if (loopCurrents && loopConverted) {
+      renderChannelRows(loopCurrents, data.i_names, data.i, data.i_units);
+      renderChannelRows(loopConverted, data.p_names, data.p, data.p_units);
+    }
 
     renderGd20(data.gd20, data.server_time);
     renderEm2rs(data.em2rs, data.server_time, {
@@ -313,14 +327,18 @@ function renderGd20(gd20, serverTime){
 
   const last=document.getElementById("gd20LastDb");
   const status=document.getElementById("gd20Status");
-  const table=document.getElementById("gd20Table");
+  const live=document.getElementById("gd20Live");
 
-  if(!table || !status) return;
+  if(!live || !status) return;
+
+  function showEmpty(text){
+    live.textContent=text;
+  }
 
   if(!gd20){
     if(last) last.textContent="-";
     status.innerHTML='<span class="pill bad">OFFLINE</span>';
-    table.innerHTML="<tr><td class=\"gd20-label\" colspan=\"6\">No data</td></tr>";
+    showEmpty("No data");
     return;
   }
 
@@ -392,29 +410,13 @@ function renderGd20(gd20, serverTime){
   }
 
   if(shown.length===0){
-    table.innerHTML = `<tr><td class="gd20-label" colspan="6">No sensors</td></tr>`;
+    showEmpty("No sensors");
     return;
   }
 
-  let html = "";
-
-  for(let i=0; i<shown.length; i+=3){
-    html += "<tr>";
-    for(let col=0; col<3; col++){
-      const item = shown[i+col];
-      if(!item){
-        html += `<td class="gd20-label"></td><td class="gd20-value"></td>`;
-        continue;
-      }
-      html += `
-        <td class="gd20-label">${escapeHtml(item[0])}</td>
-        <td class="gd20-value">${escapeHtml(item[1])} ${escapeHtml(item[2])}</td>
-      `;
-    }
-    html += "</tr>";
-  }
-
-  table.innerHTML = html;
+  live.innerHTML = shown.map(function(item){
+    return `<div class="gd20-value-row"><span>${escapeHtml(item[0])}</span><b>${escapeHtml(item[1])} ${escapeHtml(item[2])}</b></div>`;
+  }).join("");
 }
 
 
@@ -549,17 +551,21 @@ function renderEm2rs(em2rs, serverTime, pressure){
 
   const last=document.getElementById("em2rsLastDb");
   const status=document.getElementById("em2rsStatus");
-  const table=document.getElementById("em2rsTable");
+  const live=document.getElementById("em2rsLive");
   const note=document.getElementById("em2rsNote");
 
-  if(!table || !status) return;
+  if(!live || !status) return;
+
+  function showEmpty(text){
+    live.textContent=text;
+  }
 
   window.em2rsView = em2rs || null;
 
   if(!em2rs){
     if(last) last.textContent="-";
     status.innerHTML='<span class="pill bad">OFFLINE</span>';
-    table.innerHTML="<tr><td class=\"em2rs-label\" colspan=\"6\">No data</td></tr>";
+    showEmpty("No data");
     applyEm2rsButtons();
     return;
   }
@@ -644,25 +650,16 @@ function renderEm2rs(em2rs, serverTime, pressure){
     ["Phase", em2rsPhaseLabel(em2rs)],
   ];
 
-  const rowCount=Math.ceil(rows.length / 2);
-  let html="";
-  for(let r=0; r<rowCount; r++){
-    const left=rows[r*2];
-    const mid=rows[r*2+1];
-    html += `
-      <tr>
-        <td class="em2rs-label">${left ? escapeHtml(left[0]) : ""}</td>
-        <td class="em2rs-value">${left ? escapeHtml(left[1]) : ""}</td>
-        <td class="em2rs-label">${mid ? escapeHtml(mid[0]) : ""}</td>
-        <td class="em2rs-value"${mid && mid[0]==="Phase" ? " id=\"em2rsPhase\"" : ""}>${mid ? escapeHtml(mid[1]) : ""}</td>
-        ${r===0 ? `<td class="em2rs-label">${escapeHtml(homing[0])}</td><td class="em2rs-value">${escapeHtml(homing[1])}</td>` : ""}
-        ${r===1 ? `<td class="em2rs-label">${escapeHtml(pressureName)}</td><td class="em2rs-value">${escapeHtml(pressureText)}</td>` : ""}
-        ${r===2 ? `<td class="em2rs-label ${gd20Class}">INVT</td><td class="em2rs-value ${gd20Class}">${escapeHtml(gd20Text)}</td>` : ""}
-      </tr>
-    `;
-  }
-
-  table.innerHTML = html;
+  const items = rows.concat([
+    homing,
+    [pressureName, pressureText],
+    ["INVT", gd20Text, gd20Class],
+  ]);
+  live.innerHTML = items.map(function(item){
+    const id = item[0]==="Phase" ? " id=\"em2rsPhase\"" : "";
+    const cls = item[2] ? " "+item[2] : "";
+    return `<div class="em2rs-value-row${cls}"><span>${escapeHtml(item[0])}</span><b${id}>${escapeHtml(item[1])}</b></div>`;
+  }).join("");
 
   if(note){
     if(em2rs.alarm_text){

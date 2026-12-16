@@ -10,6 +10,9 @@ Zdroj: INVT Goodrive20-EU V1.9, `docs/manuals/GD20-EU VFD Manual _V1.9.pdf`. Sku
 | `P09.00` | zdroj PID referencie | `6` = Modbus `0x2002` | nezapisuje |
 | `P09.02` | zdroj spätnej väzby | `1` = AI2 | nezapisuje |
 | `P09.03` | smer PID | `0` kladný, `1` záporný | nezapisuje |
+| `P09.04` | Kp | 0,00–100,00, default 1,00 | nezapisuje |
+| `P09.05` | Ti | 0,00–10,00 s, default 0,10 | nezapisuje |
+| `P09.06` | Td | 0,00–10,00 s, default 0,00 | nezapisuje |
 
 Interný PID sa aktivuje hodnotou P00.06 = 7, alebo P00.07 = 7. P00.07 master nezapisuje. P00.06 pri štarte nezapisuje a Setup-Agent ho nezapisuje. Sedmička v YAML je očakávaná hodnota pre diagnostiku. Počas Pump test master P00.06 prepne na 8 po Confirm. Späť na 7 ide pri End test a odchode, keď bol pred kartou interný PID. Podrobnosti sú v TEST_PLANS.md.
 

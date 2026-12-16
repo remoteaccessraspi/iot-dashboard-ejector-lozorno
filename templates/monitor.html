@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <title>IOT HMI - {{ model }}</title>
   <link rel="stylesheet" href="{{ request.url_for('static', path='css/style.css') }}?v={{ static_version('css/style.css') }}">
+  {% if device == "ck3083" or device == "ck7082" %}<style>html { background: #061923; }</style>{% endif %}
 </head>
-<body>
+<body class="{% if device == 'ck3083' %}temp-page{% elif device == 'ck7082' %}loop-page{% endif %}{% if device == 'ck3083' or device == 'ck7082' %} hmi-theme{% if service_active(request) %} hmi-service{% endif %}{% endif %}">
 
 {% include "header.html" %}
 
@@ -13,30 +14,26 @@
   Auto refresh: <span id="refreshMs"></span> ms |
   Last update: <span id="lastUpdate">-</span> |
   DB: <span id="dbStatus" class="pill bad">?</span>
+  {% if device == "ck3083" %}| PT100 · Last DB write: <span id="tLastDb">-</span>{% endif %}
+  {% if device == "ck7082" %}| 4–20 mA · Last DB write: <span id="iLastDb">-</span>{% endif %}
 </div>
 
 <div class="row">
 
-  <div class="card">
-    <div class="title">{{ model }}</div>
+  <div class="card{% if device == 'ck3083' %} hmi-frame temp-card{% elif device == 'ck7082' %} hmi-frame loop-card{% endif %}">
+    <div class="title{% if device == 'ck3083' %} temp-head{% elif device == 'ck7082' %} loop-head{% endif %}">{{ model }}</div>
     {% if device == "ck3083" %}
-    <div class="small">
-      PT100 · Last DB write: <span id="tLastDb">-</span>
-    </div>
-    <table id="tTable"></table>
-    {% else %}
-    <div class="small">
-      4–20 mA · Last DB write: <span id="iLastDb">-</span>
-    </div>
-    <div class="device-cols">
-      <div>
-        <div class="section-title">Currents</div>
-        <table id="iTable"></table>
-      </div>
-      <div>
-        <div class="section-title">Converted</div>
-        <table id="pTable"></table>
-      </div>
+    <div id="tempGroups" class="temp-groups"></div>
+    {% elif device == "ck7082" %}
+    <div class="loop-cols">
+      <section class="hmi-panel loop-panel">
+        <h2>Currents</h2>
+        <div id="loopCurrents"></div>
+      </section>
+      <section class="hmi-panel loop-panel">
+        <h2>Converted</h2>
+        <div id="loopConverted"></div>
+      </section>
     </div>
     {% endif %}
     <div id="warnBar" class="alarm-bar" hidden></div>

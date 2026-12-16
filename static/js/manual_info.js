@@ -18,8 +18,37 @@
 
   function renderUsage(u) {
     if (!u) return;
-    usageLine.textContent = `Questions today ${u.questions_today}/${u.daily_limit}`;
-    usageLine.classList.toggle("setup-error", u.questions_today >= u.daily_limit);
+    const now = Number(u.questions_today);
+    const limit = Number(u.daily_limit);
+    const nowNode = document.getElementById("manualInfoUsageNow");
+    const limitNode = document.getElementById("manualInfoUsageLimit");
+    const fill = document.getElementById("manualInfoUsageFill");
+    if (nowNode) nowNode.textContent = Number.isFinite(now) ? String(now) : "-";
+    if (limitNode) limitNode.textContent = Number.isFinite(limit) ? String(limit) : "-";
+    const ratio = limit > 0
+      ? Math.min(1, Math.max(0, now / limit))
+      : (now > 0 ? 1 : 0);
+    if (fill) fill.style.width = (ratio * 100) + "%";
+    usageLine.classList.toggle("setup-error", Number.isFinite(now) && Number.isFinite(limit) && now >= limit);
+  }
+
+  function setConnection(up) {
+    const connection = document.getElementById("connState");
+    if (!connection) return;
+    connection.textContent = up ? "Connected" : "No connection";
+    connection.classList.toggle("ok", Boolean(up));
+  }
+
+  async function refreshConnection() {
+    if (!document.getElementById("connState")) return;
+    try {
+      const response = await fetch("/api/latest", {cache: "no-store"});
+      if (!response.ok) throw new Error("status");
+      const data = await response.json();
+      setConnection(data.ssh_connected === true);
+    } catch (error) {
+      setConnection(false);
+    }
   }
 
   function scroll() {
@@ -102,7 +131,9 @@
   }
 
   refresh();
+  refreshConnection();
   window.setInterval(refresh, 10000);
+  window.setInterval(refreshConnection, 2000);
   input.focus();
 
 })();

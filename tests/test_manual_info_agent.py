@@ -190,16 +190,20 @@ class ManualInfoAgentTest(unittest.TestCase):
         self.assertEqual(result, {"reply": setup_agent.channel_catalog()})
         self.assertNotIn("proposal", result)
 
-    def test_a_rename_stays_with_the_model_and_has_no_proposal(self):
+    def test_a_rename_is_explained_without_a_proposal(self):
 
         result, client = self._ask(
             {"reply": "Zmenu robí karta Setup-Agent v servise.", "changes": [{"key": "channels.t1.label", "new": "x"}]},
             text="premenuj t_evap_in na t-evap_in",
         )
 
-        self.assertEqual(result, {"reply": "Zmenu robí karta Setup-Agent v servise."})
-        self.assertIsNotNone(client.sent)
+        self.assertEqual(result, {"reply": (
+            "Zmenu zobrazovaného názvu kanála t1 z t_evap_in na t-evap_in "
+            "robí karta Setup-Agent v servisnom režime. Interné meno t_evap_in ostáva."
+        )})
+        self.assertIsNone(client.sent)
         self.assertNotIn("changes", result)
+        self.assertNotIn("proposal", result)
 
     def test_reply_only_no_proposal_fields(self):
 

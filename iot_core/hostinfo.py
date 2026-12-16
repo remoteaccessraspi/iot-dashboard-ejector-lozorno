@@ -22,6 +22,22 @@ POLL_S = 15 * 60
 _SKIP = {"secrets.yaml"}
 
 
+def ssh_established(text):
+
+    return any(line.strip() for line in str(text or "").splitlines())
+
+
+def ssh_connected(run=None):
+
+    run = run or _run
+    text, error = run(["ss", "-H", "-tn", "state", "established", "sport", "=", ":22"], timeout=1)
+
+    if error and not text:
+        return False
+
+    return ssh_established(text)
+
+
 def wait_seconds(record, started, now):
 
     online = bool((record.get("tailscale") or {}).get("online"))

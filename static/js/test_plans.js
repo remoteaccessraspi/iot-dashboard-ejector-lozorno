@@ -100,7 +100,11 @@
       freqInput.step = String(plan.frequency_step_hz);
       const freqLabel = document.getElementById("freqLabel");
       if (freqLabel) {
-        freqLabel.textContent = "Frequency " + plan.frequency_min_hz + "–" + plan.frequency_max_hz + " Hz";
+        freqLabel.replaceChildren();
+        const mark = document.createElement("span");
+        mark.className = "plan-mark";
+        mark.textContent = "FRQ";
+        freqLabel.append(mark, document.createTextNode(" " + plan.frequency_min_hz + "–" + plan.frequency_max_hz + " Hz"));
       }
       if (!freqDirty) freqInput.value = state.frequency_hz !== "" ? state.frequency_hz : "0";
       const shown = Number(freqInput.value);
@@ -137,12 +141,6 @@
     const sourceLabel = sourceNames[sourceCode] || (sourceCode ? "Other" : "-");
     const pressureName = state.pressure_alias || "p_gen_prim_from_frq";
     const pressureText = num(state.pressure_kpa, 1) + " kPa";
-    const pressureNameEl = document.getElementById("genPressureName");
-    const pressureEl = document.getElementById("genPressure");
-    const pressureWrap = document.getElementById("planPressure");
-    if (pressureNameEl) pressureNameEl.textContent = pressureName;
-    if (pressureEl) pressureEl.textContent = pressureText;
-    if (pressureWrap) pressureWrap.hidden = !plan;
 
     const readings = document.getElementById("planReadings");
     if (readings) readings.hidden = !plan;
@@ -153,17 +151,37 @@
       ? state.valve_set_pct
       : state.valve_target_pct;
     const set = setSource == null || setSource === "" ? "-" : num(setSource, 1) + " %";
-    tableEl.replaceChildren(
-      row("Drive", state.drive_running ? "RUN" : "STOP"),
+    const top = [
+      row("FRQ Drive", state.drive_running ? "RUN" : "STOP"),
       row("External stop", state.external_stop ? "ON" : "off"),
       row("Frequency", num(state.frequency_actual_hz, 2) + " Hz"),
       row("Set frequency", num(state.frequency_set_hz, 2) + " Hz"),
       row("Frequency source", sourceLabel),
       row(pressureName, pressureText),
-      row("Actual position", actual),
+    ];
+    const bottom = [
+      row("Valve Actual Position", actual),
       row("Set position", set),
       row("State", activity),
-    );
+    ];
+    const posTable = document.getElementById("planPosTable");
+    const posWrap = document.getElementById("planPos");
+    if (posTable) {
+      tableEl.replaceChildren(...top);
+      posTable.replaceChildren(...bottom);
+    } else {
+      tableEl.replaceChildren(...top, ...bottom);
+    }
+    if (posWrap) posWrap.hidden = !plan;
+    const ringText = document.getElementById("planRingText");
+    const ringArc = document.getElementById("planRingArc");
+    const shownPct = Number(state.valve_actual_pct);
+    if (ringText) ringText.textContent = Number.isFinite(shownPct) ? Math.round(shownPct) + "%" : "-";
+    if (ringArc) {
+      const turn = 2 * Math.PI * 28;
+      const part = Number.isFinite(shownPct) ? Math.max(0, Math.min(100, shownPct)) / 100 * turn : 0;
+      ringArc.setAttribute("stroke-dasharray", part.toFixed(1) + " " + turn.toFixed(1));
+    }
     const bits = [];
     if (state.valve_position_valid === 0) bits.push("Homing required before a position move");
     if (plan && plan.alarms === false) bits.push("Alarms off");
@@ -188,6 +206,21 @@
       dbEl.className = "pill ok";
       lastEl.textContent = new Date().toISOString().slice(0, 19).replace("T", " ");
       render();
+      const connection = document.getElementById("connState");
+      if (connection) {
+        try {
+          const latest = await fetch("/api/latest", {cache: "no-store"});
+          if (latest.ok) {
+            const data = await latest.json();
+            const up = data.ssh_connected === true;
+            connection.textContent = up ? "Connected" : "No connection";
+            connection.classList.toggle("ok", up);
+          }
+        } catch (error) {
+          connection.textContent = "No connection";
+          connection.classList.remove("ok");
+        }
+      }
     } catch (error) {
       dbEl.textContent = "ERROR";
       dbEl.className = "pill bad";

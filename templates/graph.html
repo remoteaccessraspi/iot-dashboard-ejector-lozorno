@@ -7,6 +7,7 @@
 <title>IOT HMI - Graph</title>
 
 <link rel="stylesheet" href="{{ request.url_for('static', path='css/style.css') }}?v={{ static_version('css/style.css') }}">
+<style>html { background: #061923; }</style>
 
 <!-- Chart.js -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
@@ -14,62 +15,9 @@
 <!-- Zoom plugin -->
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1"></script>
 
-<style>
-
-.graph-controls label{
-    font-size:20px;
-    line-height:1.2;      /* 👈 hustejšie riadky */
-    margin:2px 0;         /* 👈 menšie medzery medzi položkami */
-    display:block;
-}
-
-.graph-controls b{
-    font-size:20px;
-    margin-bottom:6px;    /* 👈 menšia medzera pod nadpisom */
-    display:block;
-}
-
-.graph-controls b.device-heading{
-    color:#00e676;
-}
-
-.graph-controls{
-    gap:20px !important;  /* 👈 menšia medzera medzi stĺpcami */
-}
-
-.axis-scale-row{
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
-    margin:0 8px 8px;
-}
-
-.axis-btn.axis-auto{
-    background:#1565c0;
-}
-
-.axis-btn.axis-full{
-    background:#e65100;
-}
-
-.live-row{
-    display:flex;
-    align-items:center;
-    gap:12px;
-    flex-wrap:wrap;
-}
-
-.live-note{
-    font-size:16px;
-    line-height:1.3;
-    max-width:240px;
-}
-
-</style>
-
 </head>
 
-<body class="graph-page">
+<body class="graph-page hmi-theme{% if service_active(request) %} hmi-service{% endif %}">
 
 {% include "header.html" %}
 
@@ -77,12 +25,12 @@
 
 <div class="card">
 
-<div class="graph-controls" style="display:flex;flex-wrap:wrap;gap:40px;margin-bottom:20px">
+<div class="graph-controls">
 
 <!-- TEMPERATURE -->
-<div>
+<div class="graph-group">
 
-<b class="device-heading">{{ card_alias("ck_3083es_8ch") }}</b><br>
+<b class="device-heading">{{ card_alias("ck_3083es_8ch") }}</b>
 
 {% for name in t_names %}
 {% set idx = loop.index %}
@@ -90,7 +38,7 @@
 <label>
 <input type="checkbox" value="t{{ idx }}" data-label="{{ name }}" data-full-min="0" data-full-max="150">
 {{ name }}{% if t_units[idx-1] %} ({{ t_units[idx-1] }}){% endif %}
-</label><br>
+</label>
 {% endif %}
 {% endfor %}
 
@@ -98,9 +46,9 @@
 
 
 <!-- PRESSURE -->
-<div>
+<div class="graph-group">
 
-<b class="device-heading">{{ card_alias("ck_7082e_8ch") }}</b><br>
+<b class="device-heading">{{ card_alias("ck_7082e_8ch") }}</b>
 
 {% for name in p_names %}
 {% set idx = loop.index %}
@@ -108,7 +56,7 @@
 <label>
 <input type="checkbox" value="p{{ idx }}" data-label="{{ name }}" data-unit="{{ p_units[idx-1] }}">
 {{ name }}{% if p_units[idx-1] %} ({{ p_units[idx-1] }}){% endif %}
-</label><br>
+</label>
 {% endif %}
 {% endfor %}
 
@@ -116,33 +64,33 @@
 
 
 <!-- GD20 -->
-<div>
+<div class="graph-group">
 
-<b class="device-heading">{{ card_alias("invt_gd20") }}</b><br>
+<b class="device-heading">{{ card_alias("invt_gd20") }}</b>
 
 {% if show_gd20_ai2 %}
 <label>
 <input type="checkbox" value="gd20_ai2" data-label="{{ ai2_label }}" data-unit="kPa" data-full-min="{{ gd20_min_kpa }}" data-full-max="{{ gd20_max_kpa }}">
 {{ ai2_label }} (kPa)
-</label><br>
+</label>
 {% endif %}
 
 {% if show_gd20_pid %}
 <label>
 <input type="checkbox" value="gd20_pid_feedback" data-label="{{ pid_label }}" data-unit="kPa" data-full-min="{{ gd20_min_kpa }}" data-full-max="{{ gd20_max_kpa }}">
 {{ pid_label }} (kPa)
-</label><br>
+</label>
 {% endif %}
 
 </div>
 
 
 <!-- RANGE -->
-<div>
+<div class="graph-group">
 
-<b>Range</b><br>
+<b>Range</b>
 
-<select id="range" style="font-size:20px">
+<select id="range">
 
 <option value="5m">5 min</option>
 <option value="10m">10 min</option>
@@ -155,36 +103,28 @@
 
 </select>
 
-<br><br>
-
-<button onclick="loadGraph()" style="font-size:20px;padding:8px 18px">
-Load
-</button>
-
-<br><br>
-
-<div class="live-row">
-<button id="btnLive"
-        class="btn-live"
-        onclick="toggleLive()"
-        style="font-size:20px;padding:8px 18px">
-
-LIVE
-
-</button>
-<span class="live-note">5 min, 10 min, 30 min and 1 h. Longer ranges show the last 10 min.</span>
+<div class="graph-actions">
+<button type="button" class="btn-load" onclick="loadGraph()">Load</button>
+<button id="btnLive" class="btn-live" type="button" onclick="toggleLive()">LIVE</button>
 </div>
+<div class="live-note">Live: 5 min, 10 min, 30 min and 1 h. Longer ranges show the last 10 min.</div>
 
 </div>
 
 </div>
 
+<div class="graph-plot">
+<div class="axis-key">
+  <span class="axis-key-icon" aria-hidden="true"></span>
+  <span>Icon above an axis switches Autoscale. Orange shows the full range.</span>
+</div>
 <div class="axis-scale-row">
-<button type="button" id="btnScalePress" class="axis-btn axis-auto" style="font-size:20px;padding:8px 18px">Autoscale</button>
-<button type="button" id="btnScaleFlow" class="axis-btn axis-auto" style="font-size:20px;padding:8px 18px">Autoscale</button>
-<button type="button" id="btnScaleTemp" class="axis-btn axis-auto" style="font-size:20px;padding:8px 18px">Autoscale</button>
+<button type="button" id="btnScalePress" class="axis-btn axis-auto" aria-label="Autoscale">Autoscale</button>
+<button type="button" id="btnScaleFlow" class="axis-btn axis-auto" aria-label="Autoscale">Autoscale</button>
+<button type="button" id="btnScaleTemp" class="axis-btn axis-auto" aria-label="Autoscale">Autoscale</button>
 </div>
-<canvas id="chart" height="120"></canvas>
+<canvas id="chart"></canvas>
+</div>
 <div id="warnBar" class="alarm-bar" hidden></div>
 
 </div>

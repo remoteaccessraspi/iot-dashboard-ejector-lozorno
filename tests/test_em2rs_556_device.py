@@ -467,6 +467,7 @@ class Em2rs556DeviceTest(unittest.TestCase):
     def test_manual_move_during_trim_drops_the_old_step(self):
 
         device, _conn, now, client = _trimmer(158.4)
+        device.gd20_running = True
         device._trim_step = 40
         device._trim_p7_before = 150.0
         device.motion_phase = "TRIM_SETTLE"
@@ -976,6 +977,7 @@ class Em2rs556DeviceTest(unittest.TestCase):
 
         device = _armed()
         device.position_valid = True
+        device.gd20_running = True
         client = _drive()
         conn = _ControlConn({"em2rs_position_pct": ("50", "click")})
 

@@ -68,7 +68,7 @@ class CodeLookupTests(unittest.TestCase):
         first = text.splitlines()[0]
 
         self.assertTrue(first.startswith("static/js/main.js:"))
-        self.assertIn(">INVT<", first)
+        self.assertIn('["INVT"', first)
         self.assertNotIn("invt_gd20", first)
         line = int(first.split(":")[1])
         window = code_lookup.read_file("static/js/main.js", line, ROOT)

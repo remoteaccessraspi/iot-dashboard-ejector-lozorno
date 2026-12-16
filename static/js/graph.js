@@ -347,12 +347,11 @@ const axisUnits = {
 
         const ctx = chart.ctx
         ctx.save()
-        ctx.fillStyle = "#fff"
-        ctx.font = "bold 18px Arial"
+        ctx.fillStyle = "#ffffff"
+        ctx.font = "700 13px system-ui, sans-serif"
         ctx.textBaseline = "bottom"
 
-        const line = 22
-        const y = area.top - 6 - line
+        const y = area.top - 22
 
         const drawTitle = (scale, text) => {
             if (!scale || scale.options.display === false) return
@@ -366,6 +365,7 @@ const axisUnits = {
         drawTitle(chart.scales.yTemp, "°C")
 
         ctx.restore()
+        placeAxisButtons(chart)
     }
 }
 
@@ -387,6 +387,65 @@ function pinTimeTicks(scale) {
     scale.ticks = picked
 }
 
+function quietGrid(draw) {
+
+    return {
+        drawOnChartArea: draw,
+        color: "#3d4852",
+        lineWidth: 0.7,
+        tickColor: "#ffffff",
+        tickWidth: 1
+    }
+}
+
+
+const fineGrid = {
+    id: "fineGrid",
+    beforeDraw(chart) {
+        const area = chart.chartArea
+        if (!area) return
+
+        const ctx = chart.ctx
+        ctx.save()
+        ctx.strokeStyle = "#2c3640"
+        ctx.lineWidth = 0.4
+
+        const minors = (scale, horizontal) => {
+            if (!scale || scale.options.display === false) return
+            const ticks = scale.ticks || []
+
+            for (let i = 0; i < ticks.length - 1; i++) {
+                const a = scale.getPixelForTick(i)
+                const b = scale.getPixelForTick(i + 1)
+
+                for (let step = 1; step <= 3; step++) {
+                    const pos = a + (b - a) * step / 4
+                    ctx.beginPath()
+                    if (horizontal) {
+                        ctx.moveTo(area.left, pos)
+                        ctx.lineTo(area.right, pos)
+                    } else {
+                        ctx.moveTo(pos, area.top)
+                        ctx.lineTo(pos, area.bottom)
+                    }
+                    ctx.stroke()
+                }
+            }
+        }
+
+        minors(chart.scales.x, false)
+
+        for (const id of ["yPress", "yFlow", "yTemp"]) {
+            const scale = chart.scales[id]
+            if (!scale || !scale.options.grid || scale.options.grid.drawOnChartArea === false) continue
+            minors(scale, true)
+        }
+
+        ctx.restore()
+    }
+}
+
+
 function renderChart(series) {
 
     if (chart)
@@ -398,7 +457,7 @@ function renderChart(series) {
 
         type: "line",
 
-        plugins: [axisUnits],
+        plugins: [fineGrid, axisUnits],
 
         data: {
             labels: series.labels,
@@ -408,10 +467,17 @@ function renderChart(series) {
         options: {
 
             responsive: true,
+            maintainAspectRatio: false,
             animation: false,
+            color: "#ffffff",
+
+            elements: {
+                line: { borderWidth: 2 },
+                point: { radius: 0 }
+            },
 
             layout: {
-                padding: { top: 36 }
+                padding: { top: 42 }
             },
 
             interaction: {
@@ -429,8 +495,8 @@ function renderChart(series) {
 
                 legend: {
                     labels: {
-                        font: { size: 20, weight: "bold" },
-                        color: "#fff"
+                        font: { size: 13, weight: "bold" },
+                        color: "#ffffff"
                     }
                 },
 
@@ -446,15 +512,16 @@ function renderChart(series) {
                     afterBuildTicks: pinTimeTicks,
                     ticks: {
                         autoSkip: false,
-                        font: { size: 18, weight: "bold" },
-                        color: "#fff",
-                        maxRotation: 90,
-                        minRotation: 90
+                        font: { size: 13 },
+                        color: "#ffffff",
+                        maxRotation: 0,
+                        minRotation: 0
                     },
                     border: {
-                        color: "#fff",
+                        color: "#ffffff",
                         width: 2
-                    }
+                    },
+                    grid: quietGrid(true)
                 },
 
                 yPress: {
@@ -464,14 +531,14 @@ function renderChart(series) {
                     min: limitsFor("yPress", series.pressScale).min,
                     max: limitsFor("yPress", series.pressScale).max,
                     ticks: {
-                        font: { size: 18, weight: "bold" },
-                        color: "#fff"
+                        font: { size: 13 },
+                        color: "#ffffff"
                     },
                     border: {
-                        color: "#fff",
+                        color: "#ffffff",
                         width: 2
                     },
-                    grid: { drawOnChartArea: place.yPress.grid }
+                    grid: quietGrid(place.yPress.grid)
                 },
 
                 yFlow: {
@@ -481,14 +548,14 @@ function renderChart(series) {
                     min: limitsFor("yFlow", series.flowScale).min,
                     max: limitsFor("yFlow", series.flowScale).max,
                     ticks: {
-                        font: { size: 18, weight: "bold" },
-                        color: "#fff"
+                        font: { size: 13 },
+                        color: "#ffffff"
                     },
                     border: {
-                        color: "#fff",
+                        color: "#ffffff",
                         width: 2
                     },
-                    grid: { drawOnChartArea: place.yFlow.grid }
+                    grid: quietGrid(place.yFlow.grid)
                 },
 
                 yTemp: {
@@ -498,20 +565,21 @@ function renderChart(series) {
                     min: limitsFor("yTemp", series.tempScale).min,
                     max: limitsFor("yTemp", series.tempScale).max,
                     ticks: {
-                        font: { size: 18, weight: "bold" },
-                        color: "#fff"
+                        font: { size: 13 },
+                        color: "#ffffff"
                     },
                     border: {
-                        color: "#fff",
+                        color: "#ffffff",
                         width: 2
                     },
-                    grid: { drawOnChartArea: place.yTemp.grid }
+                    grid: quietGrid(place.yTemp.grid)
                 }
             }
         }
     })
 
     syncAxes(series)
+    placeAxisButtons(chart)
 }
 
 function axisExtent(datasets, axisId) {
@@ -654,6 +722,14 @@ function limitsFor(axisId, fitted) {
     return fitted || { min: 0, max: 1 }
 }
 
+function axisScaleTitle(axisId) {
+
+    if (axisId === "yFlow") return "l/s"
+    if (axisId === "yTemp") return "°C"
+    return pressAxisTitle()
+}
+
+
 function paintAxisButtons() {
 
     const buttons = [
@@ -672,7 +748,56 @@ function paintAxisButtons() {
         const full = axisMode[axisId] === "full"
         btn.classList.toggle("axis-full", full)
         btn.classList.toggle("axis-auto", !full)
-        btn.textContent = full ? "Full" : "Autoscale"
+        btn.textContent = ""
+        btn.setAttribute("aria-label", (full ? "Full" : "Autoscale") + " " + axisScaleTitle(axisId))
+    }
+}
+
+
+function placeAxisButtons(view) {
+
+    view = view || chart
+    if (!view || !view.canvas) return
+
+    const canvas = view.canvas
+    const buttons = [
+        ["yPress", "btnScalePress"],
+        ["yFlow", "btnScaleFlow"],
+        ["yTemp", "btnScaleTemp"],
+    ]
+    const size = 28
+    const boxes = []
+
+    for (const [axisId, id] of buttons) {
+
+        const btn = document.getElementById(id)
+        const scale = view.scales[axisId]
+        if (!btn || btn.hidden || !scale || scale.options.display === false) continue
+
+        const onRight = scale.position === "right"
+        boxes.push({
+            btn,
+            top: scale.top - 22 - 16 - 4 - size,
+            left: onRight ? scale.right - size : scale.left,
+            size
+        })
+    }
+
+    boxes.sort((a, b) => a.left - b.left)
+
+    for (let i = 1; i < boxes.length; i++) {
+        const need = boxes[i - 1].left + boxes[i - 1].size + 4
+        if (boxes[i].left < need) {
+            const shift = need - boxes[i].left
+            for (let j = 0; j < i; j++) boxes[j].left -= shift
+        }
+    }
+
+    const limit = canvas.offsetLeft + canvas.clientWidth - size
+
+    for (const box of boxes) {
+        box.btn.style.top = (canvas.offsetTop + Math.max(0, box.top)) + "px"
+        box.btn.style.left = (Math.min(canvas.offsetLeft + box.left, limit)) + "px"
     }
 }
 
@@ -689,6 +814,7 @@ function toggleAxisScale(axisId) {
     chart.options.scales[axisId].max = limits.max
     paintAxisButtons()
     chart.update("none")
+    placeAxisButtons(chart)
 }
 
 function applySeriesToChart(series) {
@@ -720,6 +846,7 @@ function applySeriesToChart(series) {
     }
 
     chart.update("none")
+    placeAxisButtons(chart)
 }
 
 //--------------------------------------------------

@@ -1120,6 +1120,7 @@ def api_latest():
         "server_time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "refresh_ms": _refresh_ms,
         "db_status": "OK" if db_ok else "ERR",
+        "ssh_connected": hostinfo.ssh_connected(),
 
         "t": pick(trow, "t"),
         "i": pick(irow, "i"),
