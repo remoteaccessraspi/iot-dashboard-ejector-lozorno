@@ -13,7 +13,7 @@ Stĺpec **Program** hovorí, čo s registrom robí `iot_core/devices/invt_gd20.p
 | Adresa | Význam | Kódovanie | Kľúč v YAML | Program |
 |---|---|---|---|---|
 | `0x2000` | riadiaci príkaz, R/W | `1` vpred, `2` vzad, `3` jog vpred, `4` jog vzad, `5` stop, `6` voľný dobeh, `7` reset poruchy, `8` stop jogu | `control` | zápis `1` pri RUN a `5` pri STOP |
-| `0x2001` | žiadaná frekvencia, R/W | 0–Fmax, krok 0,01 Hz | — | nepoužíva; frekvenciu určuje PID |
+| `0x2001` | žiadaná frekvencia, R/W | 0–Fmax, krok 0,01 Hz | — | zápis z Pump test, keď je P00.06 = 8 |
 | `0x2002` | PID referencia, R/W | 0–1000 = 0–100,0 % | `pid_reference` | zápis zo `gd20_setpoint_kpa`, 0–1500 kPa → 0–1000 |
 | `0x2003` | PID spätná väzba cez komunikáciu, R/W | 0–1000 = 0–100,0 % | `pid_feedback_command` | nepoužíva; spätná väzba ide z AI2 |
 | `0x2100` | stavové slovo 1, R | viď tabuľku nižšie | `status_word` | čítanie v každom cykle; chod je hodnota 1 alebo 2 |
@@ -32,7 +32,7 @@ Stĺpec **Program** hovorí, čo s registrom robí `iot_core/devices/invt_gd20.p
 | `0x300D` | AI2, R | 0,00–10,00 V, krok 0,01 V | `ai2` | čítanie; prepočet na kPa, DB `ai2_kpa` |
 | `0x5000` | kód poruchy, R | podľa tabuľky porúch | `fault_code` | čítanie, DB `fault_code` |
 
-`0x2001` a `0x3001` sú dva rôzne registre. Prvý je zápis žiadanej frekvencie, druhý je čítanie frekvencie, ktorú menič práve používa. Program zapisuje PID referenciu `0x2002` a číta `0x3001`.
+`0x2001` a `0x3001` sú dva rôzne registre. Prvý je zápis žiadanej frekvencie pri Pump test, druhý je čítanie frekvencie, ktorú menič práve používa. Program zapisuje PID referenciu `0x2002` a číta `0x3001`.
 
 `0x2002` je relatívna hodnota 0–100,0 %. Nie je to register v kPa. Prevod kPa → 0–1000 je v programe podľa `engineering_min` a `engineering_max` v YAML (0–1500 kPa).
 

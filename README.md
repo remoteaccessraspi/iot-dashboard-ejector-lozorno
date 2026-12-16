@@ -156,27 +156,43 @@ moves the `t_cond_in` stop edge. The 0.02 Hz frequency tolerance stays in code.
 
 The service menu includes a card named Test-Plans. It is hidden outside
 service and it stays in the menu on a phone, unlike Setup-Agent. Plans come
-from `config/test_plans.yaml`. The only plan today is Pump test.
+from `config/test_plans.yaml`. The plans are Pump test and Valve test.
 
-Confirm opens that plan. One plan can be open at a time. The card then offers
-Manual, Automatic, RUN and STOP. Manual sets the inverter frequency inside the
-plan limits, currently 0–50 Hz in steps of 0.5 Hz, with − / + and SET. Turning
-Manual on writes 0 Hz first and only then selects manual frequency, parameter
-P00.06 = 8, so the drive does not keep an old frequency. Automatic, and leaving
-the card for another page, return frequency source A to process PID,
-P00.06 = 7. The plan stays open. End test, or leaving service, stops the pump,
-returns the expansion valve to AUTO, and restores PID once the drive is
-stopped. Setup-Agent does not write P00.06, and startup does not write it
-either.
+Confirm opens a plan. Switching to the other plan keeps the valve position and
+the pump frequency. Pump test does not command a valve position. Valve test
+stores 0–100 % with SET. That SET, or − / + in this opening, unlocks RUN.
+Until then RUN stays disabled and the move does not start. After it, RUN
+starts the move even while the pump is stopped, and STOP stops it. STOP stays
+enabled. Switching plans greys RUN again. The move still needs a valid homing, and a valve alarm
+does not block it. While Valve test holds the position, a stopped pump does
+not park the valve. The first Confirm stores the
+valve mode and position, pump run, frequency source, frequency and pressure
+setpoint. End test, leaving the card, or leaving service writes that state
+back. The pump stops only when it was stopped before the card was opened.
+Leaving is detected when the card stops polling, after about 15 seconds.
+End test does the same restore immediately. A page refresh does
+not restore. Pump test opens in manual frequency. Set the frequency with
+SET and then press RUN. RUN stays disabled until SET or − / + in this
+opening stores the value. Confirm does not unlock it. Press RUN only after
+Set frequency shows that Hz. A later SET while the drive is running changes
+the Hz without another RUN. The control is − / + and
+SET, currently 0–50 Hz in steps of 0.5 Hz. RUN does not change the frequency
+source. With no frequency stored yet it
+selects manual frequency, parameter P00.06 = 8. While the drive is
+running, the frequency is written first so the drive does not keep an old
+frequency. While it is stopped and it rejects that write, P00.06 is set to
+8 and the frequency is written again immediately. A frequency already
+set on the card stays when the plan is opened again. Valve test switches the
+valve to Manual. Setup-Agent does not write
+P00.06, and startup does not write it either.
 
-While the plan is open and the service session is still fresh, the master
+While a plan is open and the service session is still fresh, the master
 raises no new alarm, sends no mail, and does not auto-stop for temperature, a
 closed valve, or cavitation. Open S4 still stops the drive. Alarms that are
-already latched stay latched and are not acknowledged. Pump test commands the
-valve to Manual at 50 %. If the drive is stopped and the position is already
-valid, that move waits until the pump is running. The card shows
-`p_gen_prim_from_frq` once, under the plan selector. That is inverter AI2, not
-the current-loop channel `p_gen_prim`.
+already latched stay latched and are not acknowledged. Pump test shows
+`p_gen_prim_from_frq` under the plan selector, plus drive, frequency and
+frequency source. That pressure is inverter AI2, not the current-loop channel
+`p_gen_prim`. Valve test keeps the 0–100 % control above a bottom table with the actual position, the set position, and Idle, Active, or Alarm. Frequency and the pressure setpoint stay on Pump test.
 
 Red alarms stay at the top, under the menu. Yellow warnings sit at the bottom
 of the card. Ack is only on alarms, and only in service.

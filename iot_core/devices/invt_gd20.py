@@ -316,6 +316,23 @@ def ai_volts_to_kpa(volts, pressure):
     return kpa
 
 
+def _modbus_write_detail(written):
+
+    if written is None:
+        return ""
+
+    parts = []
+    code = getattr(written, "exception_code", None)
+    function = getattr(written, "function_code", None)
+
+    if code is not None:
+        parts.append(f"exception_code={code}")
+    if function is not None:
+        parts.append(f"function_code={function}")
+
+    return " ".join(parts)
+
+
 def _write_register(client, address, value, slave_id):
 
     fn = client.write_register
@@ -429,7 +446,7 @@ class InvtGd20Device(BaseDevice):
                 except Exception as e:
                     print("GD20 alarm check:", e)
 
-            self._expire_test_plan(db_conn)
+            self._restore_abandoned_test_plan(db_conn)
             self._apply_pending_command(
                 client,
                 db_conn,
@@ -795,6 +812,26 @@ class InvtGd20Device(BaseDevice):
             print("GD20 test plan read:", exc)
             return {}
 
+    def _restore_abandoned_test_plan(self, db_conn):
+
+        from iot_core.test_plans import apply_restore, parse_snapshot, seen_is_stale
+
+        rows = self._test_plan_rows(db_conn)
+        saved = parse_snapshot(rows.get("snapshot"))
+
+        if saved is None:
+            self._expire_test_plan(db_conn)
+            return
+
+        if self._service_session_open(db_conn) and not seen_is_stale(rows.get("seen"), time.time()):
+            return
+
+        try:
+            with db_conn.cursor() as cur:
+                apply_restore(cur, saved)
+        except Exception as exc:
+            print("GD20 test plan restore:", exc)
+
     def _expire_test_plan(self, db_conn):
 
         from iot_core.test_plans import FREQUENCY, MODE, PLAN, RESTORE, store
@@ -811,6 +848,7 @@ class InvtGd20Device(BaseDevice):
                 store(cur, FREQUENCY, "", "test-plan")
                 store(cur, RESTORE, "1", "test-plan")
                 store(cur, "gd20_run", "0", "hmi")
+                store(cur, "em2rs_mode", "AUTO", "test-plan")
         except Exception as exc:
             print("GD20 test plan expire:", exc)
 
@@ -836,7 +874,9 @@ class InvtGd20Device(BaseDevice):
             return False
 
         if not written or (hasattr(written, "isError") and written.isError()):
-            print(f"GD20 test plan frequency source {source} WRITE_FAILED")
+            detail = _modbus_write_detail(written)
+            suffix = f" {detail}" if detail else ""
+            print(f"GD20 test plan frequency source {source} WRITE_FAILED{suffix}")
             return False
 
         print(f"GD20 test plan frequency source {int(current[0])} -> {int(source)}")
@@ -886,7 +926,9 @@ class InvtGd20Device(BaseDevice):
             return False
 
         if not written or (hasattr(written, "isError") and written.isError()):
-            print(f"GD20 test plan frequency {word} WRITE_FAILED")
+            detail = _modbus_write_detail(written)
+            suffix = f" {detail}" if detail else ""
+            print(f"GD20 test plan frequency {word} WRITE_FAILED{suffix}")
             return False
 
         self._test_frequency_word = word
@@ -901,23 +943,29 @@ class InvtGd20Device(BaseDevice):
         plan = rows.get("plan") or ""
         mode = rows.get("mode") or ""
         restore = rows.get("restore") == "1"
+        saved = rows.get("saved_source") or ""
         wanted = None
 
-        if plan and mode == "manual":
+        if saved == str(MANUAL_SOURCE) or (plan and mode == "manual"):
             wanted = MANUAL_SOURCE
-        elif (plan and mode == "automatic") or restore:
+        elif saved == str(PID_SOURCE) or (plan and mode == "automatic") or restore:
             wanted = PID_SOURCE
 
-        # Najprv 0x2001, až potom zdroj. Inak by prepnutie na Modbus zobralo starú frekvenciu.
-        frequency_ready = mode != "manual"
-        if plan and mode == "manual" and rows.get("frequency") != "":
+        # Za behu najprv 0x2001, až potom zdroj. Inak by prepnutie na Modbus
+        # zobralo starú frekvenciu. Stojaci menič v PID register 0x2001 odmieta,
+        # preto sa zdroj prepne skôr a frekvencia sa zapíše hneď znova.
+        frequency_ready = wanted != MANUAL_SOURCE
+        if wanted == MANUAL_SOURCE and rows.get("frequency") != "":
             frequency_ready = self._write_test_frequency(client, rows["frequency"])
+            if not frequency_ready and running == 0:
+                if self._write_frequency_source(client, MANUAL_SOURCE):
+                    frequency_ready = self._write_test_frequency(client, rows["frequency"])
 
-        if not plan or mode != "manual":
+        if wanted != MANUAL_SOURCE:
             self._test_frequency_word = None
 
-        # Obnovenie po skončení plánu len pri stojacom meniči. Prepnutie Manual/Automatic aj za behu.
-        live_mode = bool(plan and mode in ("manual", "automatic"))
+        # Návrat na uložený zdroj ide aj za behu. Inak by 30 Hz ostali po odchode z karty.
+        live_mode = bool(plan and mode in ("manual", "automatic")) or bool(saved)
         if wanted is None or not frequency_ready or (running != 0 and not live_mode):
             return
 
@@ -925,6 +973,8 @@ class InvtGd20Device(BaseDevice):
             try:
                 with db_conn.cursor() as cur:
                     store(cur, SOURCE, str(wanted), "test-plan")
+                    if saved:
+                        store(cur, "test_plan_saved_source", "", "test-plan")
                     if restore and wanted == PID_SOURCE:
                         store(cur, "test_plan_restore", "0", "test-plan")
             except Exception as exc:

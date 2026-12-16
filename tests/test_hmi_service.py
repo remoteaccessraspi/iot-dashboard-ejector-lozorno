@@ -1078,6 +1078,311 @@ class _MotionConn(_CommandConn):
         return _MotionCursor(self)
 
 
+class _PlanCursor:
+
+    def __init__(self, conn):
+
+        self.conn = conn
+        self.sql = ""
+        self.params = None
+
+    def __enter__(self):
+
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+
+        return False
+
+    def execute(self, sql, params=None):
+
+        self.sql = sql
+        self.params = params
+        self.conn.calls.append((sql, params))
+        if params and "control_state" in sql and not sql.lstrip().upper().startswith("SELECT"):
+            self.conn.values[params[0]] = params[1]
+
+    def fetchone(self):
+
+        if (
+            self.params
+            and "control_state" in self.sql
+            and self.sql.lstrip().upper().startswith("SELECT")
+        ):
+            return {"value": self.conn.values.get(self.params[0], "")}
+
+        return None
+
+
+class _PlanConn:
+
+    def __init__(self, values):
+
+        self.values = dict(values)
+        self.calls = []
+
+    def cursor(self):
+
+        return _PlanCursor(self)
+
+    def close(self):
+
+        return None
+
+
+class TestPlanApiTests(unittest.TestCase):
+
+    def setUp(self):
+
+        self.original = dashboard.load_hmi_secrets
+        dashboard.load_hmi_secrets = lambda: {"service_password": "", "session_secret": "test-secret"}
+        self.client = _AppClient(dashboard.app)
+        self.client.cookies.set(
+            "hmi_service",
+            sign_session("test-secret", int(time.time()) + 60),
+        )
+
+    def tearDown(self):
+
+        dashboard.load_hmi_secrets = self.original
+        self.client.close()
+
+    def _post(self, path, body, values):
+
+        conn = _PlanConn(values)
+        with patch.object(dashboard, "db_connect", return_value=conn):
+            return self.client.post(path, json=body), conn
+
+    def test_valve_test_confirm_does_not_write_a_percent(self):
+
+        response, conn = self._post("/api/test-plans/confirm", {"id": "valve_test"}, {})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(conn.values["test_plan"], "valve_test")
+        self.assertEqual(conn.values["em2rs_mode"], "MANUAL")
+        self.assertEqual(conn.values["valve_test_hold"], "1")
+        self.assertNotIn("em2rs_position_pct", conn.values)
+
+    def test_pump_test_does_not_move_the_valve(self):
+
+        response, conn = self._post("/api/test-plans/confirm", {"id": "pump_test"}, {
+            "test_plan_snapshot": "{}",
+            "em2rs_mode": "MANUAL",
+            "em2rs_position_pct": "30",
+            "test_frequency_hz": "30",
+            "valve_test_hold": "1",
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(conn.values["test_plan"], "pump_test")
+        self.assertEqual(conn.values["em2rs_position_pct"], "30")
+        self.assertEqual(conn.values["em2rs_mode"], "MANUAL")
+        self.assertEqual(conn.values["test_frequency_hz"], "30")
+        self.assertEqual(conn.values["test_plan_mode"], "manual")
+        self.assertEqual(conn.values["valve_test_hold"], "1")
+
+    def test_pump_confirm_starts_in_manual_at_zero_hz(self):
+
+        response, conn = self._post("/api/test-plans/confirm", {"id": "pump_test"}, {
+            "test_plan_snapshot": "{}",
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(conn.values["test_plan_mode"], "manual")
+        self.assertEqual(conn.values["test_frequency_hz"], "0")
+        self.assertNotIn("em2rs_position_pct", conn.values)
+
+    def test_switching_back_to_the_valve_test_keeps_the_frequency(self):
+
+        response, conn = self._post("/api/test-plans/confirm", {"id": "valve_test"}, {
+            "test_plan": "pump_test",
+            "test_plan_snapshot": "{}",
+            "test_frequency_hz": "30",
+            "em2rs_position_pct": "30",
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(conn.values["test_plan"], "valve_test")
+        self.assertEqual(conn.values["test_frequency_hz"], "30")
+        self.assertEqual(conn.values["em2rs_position_pct"], "30")
+        self.assertEqual(conn.values["em2rs_mode"], "MANUAL")
+
+    def test_valve_position_is_stored_while_the_pump_is_stopped(self):
+
+        response, conn = self._post(
+            "/api/test-plans/valve",
+            {"position_pct": 40},
+            {"test_plan": "valve_test"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(conn.values["valve_test_set_pct"], "40")
+        self.assertNotIn("em2rs_position_pct", conn.values)
+        self.assertEqual(conn.values["em2rs_mode"], "MANUAL")
+        self.assertEqual(conn.values["valve_test_hold"], "1")
+        self.assertEqual(conn.values["test_plan_set_ready"], "1")
+
+    def test_valve_run_uses_the_stored_position(self):
+
+        response, conn = self._post(
+            "/api/test-plans/valve/run",
+            {},
+            {"test_plan": "valve_test", "valve_test_set_pct": "40", "test_plan_set_ready": "1"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(conn.values["em2rs_position_pct"], "40")
+        self.assertEqual(conn.values["valve_test_move"], "run")
+
+    def test_valve_run_without_a_position_is_refused(self):
+
+        response, conn = self._post(
+            "/api/test-plans/valve/run",
+            {},
+            {"test_plan": "valve_test"},
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertNotIn("em2rs_position_pct", conn.values)
+
+    def test_valve_run_without_set_is_refused(self):
+
+        response, conn = self._post(
+            "/api/test-plans/valve/run",
+            {},
+            {"test_plan": "valve_test", "valve_test_set_pct": "40"},
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertNotIn("em2rs_position_pct", conn.values)
+
+    def test_frequency_set_arms_run(self):
+
+        response, conn = self._post(
+            "/api/test-plans/frequency",
+            {"hz": 12.5},
+            {"test_plan": "pump_test", "test_plan_mode": "manual"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(conn.values["test_frequency_hz"], "12.5")
+        self.assertEqual(conn.values["test_plan_set_ready"], "1")
+
+    def test_pump_run_without_set_is_refused(self):
+
+        response, conn = self._post(
+            "/api/gd20/command",
+            {"run": True, "service": True, "test_plan": True},
+            {"test_plan": "pump_test", "test_frequency_hz": "0"},
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertNotIn("gd20_run", conn.values)
+
+    def test_confirm_clears_the_set_for_run(self):
+
+        response, conn = self._post("/api/test-plans/confirm", {"id": "pump_test"}, {
+            "test_plan_snapshot": "{}",
+            "test_plan_set_ready": "1",
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(conn.values["test_plan_set_ready"], "")
+
+    def test_valve_stop_is_stored(self):
+
+        response, conn = self._post(
+            "/api/test-plans/valve/stop",
+            {},
+            {"test_plan": "valve_test"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(conn.values["valve_test_move"], "stop")
+
+    def test_valve_position_is_refused_for_pump_test(self):
+
+        response, conn = self._post(
+            "/api/test-plans/valve",
+            {"position_pct": 40},
+            {"test_plan": "pump_test"},
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertNotIn("em2rs_position_pct", conn.values)
+
+    def test_ending_the_card_restores_the_snapshot(self):
+
+        snapshot = (
+            '{"em2rs_mode":"AUTO","source":"7","gd20_run":"0",'
+            '"valve_hold":"","valve_pct":"40","setpoint_kpa":"180"}'
+        )
+        response, conn = self._post(
+            "/api/test-plans/end",
+            {},
+            {
+                "test_plan": "pump_test",
+                "test_plan_snapshot": snapshot,
+                "em2rs_mode": "MANUAL",
+                "em2rs_position_pct": "30",
+                "valve_test_hold": "1",
+                "test_frequency_hz": "30",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(conn.values["test_plan"], "")
+        self.assertEqual(conn.values["test_plan_snapshot"], "")
+        self.assertEqual(conn.values["em2rs_mode"], "AUTO")
+        self.assertEqual(conn.values["valve_test_hold"], "")
+        self.assertEqual(conn.values["test_frequency_hz"], "")
+        self.assertEqual(conn.values["gd20_run"], "0")
+        self.assertEqual(conn.values["gd20_setpoint_kpa"], "180")
+        self.assertEqual(conn.values["em2rs_position_pct"], "30")
+
+    def test_leaving_the_card_restores_the_snapshot(self):
+
+        snapshot = '{"em2rs_mode":"MANUAL","source":"7","valve_pct":"12","valve_hold":"1"}'
+        response, conn = self._post(
+            "/api/test-plans/leave",
+            {},
+            {
+                "test_plan": "valve_test",
+                "test_plan_snapshot": snapshot,
+                "em2rs_mode": "MANUAL",
+                "valve_test_hold": "1",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(conn.values["test_plan"], "")
+        self.assertEqual(conn.values["em2rs_mode"], "MANUAL")
+        self.assertEqual(conn.values["em2rs_position_pct"], "12")
+        self.assertEqual(conn.values["test_plan_valve_restore"], "1")
+
+    def test_the_card_offers_the_valve_position(self):
+
+        page = (Path(dashboard.BASE_DIR) / "templates" / "test_plans.html").read_text(encoding="utf-8")
+        script = (Path(dashboard.BASE_DIR) / "static" / "js" / "test_plans.js").read_text(encoding="utf-8")
+
+        self.assertIn("Valve test", page)
+        self.assertIn('id="valveBox"', page)
+        self.assertIn("/api/test-plans/valve", script)
+        self.assertIn("/api/test-plans/valve/run", script)
+        self.assertIn("runBtn.disabled = !state.set_ready", script)
+        self.assertIn("test_plan: true", script)
+        self.assertIn("/api/test-plans/valve/stop", script)
+        self.assertIn("pressureWrap.hidden = !plan", script)
+        self.assertIn("readings.hidden = !plan", script)
+        self.assertIn('row("Actual position"', script)
+        self.assertIn('row("State"', script)
+        self.assertIn(".actions[hidden]", (Path(dashboard.BASE_DIR) / "static" / "css" / "style.css").read_text(encoding="utf-8"))
+        self.assertIn('row("Frequency source"', script)
+        self.assertNotIn('row("Valve phase"', script)
+        self.assertIn("restores the state from when the card was opened", script)
+        self.assertNotIn("pagehide", script)
+
+
 class ServiceFreshTests(unittest.TestCase):
 
     def test_session_stays_fresh_for_the_idle_window(self):

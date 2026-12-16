@@ -18,7 +18,11 @@ Zdroj: Leadshine EM2RS Series Modbus RS485 Stepper Drive User Manual V1.5 (2021-
 
 ## Pump test na karte Test-Plans
 
-Plán Pump test prepne ventil do Manual a žiada 50 %. Pri stojacom meniči a už platnej polohe sa tento posun nespustí hneď: master ho podrží a ventil sa pohne, až keď čerpadlo beží. Bežný posun z karty ventilu sa pri stojacom meniči zahodí. End test alebo odhlásenie zo servisu vráti ventil do AUTO. Podrobnosti plánu sú v manuáli meniča `TEST_PLANS.md`.
+Pump test ventilu žiadnu polohu nezadá. Bežný posun z karty ventilu sa pri stojacom meniči zahodí. Prepnutie plánu nastavenú polohu ani frekvenciu neprepíše. End test, odchod z karty a odhlásenie zo servisu vrátia stav spred prvého Confirm. Podrobnosti sú v manuáli meniča `TEST_PLANS.md`.
+
+## Valve test na karte Test-Plans
+
+Plán Valve test berie polohu 0 až 100 % aj pri stojacom meniči. SET ju len uloží a tým odomkne RUN. Bez SET alebo −/+ v tomto otvorení je RUN sivý a posun sa nespustí. Po tom SET spustí RUN posun aj pri stojacom meniči a STOP na karte ho zastaví. STOP ostane aktívne. Z nedotiahnutej polohy alarm nevznikne. Alarm ventilu tento posun nezastaví. Kým Valve test polohu drží, stojace čerpadlo ventil na park nepošle. Prepnutie na Pump test túto polohu nechá. End test aj odchod z karty vrátia stav spred prvého Confirm. Platný Homing je podmienka posunu.
 
 ## ETS 12C — projektová stratégia
 - Nominálny rozsah 0–600 mechanických impulzov; rýchlosť 50 rpm; referencovanie 650 impulzov do dorazu je iba existujúci projektový postup, **nie výrobcom dokumentovaný bezpečný homing**.

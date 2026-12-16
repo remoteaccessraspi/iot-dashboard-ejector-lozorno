@@ -7,3 +7,7 @@ plans:
     frequency_step_hz: 0.5
     valve_percent: 50
     alarms: false
+  - id: valve_test
+    name: Valve test
+    kind: valve
+    alarms: false

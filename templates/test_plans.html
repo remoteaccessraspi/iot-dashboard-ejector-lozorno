@@ -24,18 +24,19 @@
       <label for="planSelect">Plan</label>
       <select id="planSelect">
         <option value="pump_test">Pump test</option>
+        <option value="valve_test">Valve test</option>
       </select>
       <button id="planConfirm" class="btn-run" type="button">Confirm</button>
       <button id="planEnd" class="btn-stop" type="button" hidden>End test</button>
     </div>
-    <p class="test-plan-pressure"><span id="genPressureName">p_gen_prim_from_frq</span> <strong id="genPressure">-</strong></p>
+    <p id="planPressure" class="test-plan-pressure" hidden><span id="genPressureName">p_gen_prim_from_frq</span> <strong id="genPressure">-</strong></p>
     <p class="small" id="planNote"></p>
 
     <div id="planControls" hidden>
-      <div class="actions test-plan-actions">
-        <button id="modeManual" type="button">Manual</button>
-        <button id="modeAutomatic" type="button">Automatic</button>
-        <button id="planRun" class="btn-run" type="button">RUN</button>
+      <div id="driveControls" class="actions test-plan-actions">
+        <button id="modeManual" type="button" hidden>Manual</button>
+        <button id="modeAutomatic" type="button" hidden>Automatic</button>
+        <button id="planRun" class="btn-run" type="button" disabled>RUN</button>
         <button id="planStop" class="btn-stop" type="button">STOP</button>
       </div>
 
@@ -53,7 +54,15 @@
         <button id="kpaSet" class="btn-run" type="button">SET</button>
       </div>
 
-      <table>
+      <div id="valveBox" class="actions test-plan-actions" hidden>
+        <label id="valveLabel" for="valveInput">Valve 0–100 %</label>
+        <button id="valveDown" class="em2rs-step" type="button" aria-label="Decrease valve position">−</button>
+        <input id="valveInput" type="number" inputmode="decimal" min="0" max="100" step="1" aria-label="Valve position 0 to 100 percent">
+        <button id="valveUp" class="em2rs-step" type="button" aria-label="Increase valve position">+</button>
+        <button id="valveSet" class="btn-run" type="button">SET</button>
+      </div>
+
+      <table id="planReadings">
         <tbody id="planTable"></tbody>
       </table>
       <p class="small" id="planStatus"></p>

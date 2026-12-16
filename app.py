@@ -476,15 +476,91 @@ def _control_map(cur, names):
     return found
 
 
+def _capture_test_snapshot(cur):
+
+    from iot_core.test_plans import FREQUENCY, MODE, SOURCE, VALVE_HOLD
+
+    state = _control_map(cur, (SOURCE, "gd20_setpoint_kpa", MODE, FREQUENCY, VALVE_HOLD, "em2rs_mode"))
+    cfg = current_cfg()
+    valve_id = int((cfg.get("em2rs_556") or {}).get("slave_id", 31))
+    drive_id = int((cfg.get("invt_gd20") or {}).get("slave_id", 100))
+    full = int((((cfg.get("em2rs_556") or {}).get("valve") or {}).get("full_travel_steps") or 0))
+    valve = {}
+    drive = {}
+
+    cur.execute(
+        """
+        SELECT mode, actual_position_steps
+        FROM em2rs_556_state
+        WHERE device_id = %s
+        """,
+        (valve_id,),
+    )
+    valve = cur.fetchone() or {}
+    cur.execute(
+        """
+        SELECT running, frequency_set_hz
+        FROM invt_gd20_state
+        WHERE device_id = %s
+        """,
+        (drive_id,),
+    )
+    drive = cur.fetchone() or {}
+
+    mode = str((valve or {}).get("mode") or state["em2rs_mode"] or "AUTO").strip().upper()
+    steps = (valve or {}).get("actual_position_steps")
+    percent = ""
+
+    if full > 0 and steps is not None:
+        percent = format(round(int(steps) * 100 / full, 1), "g")
+
+    run = ""
+
+    if drive and drive.get("running") is not None:
+        run = "1" if int(drive.get("running") or 0) else "0"
+
+    source = state[SOURCE] or "7"
+    frequency = state[FREQUENCY]
+
+    if source == "8" and not frequency and drive.get("frequency_set_hz") is not None:
+        frequency = format(float(drive.get("frequency_set_hz")), "g")
+
+    return {
+        "em2rs_mode": mode if mode in ("MANUAL", "AUTO") else "AUTO",
+        "valve_pct": percent,
+        "valve_hold": "1" if state[VALVE_HOLD] == "1" else "",
+        "gd20_run": run,
+        "source": source,
+        "frequency_hz": frequency,
+        "setpoint_kpa": state["gd20_setpoint_kpa"],
+    }
+
+
 def _end_test_plan():
 
-    from iot_core.test_plans import FREQUENCY, MODE, PLAN, RESTORE, store
+    from iot_core.test_plans import (
+        FREQUENCY,
+        MODE,
+        PLAN,
+        RESTORE,
+        SNAPSHOT,
+        apply_restore,
+        parse_snapshot,
+        store,
+    )
 
     conn = None
 
     try:
         conn = db_connect()
         with conn.cursor() as cur:
+            current = _control_map(cur, (PLAN, SNAPSHOT))
+            saved = parse_snapshot(current[SNAPSHOT])
+            if saved is not None:
+                apply_restore(cur, saved)
+                return
+            if not current[PLAN]:
+                return
             store(cur, PLAN, "")
             store(cur, MODE, "")
             store(cur, FREQUENCY, "")
@@ -518,7 +594,18 @@ def test_plans_status(request: Request):
 
     _service_api(request)
 
-    from iot_core.test_plans import FREQUENCY, MODE, PLAN, RESTORE, SOURCE, load_plans
+    from iot_core.test_plans import (
+        FREQUENCY,
+        MODE,
+        PLAN,
+        RESTORE,
+        SNAPSHOT,
+        SET_READY,
+        SOURCE,
+        VALVE_SET,
+        load_plans,
+        touch_seen,
+    )
 
     plans = load_plans()
     conn = None
@@ -526,7 +613,12 @@ def test_plans_status(request: Request):
     try:
         conn = db_connect()
         with conn.cursor() as cur:
-            state = _control_map(cur, (PLAN, MODE, FREQUENCY, RESTORE, SOURCE, "gd20_setpoint_kpa"))
+            state = _control_map(cur, (
+                PLAN, MODE, FREQUENCY, RESTORE, SOURCE, SNAPSHOT, VALVE_SET, SET_READY,
+                "gd20_setpoint_kpa",
+            ))
+            if state[SNAPSHOT]:
+                touch_seen(cur, time.time())
             gd20_id = int((current_cfg().get("invt_gd20") or {}).get("slave_id", 100))
             cur.execute(
                 """
@@ -583,9 +675,12 @@ def test_plans_status(request: Request):
         "pressure_alias": pressure_alias,
         "pressure_kpa": drive.get("ai2_kpa"),
         "valve_mode": valve.get("mode"),
+        "set_ready": state[SET_READY] == "1",
+        "valve_set_pct": state[VALVE_SET],
         "valve_target_pct": valve.get("requested_position_pct"),
         "valve_actual_pct": actual_pct,
         "valve_phase": valve.get("motion_phase"),
+        "valve_position_valid": int(valve.get("position_valid") or 0),
     }
 
 
@@ -594,7 +689,19 @@ async def test_plans_confirm(request: Request):
 
     _service_api(request)
 
-    from iot_core.test_plans import FREQUENCY, MODE, PLAN, RESTORE, find_plan, store
+    from iot_core.test_plans import (
+        FREQUENCY,
+        MODE,
+        PLAN,
+        RESTORE,
+        SEEN,
+        SNAPSHOT,
+        SET_READY,
+        VALVE_HOLD,
+        find_plan,
+        snapshot_text,
+        store,
+    )
 
     body = await request.json()
     plan = find_plan(str((body or {}).get("id") or "").strip())
@@ -607,18 +714,24 @@ async def test_plans_confirm(request: Request):
     try:
         conn = db_connect()
         with conn.cursor() as cur:
-            current = _control_map(cur, (PLAN,))
-            if current[PLAN] and current[PLAN] != plan["id"]:
-                raise HTTPException(status_code=409, detail="another test plan is active")
+            current = _control_map(cur, (PLAN, SNAPSHOT, FREQUENCY))
+            if not current[SNAPSHOT]:
+                store(cur, SEEN, str(time.time()))
+                store(cur, SNAPSHOT, snapshot_text(_capture_test_snapshot(cur)))
             store(cur, PLAN, plan["id"])
-            store(cur, MODE, "")
-            store(cur, FREQUENCY, "")
             store(cur, RESTORE, "0")
-            store(cur, "em2rs_mode", "MANUAL")
-            store(cur, "em2rs_position_pct", format(plan["valve_percent"], "g"))
+            store(cur, SET_READY, "")
+            if plan.get("kind") == "valve":
+                store(cur, "em2rs_mode", "MANUAL")
+                store(cur, VALVE_HOLD, "1")
+            else:
+                store(cur, MODE, "manual")
+                if not str(current[FREQUENCY] or "").strip():
+                    store(cur, FREQUENCY, "0")
     except HTTPException:
         raise
     except Exception as exc:
+        print("test plan confirm:", exc)
         raise HTTPException(status_code=500, detail="test plan was not stored") from exc
     finally:
         if conn:
@@ -667,7 +780,7 @@ async def test_plans_frequency(request: Request):
 
     _service_api(request)
 
-    from iot_core.test_plans import FREQUENCY, MODE, PLAN, clamp_frequency, find_plan, store
+    from iot_core.test_plans import FREQUENCY, MODE, PLAN, SET_READY, clamp_frequency, find_plan, store
 
     body = await request.json()
     hz = (body or {}).get("hz")
@@ -691,6 +804,7 @@ async def test_plans_frequency(request: Request):
                     detail=f"hz must be {plan['frequency_min_hz']:g}..{plan['frequency_max_hz']:g}",
                 )
             store(cur, FREQUENCY, format(chosen, "f").rstrip("0").rstrip(".") or "0")
+            store(cur, SET_READY, "1")
     except HTTPException:
         raise
     except Exception as exc:
@@ -700,6 +814,116 @@ async def test_plans_frequency(request: Request):
             conn.close()
 
     return {"status": "ok", "hz": chosen}
+
+
+@app.post("/api/test-plans/valve")
+async def test_plans_valve(request: Request):
+
+    _service_api(request)
+
+    from iot_core.test_plans import PLAN, SET_READY, VALVE_HOLD, VALVE_SET, is_valve_plan, store
+
+    body = await request.json()
+    percent = (body or {}).get("position_pct")
+
+    if isinstance(percent, bool) or not isinstance(percent, (int, float)):
+        raise HTTPException(status_code=400, detail="position_pct must be a number")
+
+    percent = float(percent)
+
+    if not math.isfinite(percent) or percent < 0 or percent > 100:
+        raise HTTPException(status_code=400, detail="position_pct must be 0..100")
+
+    conn = None
+
+    try:
+        conn = db_connect()
+        with conn.cursor() as cur:
+            current = _control_map(cur, (PLAN,))
+            if not is_valve_plan(current[PLAN]):
+                raise HTTPException(status_code=409, detail="valve test is not active")
+            value = format(percent, "f").rstrip("0").rstrip(".") or "0"
+            store(cur, "em2rs_mode", "MANUAL")
+            store(cur, VALVE_SET, value)
+            store(cur, VALVE_HOLD, "1")
+            store(cur, SET_READY, "1")
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="valve position was not stored") from exc
+    finally:
+        if conn:
+            conn.close()
+
+    return {"status": "ok", "position_pct": percent}
+
+
+@app.post("/api/test-plans/valve/run")
+def test_plans_valve_run(request: Request):
+
+    _service_api(request)
+
+    from iot_core.test_plans import PLAN, SET_READY, VALVE_HOLD, VALVE_MOVE, VALVE_SET, is_valve_plan, store
+
+    conn = None
+
+    try:
+        conn = db_connect()
+        with conn.cursor() as cur:
+            current = _control_map(cur, (PLAN, VALVE_SET, SET_READY))
+            if not is_valve_plan(current[PLAN]):
+                raise HTTPException(status_code=409, detail="valve test is not active")
+            percent = current[VALVE_SET]
+            if percent == "" or current[SET_READY] != "1":
+                raise HTTPException(status_code=409, detail="set the position first")
+            store(cur, "em2rs_mode", "MANUAL")
+            store(cur, "em2rs_position_pct", percent)
+            store(cur, VALVE_MOVE, "run")
+            store(cur, VALVE_HOLD, "1")
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="valve run was not stored") from exc
+    finally:
+        if conn:
+            conn.close()
+
+    return {"status": "ok", "position_pct": percent}
+
+
+@app.post("/api/test-plans/valve/stop")
+def test_plans_valve_stop(request: Request):
+
+    _service_api(request)
+
+    from iot_core.test_plans import PLAN, VALVE_MOVE, is_valve_plan, store
+
+    conn = None
+
+    try:
+        conn = db_connect()
+        with conn.cursor() as cur:
+            current = _control_map(cur, (PLAN,))
+            if not is_valve_plan(current[PLAN]):
+                raise HTTPException(status_code=409, detail="valve test is not active")
+            store(cur, VALVE_MOVE, "stop")
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="valve stop was not stored") from exc
+    finally:
+        if conn:
+            conn.close()
+
+    return {"status": "ok"}
+
+
+@app.post("/api/test-plans/leave")
+def test_plans_leave(request: Request):
+
+    _service_api(request)
+    _end_test_plan()
+    return {"status": "ok"}
 
 
 @app.post("/api/test-plans/end")
@@ -1062,6 +1286,13 @@ async def gd20_command(request: Request):
         conn = db_connect()
 
         with conn.cursor() as cur:
+
+            if run and body.get("test_plan") is True:
+                from iot_core.test_plans import PLAN, SET_READY, is_valve_plan
+
+                current = _control_map(cur, (PLAN, SET_READY))
+                if is_valve_plan(current[PLAN]) or not current[PLAN] or current[SET_READY] != "1":
+                    raise HTTPException(status_code=409, detail="set the frequency first")
 
             if run:
                 gd20_id = int((current_cfg().get("invt_gd20") or {}).get("slave_id", 100))

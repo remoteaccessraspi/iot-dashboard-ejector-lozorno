@@ -845,6 +845,140 @@ class SetupAgentTest(unittest.TestCase):
         self.assertIn("podľa mena", result["reply"])
         self.assertIsNone(agent.sensor_label_answer("Premenuj t_gen_in na pi"))
 
+    def test_manual_valve_move_in_stop_does_not_call_the_model(self):
+
+        def fail(key, timeout):
+            raise AssertionError("a stopped manual valve move does not call the model")
+
+        result = agent.ask(
+            "je mozne nastavit expanzny ventil manualne aj ked stroj je v rezime stop",
+            [],
+            self.values,
+            False,
+            {},
+            var_dir=self.var,
+            client_factory=fail,
+        )
+
+        self.assertIsNone(result["proposal"])
+        self.assertIn("Prepnutie expanzného ventilu do Manual ide aj v STOP", result["reply"])
+        self.assertIn("označí ako videný", result["reply"])
+        self.assertIn("sám nespustí", result["reply"])
+        self.assertIn("Pump test", result["reply"])
+        self.assertIsNone(agent.valve_manual_stop_answer("nastav park_percent na 10"))
+
+    def test_expansion_modes_are_the_valve_not_the_drive(self):
+
+        def fail(key, timeout):
+            raise AssertionError("expansion Manual and Auto do not call the model")
+
+        text = "ako funguje expanzny menic v manualnom a automatickom rezime"
+        result = agent.ask(text, [], self.values, False, {}, var_dir=self.var, client_factory=fail)
+
+        self.assertIsNone(result["proposal"])
+        self.assertIn("Expanzný menič v systéme nie je", result["reply"])
+        self.assertIn("0 až 100 %", result["reply"])
+        self.assertIn("dolaďuje tlak výparníka p7", result["reply"])
+        self.assertIn("0,18", result["reply"])
+        self.assertNotIn("P00.06", result["reply"])
+        self.assertIsNone(agent.valve_mode_answer(
+            "ako funguje menic v manualnom a automatickom rezime", self.values,
+        ))
+
+    def test_manual_homing_conditions_do_not_call_the_model(self):
+
+        def fail(key, timeout):
+            raise AssertionError("a manual homing question does not call the model")
+
+        result = agent.ask(
+            "kedy je mozne spustit rucne hominig",
+            [],
+            self.values,
+            False,
+            {},
+            var_dir=self.var,
+            client_factory=fail,
+        )
+
+        self.assertIsNone(result["proposal"])
+        self.assertIn("len v režime Manual", result["reply"])
+        self.assertIn("Prvý Homing", result["reply"])
+        self.assertIn("sám nespustí", result["reply"])
+        self.assertIn("V Auto sa Homing neprijme", result["reply"])
+        self.assertIn("Pump test", result["reply"])
+        self.assertNotIn("vždy", result["reply"])
+
+    def test_valve_control_questions_do_not_call_the_model(self):
+
+        def fail(key, timeout):
+            raise AssertionError("a fixed valve question does not call the model")
+
+        expected = {
+            "Dá sa v režime Auto poslať expanzný ventil na zadané percentá?": "neberie",
+            "Čo spraví doladenie p7, keď obsluha prepne expanzný ventil do Manual?": "hneď ukončí",
+            "Kde sa zadáva žiadaný tlak p7 expanzného ventilu a je tento kľúč v YAML?": "nie do YAML",
+            "Nad koľko percent Auto doladenie expanzný ventil neotvorí?": "nad 50 %",
+            "Pri akej odchýlke p7 expanzný ventil v Auto z pokoja ide a pri akej odchýlke doladenie skončí?": "1,98 kPa",
+            "Kam ide expanzný ventil po STOP, keď je v režime Manual?": "park 50 %",
+            "Vykoná sa posun expanzného ventilu zadaný počas STOP, keď čerpadlo neskôr nabehne?": "sám nespustí",
+        }
+
+        for text, piece in expected.items():
+            result = agent.ask(text, [], self.values, False, {}, var_dir=self.var, client_factory=fail)
+            self.assertIsNone(result["proposal"], text)
+            self.assertIn(piece, result["reply"], text)
+
+        band = agent.valve_trim_band_answer(
+            "Pri akej odchýlke p7 expanzný ventil v Auto z pokoja ide a pri akej odchýlke doladenie skončí?"
+        )
+        self.assertIn("1,08 kPa alebo menšia", band["reply"])
+        self.assertIn("nie je odchýlka p7", band["reply"])
+
+    def test_theoretical_valve_position_does_not_call_the_model(self):
+
+        def fail(key, timeout):
+            raise AssertionError("a theoretical valve position does not call the model")
+
+        result = agent.ask(
+            "viem v akej aktualnej polohe je ventil, aspon teoreticky, kedze nemame polohove snimace",
+            [],
+            self.values,
+            False,
+            {},
+            var_dir=self.var,
+            client_factory=fail,
+        )
+
+        self.assertIsNone(result["proposal"])
+        self.assertIn("počítadla krokov", result["reply"])
+        self.assertIn("0 krokov je 0 %", result["reply"])
+        self.assertIn("600 krokov", result["reply"])
+        self.assertIn("MATCH znamená zhodu počítadla", result["reply"])
+        self.assertIn("Prvý Homing ide aj pri stojacom meniči", result["reply"])
+
+    def test_reboot_display_before_homing_does_not_call_the_model(self):
+
+        def fail(key, timeout):
+            raise AssertionError("a reboot display question does not call the model")
+
+        result = agent.ask(
+            "co sa bude zobrazovat po reboote pred platnym homingom",
+            [],
+            self.values,
+            False,
+            {},
+            var_dir=self.var,
+            client_factory=fail,
+        )
+
+        self.assertIsNone(result["proposal"])
+        self.assertIn("Homing required", result["reply"])
+        self.assertIn("HOMING_MOVE", result["reply"])
+        self.assertIn("HOMING_ZERO", result["reply"])
+        self.assertIn("OFFLINE", result["reply"])
+        self.assertIn("surové počítadlo", result["reply"])
+        self.assertIn("Requested a Pulse check sú pomlčka", result["reply"])
+
     def test_hmi_cards_list_comes_from_the_screens(self):
 
         def fail(key, timeout):

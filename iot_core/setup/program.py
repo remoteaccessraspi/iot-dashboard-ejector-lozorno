@@ -226,7 +226,8 @@ def _gd20_lines(cfg):
         if label == "P00.06":
             lines.append(
                 "- P00.06 required_value 7 sa pri štarte a zo Setup-Agent nezapisuje. "
-                "Karta Test-Plans ho počas plánu prepne: Manual je 8 a frekvencia ide najprv na 0 Hz, "
+                "Karta Test-Plans ho počas plánu prepne: Manual je 8. Za behu ide frekvencia skôr ako zdroj, "
+                "pri stojacom meniči, ktorý zápis frekvencie odmietne, sa zdroj prepne skôr. "
                 "Automatic, odchod z karty a skončenie plánu sú 7, keď pri návrate menič stojí."
             )
             continue

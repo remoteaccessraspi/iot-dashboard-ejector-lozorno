@@ -15,12 +15,16 @@
   const kpaInput = document.getElementById("kpaInput");
   const manualBtn = document.getElementById("modeManual");
   const autoBtn = document.getElementById("modeAutomatic");
+  const driveControls = document.getElementById("driveControls");
+  const valveBox = document.getElementById("valveBox");
+  const valveInput = document.getElementById("valveInput");
 
   if (refreshEl) refreshEl.textContent = String(REFRESH_MS);
 
   let state = null;
   let freqDirty = false;
   let kpaDirty = false;
+  let valveDirty = false;
 
   function num(value, digits) {
     const n = Number(value);
@@ -71,27 +75,26 @@
       }
       if (selected) selectEl.value = selected;
     }
-    if (plan) {
+    if (plan && document.activeElement !== selectEl) {
       selectEl.value = plan.id;
-      selectEl.disabled = true;
-      confirmBtn.hidden = true;
-      endBtn.hidden = false;
-      controls.hidden = false;
-    } else {
-      selectEl.disabled = false;
-      confirmBtn.hidden = false;
-      endBtn.hidden = true;
-      controls.hidden = true;
     }
+    selectEl.disabled = false;
+    confirmBtn.hidden = false;
+    endBtn.hidden = !plan;
+    controls.hidden = !plan;
 
-    const manual = plan && state.mode === "manual";
+    const valvePlan = !!(plan && (plan.kind === "valve" || plan.id === "valve_test"));
     const automatic = plan && state.mode === "automatic";
-    manualBox.hidden = !manual;
-    autoBox.hidden = !automatic;
-    manualBtn.classList.toggle("btn-run", manual);
-    autoBtn.classList.toggle("btn-run", automatic);
+    if (driveControls) driveControls.hidden = !plan;
+    const runBtn = document.getElementById("planRun");
+    if (runBtn) runBtn.disabled = !state.set_ready;
+    if (valveBox) valveBox.hidden = !valvePlan;
+    manualBtn.hidden = true;
+    autoBtn.hidden = true;
+    manualBox.hidden = !plan || valvePlan;
+    autoBox.hidden = true;
 
-    if (manual && plan) {
+    if (!valvePlan && plan) {
       freqInput.min = String(plan.frequency_min_hz);
       freqInput.max = String(plan.frequency_max_hz);
       freqInput.step = String(plan.frequency_step_hz);
@@ -99,10 +102,21 @@
       if (freqLabel) {
         freqLabel.textContent = "Frequency " + plan.frequency_min_hz + "–" + plan.frequency_max_hz + " Hz";
       }
-      if (!freqDirty && state.frequency_hz !== "") freqInput.value = state.frequency_hz;
+      if (!freqDirty) freqInput.value = state.frequency_hz !== "" ? state.frequency_hz : "0";
       const shown = Number(freqInput.value);
       document.getElementById("freqDown").disabled = Number.isFinite(shown) && shown <= plan.frequency_min_hz;
       document.getElementById("freqUp").disabled = Number.isFinite(shown) && shown >= plan.frequency_max_hz;
+    }
+    if (valvePlan) {
+      const shown = Number(valveInput.value);
+      document.getElementById("valveDown").disabled = Number.isFinite(shown) && shown <= 0;
+      document.getElementById("valveUp").disabled = Number.isFinite(shown) && shown >= 100;
+      const stored = state.valve_set_pct !== "" && state.valve_set_pct != null
+        ? state.valve_set_pct
+        : state.valve_target_pct;
+      if (!valveDirty && stored !== null && stored !== undefined && stored !== "") {
+        valveInput.value = String(stored);
+      }
     }
     if (automatic && !kpaDirty && state.setpoint_kpa !== "") {
       kpaInput.min = String(state.setpoint_min);
@@ -125,27 +139,37 @@
     const pressureText = num(state.pressure_kpa, 1) + " kPa";
     const pressureNameEl = document.getElementById("genPressureName");
     const pressureEl = document.getElementById("genPressure");
+    const pressureWrap = document.getElementById("planPressure");
     if (pressureNameEl) pressureNameEl.textContent = pressureName;
     if (pressureEl) pressureEl.textContent = pressureText;
+    if (pressureWrap) pressureWrap.hidden = !plan;
 
+    const readings = document.getElementById("planReadings");
+    if (readings) readings.hidden = !plan;
+    const phase = String(state.valve_phase || "").toUpperCase();
+    const activity = !phase || phase === "IDLE" ? "Idle" : (phase === "ALARM" ? "Alarm" : "Active");
+    const actual = state.valve_actual_pct == null ? "-" : num(state.valve_actual_pct, 1) + " %";
+    const setSource = state.valve_set_pct !== "" && state.valve_set_pct != null
+      ? state.valve_set_pct
+      : state.valve_target_pct;
+    const set = setSource == null || setSource === "" ? "-" : num(setSource, 1) + " %";
     tableEl.replaceChildren(
       row("Drive", state.drive_running ? "RUN" : "STOP"),
       row("External stop", state.external_stop ? "ON" : "off"),
       row("Frequency", num(state.frequency_actual_hz, 2) + " Hz"),
       row("Set frequency", num(state.frequency_set_hz, 2) + " Hz"),
       row("Frequency source", sourceLabel),
-      row("Valve", (state.valve_mode || "-") + " / " + num(state.valve_actual_pct, 1) + " %"),
-      row("Valve phase", state.valve_phase || "-"),
+      row(pressureName, pressureText),
+      row("Actual position", actual),
+      row("Set position", set),
+      row("State", activity),
     );
-
     const bits = [];
+    if (state.valve_position_valid === 0) bits.push("Homing required before a position move");
     if (plan && plan.alarms === false) bits.push("Alarms off");
-    if (plan) bits.push("Valve target " + plan.valve_percent + " %");
-    if (plan && state.mode === "manual") {
-      bits.push("Leaving this card switches back to Automatic");
-    }
-    if (plan && state.valve_phase && state.drive_running === 0) {
-      bits.push("Valve moves to the target when the pump is running");
+    if (plan) {
+      bits.push("Switching plans does not move the valve");
+      bits.push("End test or leaving this card restores the state from when the card was opened");
     }
     noteEl.textContent = bits.join(". ");
     statusEl.textContent = "";
@@ -222,16 +246,12 @@
     }
   });
 
-  function leaveToAutomatic() {
-    if (!state || !state.active || state.mode === "automatic") return;
-    const payload = new Blob(
-      [JSON.stringify({mode: "automatic"})],
-      {type: "application/json"},
-    );
-    navigator.sendBeacon("/api/test-plans/mode", payload);
-  }
-
-  window.addEventListener("pagehide", leaveToAutomatic);
+  selectEl.addEventListener("change", () => {
+    if (!state || !state.active || selectEl.value === state.active.id) return;
+    post("/api/test-plans/confirm", {id: selectEl.value}).then(refresh).catch((error) => {
+      noteEl.textContent = error.message;
+    });
+  });
 
   manualBtn.addEventListener("click", () => {
     freqDirty = false;
@@ -275,9 +295,53 @@
     kpaDirty = true;
   });
 
+  function sendValve(percent) {
+    post("/api/test-plans/valve", {position_pct: percent}).then(() => {
+      statusEl.textContent = percent + " % set";
+      refresh();
+    }).catch((error) => {
+      statusEl.textContent = error.message;
+    });
+  }
+
+  function stepValve(direction) {
+    if (!activePlan() || activePlan().kind !== "valve") return;
+    const current = valveInput.value === "" ? Number(state.valve_target_pct) : Number(valveInput.value);
+    const base = Number.isFinite(current) ? current : 0;
+    let next = Math.round(base + direction);
+    if (next < 0) next = 0;
+    if (next > 100) next = 100;
+    if (next === base) return;
+    valveInput.value = String(next);
+    valveDirty = false;
+    sendValve(next);
+  }
+
+  document.getElementById("valveDown").addEventListener("click", () => stepValve(-1));
+  document.getElementById("valveUp").addEventListener("click", () => stepValve(1));
+  document.getElementById("valveSet").addEventListener("click", () => {
+    const percent = Math.round(Number(valveInput.value));
+    if (!Number.isFinite(percent) || percent < 0 || percent > 100) {
+      statusEl.textContent = "Position is 0–100 %";
+      return;
+    }
+    valveDirty = false;
+    valveInput.value = String(percent);
+    sendValve(percent);
+  });
+  valveInput.addEventListener("input", () => {
+    valveDirty = true;
+  });
+
+  function valvePlanOpen() {
+    const plan = activePlan();
+    return !!(plan && (plan.kind === "valve" || plan.id === "valve_test"));
+  }
+
   document.getElementById("planRun").addEventListener("click", async () => {
     try {
-      await post("/api/gd20/command", {run: true, service: true});
+      if (valvePlanOpen()) await post("/api/test-plans/valve/run", {});
+      else await post("/api/gd20/command", {run: true, service: true, test_plan: true});
       refresh();
     } catch (error) {
       statusEl.textContent = error.message;
@@ -285,7 +349,8 @@
   });
   document.getElementById("planStop").addEventListener("click", async () => {
     try {
-      await post("/api/gd20/command", {run: false});
+      if (valvePlanOpen()) await post("/api/test-plans/valve/stop", {});
+      else await post("/api/gd20/command", {run: false});
       refresh();
     } catch (error) {
       statusEl.textContent = error.message;

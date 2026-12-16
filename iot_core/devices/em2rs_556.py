@@ -314,6 +314,8 @@ class Em2rs556Device(BaseDevice):
         self._target_steps = None
         self._requests_seeded = False
         self._seen = {}
+        self._valve_move_cancelled = False
+        self._valve_run_pending = False
         self._state_loaded = False
         self._enable_on = None
         self._io_enable_released = False
@@ -569,6 +571,12 @@ class Em2rs556Device(BaseDevice):
         self._load_state(db_conn)
         self.running = running is True
         self.actual_position_steps = actual_steps
+        self._valve_run_pending = False
+
+        if self._valve_motion(db_conn) and self._take_valve_command(db_conn) == "stop":
+            if self.motion_phase == "POSITION_MOVE":
+                self._quick_stop(client)
+                self._valve_move_cancelled = True
 
         if running is None:
             return
@@ -597,7 +605,13 @@ class Em2rs556Device(BaseDevice):
             self._finish_position(client, actual_steps)
             return
 
-        if self.motion_phase == "ALARM":
+        valve_motion = self._valve_motion(db_conn) or self._valve_restore(db_conn)
+
+        # Počas otvorenej karty sa 30 % nestratí len preto, že čerpadlo beží.
+        if self.gd20_running is True and not valve_motion and not self._plan_id(db_conn):
+            self._release_valve_hold(db_conn)
+
+        if self.motion_phase == "ALARM" and not valve_motion:
             if running:
                 self._quick_stop(client)
             else:
@@ -623,10 +637,13 @@ class Em2rs556Device(BaseDevice):
             if self._start_park(client, actual_steps):
                 return
 
-        if self._hold_park(client, actual_steps):
+        if self._valve_hold_on(db_conn) or self._valve_restore(db_conn):
+            if self.motion_phase in ("TRIM_SETTLE", "TRIM_HOLD"):
+                self._drop_trim_run()
+        elif self._hold_park(client, actual_steps):
             return
 
-        self._accept_requests(client, db_conn, actual_steps)
+        self._accept_requests(client, db_conn, actual_steps, valve_motion)
         self._poll_trim(client, db_conn, actual_steps, now)
 
         if self.motion_phase == "IDLE":
@@ -689,6 +706,14 @@ class Em2rs556Device(BaseDevice):
 
     def _finish_position(self, client, actual_steps):
 
+        if self._valve_move_cancelled:
+            self._valve_move_cancelled = False
+            self.motion_phase = "IDLE"
+            self.position_check = None
+            self._set_enable(client, False)
+            print("EM2RS valve test stop")
+            return
+
         if actual_steps is None or self._start_steps is None or self._target_steps is None:
             self._latch_alarm("counter missing after move")
             self._set_enable(client, False)
@@ -729,7 +754,7 @@ class Em2rs556Device(BaseDevice):
             return None
         return rows
 
-    def _accept_requests(self, client, db_conn, actual_steps):
+    def _accept_requests(self, client, db_conn, actual_steps, valve_motion=False):
 
         rows = self._read_requests(db_conn)
         if rows is None:
@@ -752,6 +777,10 @@ class Em2rs556Device(BaseDevice):
                 self.alarm_text = None
                 self.motion_phase = "IDLE"
                 self.position_check = None
+
+        # Valve test sa pohne až po RUN. Obnova polohy ide aj bez neho.
+        if valve_motion and (self._valve_restore(db_conn) or self._valve_run_pending):
+            self._take_valve_position(client, db_conn, rows, actual_steps)
 
         # V AUTO, pri alarme a pri stojacom/neznámom meniči pohyb neberieme
         # (okrem prvého Homingu bez platnej polohy). Bez označenia by sa starý
@@ -785,13 +814,130 @@ class Em2rs556Device(BaseDevice):
 
     def _test_plan_open(self, db_conn):
 
+        return bool(self._plan_id(db_conn))
+
+    def _plan_id(self, db_conn):
+
         from iot_core.test_plans import read_rows
 
         try:
-            return bool(read_rows(db_conn).get("plan"))
+            return read_rows(db_conn).get("plan") or ""
         except Exception as exc:
             print("EM2RS test plan:", exc)
+            return ""
+
+    def _valve_hold_on(self, db_conn):
+
+        from iot_core.test_plans import VALVE_HOLD
+
+        row = self._control_row(db_conn, VALVE_HOLD)
+
+        if not row:
             return False
+
+        value = row.get("value") if isinstance(row, dict) else row[0]
+        return str(value or "").strip() == "1"
+
+    def _take_valve_command(self, db_conn):
+
+        from iot_core.test_plans import VALVE_MOVE
+
+        try:
+            row = self._control_row(db_conn, VALVE_MOVE)
+        except Exception as exc:
+            print("EM2RS valve move:", exc)
+            return None
+
+        key = None if not row else _request_key(row)
+
+        # Prvé videnie len zapamätá starý RUN alebo STOP, nespustí ho.
+        if not self._requests_seeded or VALVE_MOVE not in self._seen:
+            self._seen[VALVE_MOVE] = key
+            return None
+
+        if key is None or key == self._seen.get(VALVE_MOVE):
+            return None
+
+        self._seen[VALVE_MOVE] = key
+        value = str(row[0]).strip()
+
+        if value == "run":
+            self._valve_run_pending = True
+
+        return value
+
+    def _valve_motion(self, db_conn):
+
+        from iot_core.test_plans import is_valve_plan
+
+        return is_valve_plan(self._plan_id(db_conn)) and self._valve_hold_on(db_conn)
+
+    def _valve_restore(self, db_conn):
+
+        from iot_core.test_plans import VALVE_RESTORE
+
+        row = self._control_row(db_conn, VALVE_RESTORE)
+
+        if not row:
+            return False
+
+        value = row.get("value") if isinstance(row, dict) else row[0]
+        return str(value or "").strip() == "1"
+
+    def _release_valve_hold(self, db_conn):
+
+        from iot_core.test_plans import VALVE_HOLD, store
+
+        if not self._valve_hold_on(db_conn):
+            return
+
+        try:
+            with db_conn.cursor() as cur:
+                store(cur, VALVE_HOLD, "", "em2rs")
+        except Exception as exc:
+            print("EM2RS valve hold:", exc)
+
+    def _take_valve_position(self, client, db_conn, rows, actual_steps):
+
+        position_row = rows["em2rs_position_pct"]
+        restoring = self._valve_restore(db_conn)
+
+        if position_row is None or _request_key(position_row) == self._seen.get("em2rs_position_pct"):
+            if restoring:
+                self._close_valve_restore(db_conn)
+            return
+
+        self._seen["em2rs_position_pct"] = _request_key(position_row)
+
+        if self.alarm or self.motion_phase == "ALARM":
+            self.alarm = False
+            self.alarm_text = None
+            self.motion_phase = "IDLE"
+            self.position_check = None
+
+        raw = position_row.get("value") if isinstance(position_row, dict) else position_row[0]
+        self._start_position(client, actual_steps, raw)
+
+        if restoring:
+            self._close_valve_restore(db_conn)
+
+    def _close_valve_restore(self, db_conn):
+
+        from iot_core.test_plans import HOLD_AFTER, VALVE_HOLD, VALVE_RESTORE, store
+
+        after = self._control_row(db_conn, HOLD_AFTER)
+        keep = ""
+
+        if after:
+            keep = after.get("value") if isinstance(after, dict) else after[0]
+
+        try:
+            with db_conn.cursor() as cur:
+                store(cur, VALVE_RESTORE, "", "em2rs")
+                store(cur, VALVE_HOLD, "1" if str(keep or "").strip() == "1" else "", "em2rs")
+                store(cur, HOLD_AFTER, "", "em2rs")
+        except Exception as exc:
+            print("EM2RS valve restore:", exc)
 
     def _motion_allowed(self):
 

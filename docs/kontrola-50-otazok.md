@@ -1388,3 +1388,127 @@ Pred opravou Setup povedal, že čaká na stojaci menič a režim Manual. Clear 
 
 Je to servisný beh meniča. Obchádza automatický stop od teploty, od zatvoreného ventilu a od kavitácie. S4 ostáva. Teplá kavitácia ostane červený alarm a mail odíde.
 
+## Kontrola expanzného ventilu, 16. decembra 2026
+
+Okruh: nastavenie, štart, beh a zastavenie. Pred opravou sú pôvodné odpovede kariet. Po oprave Assistant aj Setup dávajú tú istú vetu.
+
+## 87. Dá sa v režime Auto poslať expanzný ventil na zadané percentá?
+
+**Cursor**
+
+Nie. V Auto sa posun na percentá neberie. Percentá berie len Manual. V Auto ventil dolaďuje p7.
+
+**Pred opravou**
+
+Obidve karty vložili celý opis režimov. Veta, že Auto percentá neberie, v ňom bola.
+
+**Výsledok:** Zhoda po oprave.
+
+## 88. Čo spraví doladenie p7, keď obsluha prepne expanzný ventil do Manual?
+
+**Cursor**
+
+Doladenie sa hneď ukončí. Ventil sám na 50 % nejde. 50 % je park po STOP alebo cieľ Pump test.
+
+**Pred opravou**
+
+Assistant z toho spravil Pump test, frekvenciu P00.06 = 8 a ventil na 50 %. Setup doladenie ukončil správne.
+
+**Výsledok:** Zhoda po oprave.
+
+## 89. Kde sa zadáva žiadaný tlak p7 a je tento kľúč v YAML?
+
+**Cursor**
+
+Zadáva sa na karte ventilu, v Manual aj v Auto. Do YAML sa neukladá. Doladenie ho použije v Auto.
+
+**Pred opravou**
+
+Obidve karty správne povedali kartu a riadiaci stav, nie YAML. Assistant zadávanie zúžil na Auto.
+
+**Výsledok:** Zhoda po oprave.
+
+## 90. Nad koľko percent Auto doladenie ventil neotvorí?
+
+**Cursor**
+
+Nad 50 %. To je max_open_percent. Manual ide až po 100 %.
+
+**Pred opravou**
+
+Assistant hranicu nenašiel. Setup povedal 50 %.
+
+**Výsledok:** Zhoda po oprave.
+
+## 91. Pri akej odchýlke p7 ventil v Auto z pokoja ide a kedy doladenie skončí?
+
+**Cursor**
+
+Z pokoja od 1,98 kPa po 3 vzorkách. Skončí pri 1,08 kPa alebo menej. Medzi tým stojí. 50 kPa je pásmo meniča, nie odchýlka p7.
+
+**Pred opravou**
+
+Assistant skončenie dal do pásma meniča 50 kPa. Setup mal 1,98 a 1,08, bez troch vzoriek a hranicu skončenia povedal ako prísne pod 1,08.
+
+**Výsledok:** Zhoda po oprave.
+
+## 92. Zastaví čerpadlo žiadaná poloha 0 %, alebo až skutočné otvorenie?
+
+**Cursor**
+
+Až skutočné otvorenie na closed_stop_percent alebo pod ním. Teraz je prah 0 %. Žiadaná poloha stop nespustí.
+
+**Assistant a Setup**
+
+Obidve karty to povedali takto.
+
+**Výsledok:** Zhoda.
+
+## 93. Kam ide expanzný ventil po STOP, keď je v režime Manual?
+
+**Cursor**
+
+Na park 50 %, v Manual aj v Auto, ak má platnú polohu, nie je v alarme a pohyb skončil. Parkovanie čerpadlo nezastaví ani nespustí.
+
+**Pred opravou**
+
+Obidve karty park 50 % schovali do dlhého opisu režimov.
+
+**Výsledok:** Zhoda po oprave.
+
+## 94. Smie sa čerpadlo spustiť, keď ventil stojí na parkovacej polohe?
+
+**Cursor**
+
+Áno. Park 50 % štart neblokuje. Stop od ventilu je až pri skutočnom otvorení na 0 %.
+
+**Assistant a Setup**
+
+Obidve karty to povedali takto.
+
+**Výsledok:** Zhoda.
+
+## 95. Vykoná sa posun zadaný počas STOP, keď čerpadlo neskôr nabehne?
+
+**Cursor**
+
+Nie. Master ho označí ako videný a po RUN ho sám nespustí. Čaká len povel otvoreného Pump test.
+
+**Pred opravou**
+
+Assistant to povedal správne. Setup povedal, že povel počká na beh čerpadla.
+
+**Výsledok:** Zhoda po oprave.
+
+## 96. Dá sa cez Setup-Agent zmeniť k_kpa_per_step, sensitivity_kpa a max_open_percent?
+
+**Cursor**
+
+Nie. Tieto kľúče sa zatiaľ len vysvetlia. Zapisovať sa dá park_percent a closed_stop_percent.
+
+**Assistant a Setup**
+
+Obidve karty zápis odmietli.
+
+**Výsledok:** Zhoda.
+

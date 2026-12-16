@@ -268,6 +268,12 @@ button {
   gap: 12px;
 }
 
+.actions[hidden],
+.test-plan-pressure[hidden],
+#planReadings[hidden] {
+  display: none;
+}
+
 .actions button,
 .actions input[type="number"] {
   flex: 1;
@@ -891,4 +897,10 @@ button.btn-service {
   font-size: 1rem;
   padding: 8px 12px;
   min-width: 8rem;
+}
+
+#planEnd {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  min-width: max-content;
 }

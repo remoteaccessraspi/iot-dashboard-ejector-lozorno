@@ -361,6 +361,109 @@ class Em2rs556DeviceTest(unittest.TestCase):
         self.assertEqual(device._seen["em2rs_position_pct"], ("click", "10"))
         self.assertEqual(device._seen["em2rs_homing"], ("click", "1"))
 
+    def test_valve_test_moves_in_stop_and_ignores_its_alarm(self):
+
+        device = _armed()
+        device.position_valid = True
+        device.gd20_running = False
+        device.alarm = True
+        device.motion_phase = "ALARM"
+        client = _drive()
+
+        device._seen["valve_test_move"] = ("old", "stop")
+        device._poll_motion(client, _valve_test_conn(20, move="run"), False, 0)
+
+        self.assertFalse(device.alarm)
+        self.assertEqual(device.motion_phase, "POSITION_MOVE")
+        self.assertEqual(device.requested_position_pct, 20)
+        self.assertEqual(device.requested_position_steps, 120)
+
+    def test_valve_test_set_does_not_move_until_run(self):
+
+        device = _armed()
+        device.position_valid = True
+        device.gd20_running = False
+        client = _drive()
+
+        device._poll_motion(client, _valve_test_conn(20), False, 0)
+
+        self.assertEqual(device.motion_phase, "IDLE")
+        self.assertIsNone(device.requested_position_pct)
+
+    def test_valve_test_first_run_starts_the_move(self):
+
+        device = _armed()
+        device.position_valid = True
+        device.gd20_running = False
+        client = _drive()
+
+        device._poll_motion(client, _valve_test_conn(), False, 0)
+        device._poll_motion(client, _valve_test_conn(20, move="run"), False, 0)
+
+        self.assertEqual(device.motion_phase, "POSITION_MOVE")
+        self.assertEqual(device.requested_position_pct, 20)
+
+    def test_valve_test_stop_ends_the_move_without_an_alarm(self):
+
+        device = _armed()
+        device.position_valid = True
+        device.gd20_running = False
+        device.motion_phase = "POSITION_MOVE"
+        device._start_steps = 0
+        device._target_steps = 120
+        device._seen["valve_test_move"] = ("old", "run")
+        client = _drive()
+        conn = _valve_test_conn(move="stop")
+
+        device._poll_motion(client, conn, True, 10)
+        device._poll_motion(client, conn, False, 10)
+
+        self.assertEqual(device.motion_phase, "IDLE")
+        self.assertFalse(device.alarm)
+        self.assertEqual(client.blocks[0x6002][0], 0x0040)
+
+    def test_valve_test_does_not_park_while_the_pump_is_stopped(self):
+
+        device = _armed()
+        device.position_valid = True
+        device.gd20_running = False
+        client = _drive()
+
+        device._poll_motion(client, _valve_test_conn(), False, 0)
+
+        self.assertEqual(device.motion_phase, "IDLE")
+        self.assertIsNone(device.requested_position_pct)
+
+    def test_held_position_stays_when_the_valve_test_is_closed(self):
+
+        device = _armed()
+        device.position_valid = True
+        device.gd20_running = False
+        client = _drive()
+
+        device._poll_motion(client, _valve_test_conn(plan="", hold="1"), False, 0)
+
+        self.assertEqual(device.motion_phase, "IDLE")
+        self.assertIsNone(device.requested_position_pct)
+
+    def test_a_running_pump_releases_the_held_position(self):
+
+        device = _armed()
+        device.position_valid = True
+        device.gd20_running = True
+        client = _drive()
+        conn = _valve_test_conn(plan="", hold="1")
+
+        device._poll_motion(client, conn, False, 300)
+
+        self.assertTrue(any(
+            params
+            and len(params) > 1
+            and params[0] == "valve_test_hold"
+            and params[1] == ""
+            for _sql, params in conn.cursor_obj.calls
+        ))
+
     def test_manual_move_during_trim_drops_the_old_step(self):
 
         device, _conn, now, client = _trimmer(158.4)
@@ -1030,6 +1133,26 @@ class _ControlCursor(_Cursor):
     def fetchone(self):
 
         return self._one
+
+
+def _valve_test_conn(position=None, plan="valve_test", hold="1", move=None):
+
+    rows = {
+        "test_plan": (plan, "t"),
+        "test_plan_mode": ("", "t"),
+        "test_frequency_hz": ("", "t"),
+        "test_plan_restore": ("0", "t"),
+        "test_frequency_source": ("", "t"),
+        "valve_test_hold": (hold, "t"),
+    }
+
+    if position is not None:
+        rows["em2rs_position_pct"] = (str(position), "click")
+
+    if move is not None:
+        rows["valve_test_move"] = (move, "click")
+
+    return _ControlConn(rows)
 
 
 class _ControlConn:

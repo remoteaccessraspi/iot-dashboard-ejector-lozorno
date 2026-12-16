@@ -30,7 +30,7 @@ DEFAULTS = {
 LOOKUP_NOTE = """
 ## Čítanie kódu
 
-Máš nástroje search_code a read_file. Opis systému môže byť stará snímka. Keď sa zákazník pýta, ako sa program zachová, alebo čo znamená položka na karte, prvé kolo musí byť search_code alebo read_file a až ďalšia správa je odpoveď. Pri položke hľadaj jej nápis v static/js a templates a prečítaj riadok, ktorý ju skladá. Názov karty nestačí. Jednotka v úvodzovkách pri riadku je jednotka veličiny: V je volt, nie palec. Pri holom návrhu zmeny kľúča nástroje netreba, keď stačia aktuálne hodnoty. Veta s premenuj, oprav … na … alebo skry je návrh zobrazovaného názvu. Nový text v kóde nehľadaj. Keď tam nie je, nie je to dôvod odmietnuť. Kľúč je channels a label, name sa nemení. Čítanie nič nezmení a nič nezapíše. Do reply nepíš adresu registra, slave ID, baud, heslo ani obsah secrets.yaml. Keď súbor nie je povolený, nástroj to povie. Nevymýšľaj namiesto toho. Vysvetlenie z kódu nie je návrh: changes nechaj prázdne, pokiaľ zákazník výslovne nežiadal zmenu kľúča.
+Máš nástroje search_code a read_file. Opis systému môže byť stará snímka. Keď sa zákazník pýta, ako sa program zachová, alebo čo znamená položka na karte, prvé kolo musí byť search_code alebo read_file a až ďalšia správa je odpoveď. Pri položke hľadaj jej nápis v static/js a templates a prečítaj riadok, ktorý ju skladá. Názov karty nestačí. Jednotka v úvodzovkách pri riadku je jednotka veličiny: V je volt, nie palec. Pri holom návrhu zmeny kľúča nástroje netreba, keď stačia aktuálne hodnoty. Veta s premenuj, oprav … na … alebo skry je návrh zobrazovaného názvu. Nový text v kóde nehľadaj. Keď tam nie je, nie je to dôvod odmietnuť. Kľúč je channels a label, name sa nemení. Čítanie nič nezmení a nič nezapíše. Do reply nepíš adresu registra, slave ID, baud, heslo ani obsah secrets.yaml. Keď súbor nie je povolený, nástroj to povie. Nevymýšľaj namiesto toho. Vysvetlenie z kódu nie je návrh: changes nechaj prázdne, pokiaľ zákazník výslovne nežiadal zmenu kľúča. Posun ventilu z karty ventilu v STOP master označí ako videný a po RUN ho sám nespustí. Pre tento povel nepíš, že počká alebo že sa neuskutoční okamžite. Pump test ventilu polohu nezadá. Valve test na karte Test-Plans pohne ventilom hneď, aj v STOP. Prepnutie plánu túto polohu ani frekvenciu neprepíše. Odchod z karty vráti stav spred prvého Confirm. Manual v static/js/test_plans.js je frekvencia meniča.
 """
 
 FORMAT = """
@@ -1085,6 +1085,15 @@ def _alarm_spec(text):
     if "alarm" not in folded or _CHANGE.search(folded) or _LABEL_VERB.search(folded):
         return None
 
+    if (
+        "test-plans" in folded
+        or "test plans" in folded
+        or "testovac" in folded
+        or "pump test" in folded
+        or "valve test" in folded
+    ):
+        return None
+
     if re.search(r"otvoren|na liste", folded):
         return {"kind": "open", "understood": "otvorené alarmy na lište"}
 
@@ -2063,8 +2072,11 @@ def test_plan_answer(text):
         or "test plans" in folded
         or "testovac" in folded
         or "pump test" in folded
+        or "valve test" in folded
         or "test cerpad" in folded
         or ("test" in folded and "plan" in folded)
+        or ("postup" in folded and "set" in folded and "run" in folded)
+        or ("rametr" in folded and "set" in folded and "run" in folded)
     )
 
     if not about:
@@ -2074,44 +2086,71 @@ def test_plan_answer(text):
     low = _hz(plan.get("frequency_min_hz", 0))
     high = _hz(plan.get("frequency_max_hz", 50))
     step = _hz(plan.get("frequency_step_hz", 0.5))
-    valve = _hz(plan.get("valve_percent", 50))
 
     if "hodnot" in folded or "zobraz" in folded:
         reply = (
-            "p_gen_prim_from_frq pod plánom je tlak z AI2 meniča v kPa, nie slučka p_gen_prim. "
-            "Drive je RUN alebo STOP meniča. External stop ON znamená rozopnuté S4. "
-            "Frequency je skutočná frekvencia v Hz, Set frequency je frekvencia, ktorú menič hlási ako žiadanú. "
-            "Frequency source je aktuálne nastavenie v meniči. "
-            "Pressure control (internal PID regulator) znamená, že tlak riadi interný PID regulátor meniča. "
+            "Pump test aj Valve test ukazujú tú istú tabuľku. "
+            "Je v nej p_gen_prim_from_frq, tlak z AI2 meniča v kPa, nie slučka p_gen_prim. "
+            "Ďalej Drive (RUN alebo STOP), External stop (rozopnuté S4), "
+            "Frequency (skutočná Hz), Set frequency (žiadaná Hz) a Frequency source. "
+            "Pressure control (internal PID regulator) znamená interný PID regulátor meniča. "
             "Manual frequency je ručná frekvencia. "
-            "Po Manual sa popis zmení na Manual frequency, po Automatic späť na Pressure control (internal PID regulator). "
-            f"Valve je režim ventilu a jeho skutočná poloha v percentách. Cieľ Pump test je {valve} %. "
-            "Valve phase je fáza pohybu: IDLE pokoj, HOMING referenčný pohyb, POSITION_MOVE jazda na polohu, "
-            "TRIM_SETTLE čakanie po doladení, ALARM porucha pohybu. "
+            "Keď je zdroj ručná frekvencia, popis je Manual frequency. "
+            "Keď je interný PID, popis je Pressure control (internal PID regulator). "
+            "V tej istej tabuľke sú Actual position, Set position a State: Idle keď ventil stojí, Active keď ide, Alarm pri poruche. "
+            "Prepínanie plánov kvôli aktuálnemu nastaveniu netreba. "
+            "Tlačidlá frekvencie Valve test neukazuje a tlačidlá polohy Pump test neukazuje. "
             "Poznámka Alarms off znamená, že počas plánu sa nové alarmy nezakladajú. "
-            "Leaving this card switches back to Automatic znamená návrat na PID pri odchode z karty. "
-            "Valve moves to the target when the pump is running znamená, že 50 % sa vykoná až pri behu čerpadla."
+            "End test or leaving this card restores the state from when the card was opened "
+            "znamená návrat do stavu spred prvého Confirm."
         )
-    elif "tlacid" in folded or "button" in folded:
+    elif ("tlacid" in folded or "button" in folded) and not any(
+        word in folded for word in ("odid", "odchod", "opust", "obnov", "refresh")
+    ):
         reply = (
             f"Confirm otvorí vybraný plán. Naraz je otvorený len jeden. "
-            f"End test čerpadlo zastaví, ventil vráti do AUTO a zdroj frekvencie vráti na PID, keď menič stojí. "
-            f"Manual zapne ručnú frekvenciu: menič ide najprv na 0 Hz a potom na P00.06 = 8. "
-            f"Automatic vráti riadenie tlakom, P00.06 = 7. "
-            f"RUN spustí menič v servisnom behu. STOP ho zastaví. "
-            f"Pri Manual sú − a + krok {step} Hz v rozsahu {low}–{high} Hz a SET odošle zadanú frekvenciu. "
-            f"Mimo rozsahu sa nepošle. Pri Automatic SET odošle žiadaný tlak v kPa."
+            "End test aj odchod z karty vrátia stav spred prvého Confirm. "
+            "Prepnutie plánu ventil ani frekvenciu neprepíše. "
+            f"Pump test má −, +, SET, RUN a STOP. SET odošle frekvenciu {low}–{high} Hz s krokom {step} Hz. "
+            "RUN spustí menič a STOP ho zastaví. RUN je sivý, kým v tomto otvorení neprejde SET alebo −/+. "
+            "Confirm a stará hodnota ho neodomknú. STOP ostane aktívne. "
+            "Valve test má −, +, SET, RUN a STOP. SET polohu len uloží a tým odomkne RUN. "
+            "RUN posun spustí a STOP pohyb zastaví. Aj tam je RUN sivý, kým SET alebo −/+ polohu neuloží."
+        )
+    elif (
+        "odid" in folded
+        or "odchod" in folded
+        or "opust" in folded
+        or "obnov" in folded
+        or "refresh" in folded
+    ):
+        reply = (
+            "Odchod z karty Test-Plans iným tlačidlom, keď karta prestane posielať dotazy, "
+            "asi po 15 sekundách vráti stav spred prvého Confirm a plán zatvorí. "
+            "End test spraví ten istý návrat hneď. Obnovenie stránky návrat nespustí. "
+            "Čerpadlo sa zastaví len vtedy, keď pred kartou stálo."
+        )
+    elif "end" in folded or "ukon" in folded or "odhlas" in folded:
+        reply = (
+            "End test aj odhlásenie zo servisu hneď vrátia ventil, beh čerpadla, zdroj frekvencie "
+            "a žiadaný tlak do stavu spred prvého Confirm na karte Test-Plans a plán zatvoria. "
+            "Čerpadlo sa zastaví len vtedy, keď pred kartou stálo."
         )
     elif "p_gen" in folded or "ai2" in folded:
         reply = (
             "p_gen_prim_from_frq je na karte Test-Plans raz, pod výberom plánu, v kPa. "
             "Je to AI2 meniča. Slučka p_gen_prim je iný snímač."
         )
-    elif "ventil" in folded or "expanz" in folded:
+    elif "ventil" in folded or "expanz" in folded or "valve" in folded:
         reply = (
-            f"Pump test dá expanzný ventil do Manual a na {valve} %. "
-            "Pri stojacom meniči a platnej polohe povel čaká a ventil sa pohne, až keď čerpadlo beží. "
-            "End test alebo odhlásenie zo servisu vráti ventil do AUTO."
+            "Pump test ventilu žiadnu polohu nezadá. "
+            "Valve test: SET uloží 0 až 100 % a ventil sa nepohne. Tým odomkne RUN. "
+            "Bez SET alebo −/+ v tomto otvorení je RUN sivý a posun sa nespustí. "
+            "Po tom SET spustí RUN posun aj v STOP. "
+            "STOP ostane aktívne, pohyb zastaví a z nedotiahnutej polohy neurobí alarm. "
+            "Alarm ventilu posun nezastaví. Bez platného Homingu sa posun nezačne. "
+            "Prepnutie plánu polohu aj frekvenciu nechá a RUN znova zasiví. "
+            "End test, odchod z karty aj odhlásenie zo servisu vrátia stav spred prvého Confirm."
         )
     elif "alarm" in folded or "warning" in folded or "s4" in folded or "extern" in folded:
         reply = (
@@ -2120,20 +2159,39 @@ def test_plan_answer(text):
             "Rozopnuté S4 menič zastaví aj počas plánu. Už zapnuté alarmy ostanú a samy sa nepotvrdia. "
             "Červené alarmy sú hore pod menu. Žlté warningy sú dole na karte."
         )
-    elif "end" in folded or "ukon" in folded or "odhlas" in folded:
-        reply = (
-            "End test alebo odhlásenie zo servisu čerpadlo zastaví, ventil vráti do AUTO "
-            "a zdroj frekvencie vráti na PID, parameter P00.06 = 7, keď menič stojí."
-        )
-    elif "odid" in folded or "odchod" in folded or "opust" in folded or "pust" in folded:
-        reply = (
-            "Odchod z karty Test-Plans na inú stránku prepne režim na Automatic "
-            "a vráti zdroj frekvencie na PID, P00.06 = 7. Plán ostáva otvorený."
-        )
     elif "manual" in folded and ("zapn" in folded or "0" in folded or "nula" in folded):
         reply = (
-            "Zapnutie Manual dá menič najprv na 0 Hz a až potom prepne zdroj frekvencie A "
-            "na ručné zadávanie, P00.06 = 8. Menič tak neprevezme starú frekvenciu."
+            "Pump test po Confirm prepne zdroj frekvencie A na ručné zadávanie, P00.06 = 8. "
+            "Za behu ide najprv frekvencia, aby menič neprevzal starú hodnotu. "
+            "Keď menič stojí a zápis frekvencie odmietne, zdroj sa prepne skôr a frekvencia sa zapíše hneď znova."
+        )
+    elif (
+        "zdroj" in folded
+        or "source" in folded
+        or "p00" in folded
+        or "odmiet" in folded
+        or ("pid" in folded and "frekvenc" in folded)
+    ):
+        reply = (
+            "Pump test po Confirm prepne P00.06 z interného PID na ručnú frekvenciu. "
+            "RUN zdroj neprepína, len spustí menič na frekvencii, ktorú už má. "
+            "Za behu ide najprv zápis frekvencie. Keď menič stojí a zápis frekvencie odmietne, "
+            "zdroj sa prepne skôr a frekvencia sa zapíše hneď znova. "
+            "Na karte je potom Manual frequency. Návrat na interný PID spraví End test alebo odchod, "
+            "keď bol pred kartou interný PID."
+        )
+    elif ("set" in folded and "run" in folded) or "porad" in folded:
+        reply = (
+            "Postup na Pump test je najprv SET a potom RUN. SET alebo −/+ zapíše frekvenciu a motor nespustí. "
+            "RUN stlač až vtedy, keď Set frequency ukáže zadané Hz. "
+            "RUN spustí menič na frekvencii, ktorú už má. "
+            "Ďalší SET za behu Hz zmení a nový RUN netreba. "
+            "RUN je sivý, kým v tomto otvorení neprejde SET alebo −/+. "
+            "Confirm a stará hodnota ho neodomknú. STOP ostane aktívne. "
+            "Na Valve test SET polohu len uloží a ventil sa nepohne. "
+            "RUN posun spustí aj v STOP. Treba platný Homing. "
+            "Aj tam je RUN sivý, kým SET alebo −/+ v tomto otvorení polohu neuloží. "
+            "STOP pohyb zastaví a z nedotiahnutej polohy neurobí alarm."
         )
     elif "limit" in folded or "krok" in folded or "hz" in folded:
         reply = (
@@ -2143,16 +2201,24 @@ def test_plan_answer(text):
     elif "potvrd" in folded or "confirm" in folded:
         reply = (
             "Confirm otvorí vybraný plán. Naraz je otvorený len jeden. "
-            "Potom sa objavia Manual, Automatic, RUN a STOP."
+            "Pump test sa sám prepne do ručnej frekvencie a ukáže −, +, SET, RUN a STOP. "
+            "Prázdna frekvencia začne na 0 Hz a menič ide na P00.06 = 8. "
+            "Confirm RUN neodomkne, ani keď frekvencia začne na 0 Hz. "
+            "RUN ostane sivý, kým v tomto otvorení neprejde SET alebo −/+. "
+            "Valve test prepne ventil do Manual. SET polohu uloží, RUN posun spustí a STOP ho zastaví. "
+            "Aj tam Confirm RUN neodomkne."
         )
     elif "ake" in folded or "zoznam" in folded or "pump" in folded:
-        reply = "Na karte Test-Plans je teraz jeden plán, Pump test. Zoznam je v config/test_plans.yaml."
+        reply = "Na karte Test-Plans sú dva plány, Pump test a Valve test. Zoznam je v config/test_plans.yaml."
     else:
         reply = (
             "Test-Plans je servisná karta, aj na mobile. Mimo servisu v menu nie je. "
-            "Má zoznam plánov, teraz Pump test. Confirm plán otvorí. "
-            "Manual zadáva frekvenciu, Automatic vracia riadenie tlakom. "
-            "Červené alarmy sú hore pod menu a žlté warningy dole na karte."
+            "Má plány Pump test a Valve test. Confirm plán otvorí. "
+            "Pump test je ručná frekvencia, najprv SET a potom RUN. "
+            "RUN je sivý, kým v tomto otvorení neprejde SET alebo −/+. Confirm ho neodomkne. "
+            "Valve test má polohu 0 až 100 %, najprv SET a potom RUN. STOP pohyb zastaví. "
+            "End test aj odchod vrátia stav spred prvého Confirm. "
+            "Karta ostáva v menu na mobile a mimo servisu v menu nie je."
         )
 
     return {
@@ -2257,8 +2323,11 @@ _ITEM_MEANINGS = (
     )),
     ("(?<![a-z0-9])homing(?![a-z0-9])", (
         "Homing je referenčný pohyb ventilu smerom CLOSE, 650 krokov, bez koncových spínačov. "
-        "Po ňom je poloha nula. Prvý Homing ide aj pri stojacom meniči. "
-        "Ďalší Homing a posun percentami chcú bežiaci menič a platnú polohu. "
+        "Po ňom je poloha nula. Ručný Homing ide len v Manual, keď je ventil online, bez alarmu a práve nejde. "
+        "Prvý Homing bez platnej polohy ide aj pri stojacom meniči. "
+        "Ďalší Homing pri platnej polohe chce bežiaci menič. V STOP sa povel označí ako videný a po RUN sa sám nespustí. "
+        "V Auto a pri alarme ventilu nejde. Po Clear alarm treba Homing stlačiť znova. "
+        "Otvorený Pump test ďalší Homing podrží, kým čerpadlo beží. "
         "V tabuľke valid znamená platnú polohu a required znamená, že homing ešte treba."
     )),
     ("(?<![a-z0-9])phase(?![a-z0-9])", (
@@ -2315,9 +2384,449 @@ def item_meaning_answer(text):
     return None
 
 
+def valve_manual_stop_answer(text):
+
+    """Ručný posun ventilu v STOP. None, keď veta nie je táto otázka."""
+
+    from iot_core.setup.manuals import fold
+
+    folded = fold(text or "")
+
+    if "ventil" not in folded and "expanz" not in folded:
+        return None
+
+    if "manual" not in folded:
+        return None
+
+    if not re.search(r"stop|stoji", folded):
+        return None
+
+    if re.search(r"park_percent|closed_stop", folded):
+        return None
+
+    if not re.search(r"mozn|da sa|smie|mozem|pohne|posun|nastav|ovlad|otvor|percent", folded):
+        return None
+
+    return {
+        "reply": (
+            "Nie na percentá. Prepnutie expanzného ventilu do Manual ide aj v STOP. "
+            "Posun na zadané percentá pri platnej polohe nie. Karta má SET, + a − vypnuté "
+            "a master povel označí ako videný. Keď menič neskôr nabehne, ten povel sa sám nespustí. "
+            "Treba ho poslať znova za behu. Teploty na to netreba. "
+            "Prvý Homing bez platnej polohy ide aj v STOP. "
+            "Pump test ventilu polohu nezadá. "
+            "Valve test na karte Test-Plans pohne ventilom aj v STOP."
+        ),
+        "understood": "ručný posun ventilu pri stojacom meniči",
+        "question": False,
+        "proposal": None,
+    }
+
+
+def valve_reboot_display_answer(text):
+
+    """Čo karta ukáže po reboote pred platným Homingom. None, keď veta nie je táto otázka."""
+
+    from iot_core.setup.manuals import fold
+
+    folded = fold(text or "")
+
+    if "homing" not in folded and "hominig" not in folded:
+        return None
+
+    if not re.search(r"reboot|restart", folded):
+        return None
+
+    if not re.search(r"zobraz|obrazov|ukaz|karta|pred.{0,20}plat|plat.{0,20}pred", folded):
+        return None
+
+    return {
+        "reply": (
+            "Kým Homing nie je platný, karta ukazuje Homing required. Číslo v Actual sa za polohu neberie. "
+            "Kým budič neodpovie, ostane posledný riadok spred reštartu a stav OFFLINE. "
+            "Keď budič odpovie, Phase je HOMING_MOVE počas 650 krokov do zatvorenia a potom HOMING_ZERO, "
+            "kým sa počítadlo nenuluje. IDLE je len vtedy, keď počítadlo ešte neprišlo. "
+            "Actual je surové počítadlo v percentách a krokoch, môže tam byť stará poloha. "
+            "Ak počítadlo chýba, Actual je pomlčka. Requested a Pulse check sú pomlčka. "
+            "Alarm je OK. Režim Manual alebo Auto ostane taký, aký bol pred reštartom. "
+            "valid sa objaví, až keď počítadlo ukáže nulu. Potom ventil ide na park."
+        ),
+        "understood": "zobrazenie ventilu po reboote pred platným Homingom",
+        "question": False,
+        "proposal": None,
+    }
+
+
+def homing_answer(text):
+
+    """Kedy ide ručný Homing. None, keď veta nie je táto otázka."""
+
+    from iot_core.setup.manuals import fold
+
+    folded = fold(text or "")
+
+    if "homing" not in folded and "hominig" not in folded:
+        return None
+
+    if not re.search(r"kedy|mozn|spust|rucn|opakovan|prvy|stoji|stop", folded):
+        return None
+
+    return {
+        "reply": (
+            "Ručný Homing ide len v režime Manual, keď je ventil online, bez alarmu a práve nejde. "
+            "Prvý Homing, kým poloha ešte nie je platná, ide aj pri stojacom alebo neznámom meniči. "
+            "Teploty na to netreba. "
+            "Ďalší Homing, keď poloha už platná je, ide len pri potvrdenom behu meniča. "
+            "V STOP je tlačidlo vypnuté a master povel označí ako videný. "
+            "Po neskoršom RUN sa sám nespustí. "
+            "V Auto sa Homing neprijme. Počas alarmu ventilu tiež nie. "
+            "Po Clear alarm treba Homing stlačiť znova. "
+            "Pri otvorenom Pump test povel na ďalší Homing master podrží a ventil sa pohne, až keď čerpadlo beží."
+        ),
+        "understood": "kedy ide ručný Homing",
+        "question": False,
+        "proposal": None,
+    }
+
+
+def _valve_trim():
+
+    data = yaml.safe_load((ROOT / EM2RS).read_text(encoding="utf-8")) or {}
+    return ((data.get("valve") or {}).get("p7_trim") or {})
+
+
+def valve_auto_percent_answer(text):
+
+    """Posun na percentá v Auto. None, keď veta nie je táto otázka."""
+
+    from iot_core.setup.manuals import fold
+
+    folded = fold(text or "")
+
+    if "ventil" not in folded and "expanz" not in folded:
+        return None
+
+    if "manual" in folded or not re.search(r"(?<![a-z0-9])auto(?![a-z0-9])", folded):
+        return None
+
+    if "percent" not in folded or not re.search(r"posl|posun|zad|da sa|mozn", folded):
+        return None
+
+    if re.search(r"neotvor|nad kolko|nad ko", folded):
+        return None
+
+    return {
+        "reply": (
+            "Nie. V Auto master posun na percentá neberie. "
+            "Polohu 0 až 100 % tlačidlami −, + a SET berie len Manual. "
+            "V Auto ventil dolaďuje tlak výparníka p7 na žiadanú hodnotu z karty."
+        ),
+        "understood": "posun na percentá v režime Auto",
+        "question": False,
+        "proposal": None,
+    }
+
+
+def valve_trim_switch_answer(text):
+
+    """Koniec doladenia po prepnutí do Manual. None, keď veta nie je táto otázka."""
+
+    from iot_core.setup.manuals import fold
+
+    folded = fold(text or "")
+
+    if "ventil" not in folded and "expanz" not in folded:
+        return None
+
+    if "manual" not in folded or not re.search(r"dolad|trim|p7", folded):
+        return None
+
+    if not re.search(r"prepn|prepne|vypn", folded):
+        return None
+
+    return {
+        "reply": (
+            "Prepnutie do Manual doladenie p7 hneď ukončí. Ventil sa sám na 50 % nepresunie. "
+            "50 % je parkovacia poloha po STOP, nie dôsledok Manual. "
+            "V Manual polohu zadáva obsluha a tlak p7 sa sám nedorovnáva. "
+            "Nie je to ručná frekvencia meniča."
+        ),
+        "understood": "doladenie p7 po prepnutí do Manual",
+        "question": False,
+        "proposal": None,
+    }
+
+
+def valve_trim_limit_answer(text):
+
+    """Horná hranica Auto doladenia. None, keď veta nie je táto otázka."""
+
+    from iot_core.setup.manuals import fold
+
+    folded = fold(text or "")
+
+    if "ventil" not in folded and "expanz" not in folded:
+        return None
+
+    if not re.search(r"dolad|trim", folded) or not re.search(r"neotvor|nad ", folded):
+        return None
+
+    limit = _whole_number(_valve_trim().get("max_open_percent", 50))
+
+    return {
+        "reply": (
+            f"Auto doladenie expanzný ventil neotvorí nad {limit} %. "
+            "To je max_open_percent. Vyššie čerpadlo nestíha dodávať kvapalinu. "
+            "Ručný Manual táto hranica neviaže, ten ide až po 100 %."
+        ),
+        "understood": "horná hranica Auto doladenia",
+        "question": False,
+        "proposal": None,
+    }
+
+
+def valve_trim_band_answer(text):
+
+    """Odchýlky p7 pre štart a koniec doladenia. None, keď veta nie je táto otázka."""
+
+    from iot_core.setup.manuals import fold
+
+    folded = fold(text or "")
+
+    if not re.search(r"p7|dolad|trim", folded):
+        return None
+
+    if not re.search(r"odchyl|pokoj|skon|sensitivity|stop_band", folded):
+        return None
+
+    if re.search(r"znamena|polozka", folded):
+        return None
+
+    trim = _valve_trim()
+    sensitive = _whole_number(trim.get("sensitivity_kpa", 1.98))
+    stop_band = _whole_number(trim.get("stop_band_kpa", 1.08))
+    confirm = _whole_number(trim.get("confirm_samples", 3))
+    drive = _whole_number(trim.get("invt_tolerance_kpa", 50))
+
+    return {
+        "reply": (
+            f"Z pokoja Auto doladenie ide, až keď je odchýlka p7 aspoň {sensitive} kPa "
+            f"po {confirm} vzorkách za sebou. "
+            f"Skončí, keď je odchýlka {stop_band} kPa alebo menšia. "
+            f"Medzi {stop_band} a {sensitive} kPa ventil stojí. "
+            f"Pásmo meniča {drive} kPa je invt_tolerance_kpa. "
+            "To nie je odchýlka p7. Hovorí, či menič drží svoj tlak, aby doladenie smelo bežať."
+        ),
+        "understood": "odchýlky p7 pre Auto doladenie",
+        "question": False,
+        "proposal": None,
+    }
+
+
+def valve_park_answer(text, values):
+
+    """Kam ide ventil po STOP. None, keď veta nie je táto otázka."""
+
+    from iot_core.setup.manuals import fold
+
+    folded = fold(text or "")
+
+    if "ventil" not in folded and "expanz" not in folded:
+        return None
+
+    if not re.search(r"(?<![a-z0-9])kam(?![a-z0-9])|po stop", folded):
+        return None
+
+    if not re.search(r"stop", folded):
+        return None
+
+    park = (values or {}).get("valve.park_percent")
+    if park is None:
+        data = yaml.safe_load((ROOT / EM2RS).read_text(encoding="utf-8")) or {}
+        park = (data.get("valve") or {}).get("park_percent", 50)
+
+    return {
+        "reply": (
+            f"Po STOP ide expanzný ventil na park {_whole_number(park)} %, v Manual aj v Auto. "
+            "To isté spraví po poruche meniča a po výpadku jeho komunikácie. "
+            "Treba platnú polohu, ventil bez alarmu a ukončený pohyb. "
+            "Parkovanie samo čerpadlo nezastaví ani nespustí."
+        ),
+        "understood": "parkovacia poloha ventilu po STOP",
+        "question": False,
+        "proposal": None,
+    }
+
+
+def valve_setpoint_answer(text):
+
+    """Kde je žiadaný p7. None, keď veta nie je táto otázka."""
+
+    from iot_core.setup.manuals import fold
+
+    folded = fold(text or "")
+
+    if "p7" not in folded or not re.search(r"yaml|zadav|ziadan|setpoint", folded):
+        return None
+
+    if re.search(r"odchyl|neotvor|k_kpa|sensitivity|max_open", folded):
+        return None
+
+    return {
+        "reply": (
+            "Žiadaný tlak p7 sa zadáva na karte ventilu, v Manual aj v Auto. "
+            "Ukladá sa do riadiaceho stavu, nie do YAML. "
+            "V YAML blok p7_trim tento kľúč nemá. Doladenie ho použije, keď je ventil v Auto."
+        ),
+        "understood": "žiadaný tlak p7 expanzného ventilu",
+        "question": False,
+        "proposal": None,
+    }
+
+
+def valve_position_answer(text):
+
+    """Teoretická poloha ventilu bez snímača. None, keď veta nie je táto otázka."""
+
+    from iot_core.setup.manuals import fold
+
+    folded = fold(text or "")
+
+    if "ventil" not in folded and "expanz" not in folded:
+        return None
+
+    if "poloh" not in folded:
+        return None
+
+    if not re.search(r"snimac|teoret|aktual|pocitad|viem|aka poloh|akej poloh", folded):
+        return None
+
+    return {
+        "reply": (
+            "Áno. Karta ukazuje teoretickú polohu z počítadla krokov v budiči, nie z merania na ventile. "
+            "Po úspešnom Homingu je počítadlo nula. 0 krokov je 0 %, úplne zatvorený ventil. "
+            "Plný zdvih je 600 krokov, takže 100 % je 600 krokov. "
+            "Na karte je to riadok Actual, v percentách aj v krokoch. "
+            "Homing musí byť valid. Kým je required, číslo sa za polohu neberie. "
+            "Pulse check porovná počítadlo s príkazom. MATCH znamená zhodu počítadla, nie pohyb vretena. "
+            "Stratený krok alebo doraz systém nevidí, lebo snímač polohy ani koncový spínač na ventile nie je. "
+            "Po reboote Raspberry sa poloha berie až po novom Homingu. "
+            "Prvý Homing ide aj pri stojacom meniči. Kým poloha nie je platná, ostatný posun nejde."
+        ),
+        "understood": "teoretická poloha ventilu bez snímača",
+        "question": False,
+        "proposal": None,
+    }
+
+
+def valve_later_move_answer(text):
+
+    """Či sa povel zo STOP vykoná po neskoršom RUN. None, keď veta nie je táto otázka."""
+
+    from iot_core.setup.manuals import fold
+
+    folded = fold(text or "")
+
+    if "ventil" not in folded and "expanz" not in folded:
+        return None
+
+    if not re.search(r"stop|stoji", folded):
+        return None
+
+    if not re.search(r"posun|povel|percent", folded):
+        return None
+
+    if not re.search(r"nabeh|neskor|potom|vykon|caka", folded):
+        return None
+
+    return {
+        "reply": (
+            "Nie. Posun zadaný na karte ventilu počas STOP master označí ako videný "
+            "a po neskoršom nabehnutí čerpadla ho sám nespustí. Treba ho poslať znova za behu. "
+            "Výnimka je otvorený Pump test: ventil sa pohne, až keď čerpadlo beží."
+        ),
+        "understood": "posun ventilu zadaný počas STOP",
+        "question": False,
+        "proposal": None,
+    }
+
+
+def valve_mode_answer(text, values):
+
+    """Manual a Auto expanzného ventilu. None, keď veta nie je táto otázka."""
+
+    from iot_core.setup.manuals import fold
+
+    folded = fold(text or "")
+    expansion = "expanz" in folded or "ventil" in folded
+    called_inverter = "expanz" in folded and "menic" in folded
+    modes = "manual" in folded or "automat" in folded or re.search(r"(?<![a-z0-9])auto(?![a-z0-9])", folded)
+
+    if not expansion or not (called_inverter or modes):
+        return None
+
+    if not called_inverter and not re.search(r"funguj|rezim|pracuj|rozdiel|ovlad|chod", folded):
+        return None
+
+    data = yaml.safe_load((ROOT / EM2RS).read_text(encoding="utf-8")) or {}
+    valve = data.get("valve") or {}
+    trim = valve.get("p7_trim") or {}
+    park = (values or {}).get("valve.park_percent")
+    if park is None:
+        park = valve.get("park_percent")
+    k = _whole_number(trim.get("k_kpa_per_step", 0.18))
+    limit = _whole_number(trim.get("max_open_percent", 50))
+    band = _whole_number(trim.get("invt_tolerance_kpa", 50))
+    sensitive = _whole_number(trim.get("sensitivity_kpa", 1.98))
+    stop_band = _whole_number(trim.get("stop_band_kpa", 1.08))
+    confirm = _whole_number(trim.get("confirm_samples", 3))
+    parked = _whole_number(park if park is not None else 50)
+
+    return {
+        "reply": (
+            "Expanzný menič v systéme nie je. Expanzný je ventil. "
+            "Manual a Auto sú jeho režimy na karte ventilu. "
+            "Manual a Automatic na karte Test-Plans sú frekvencia frekvenčného meniča. "
+            f"V Manual obsluha zadá polohu 0 až 100 % tlačidlami −, + a SET. "
+            "Ventil ide na toto percento a tlak p7 sám nedorovnáva. "
+            "Posun pri platnej polohe prebehne, keď menič beží. "
+            "V STOP sa režim zapnúť dá, povel na percentá master označí ako videný a po RUN ho sám nespustí. "
+            "Prvý Homing bez platnej polohy ide aj v STOP. "
+            "V Auto ventil dolaďuje tlak výparníka p7 na žiadanú hodnotu z karty. "
+            "Ručný posun percentami neberie. "
+            f"Pohyb chce zapnuté doladenie, platný homing, bežiaci menič v pásme {band} kPa a číselnú žiadanú hodnotu. "
+            f"Krok je round((žiadané p7 − namerané p7) / {k}). Kladný krok otvára a p7 stúpa. "
+            f"Nad {limit} % doladenie nejde. "
+            f"Z pokoja sa pohne, až keď je odchýlka aspoň {sensitive} kPa po {confirm} vzorkách. "
+            f"Beží, kým je odchýlka väčšia ako {stop_band} kPa. Medzi týmito hranami stojí. "
+            "Štartovacie teploty na pohyb netreba. "
+            f"V oboch režimoch po STOP, poruche meniča alebo výpadku jeho komunikácie ide ventil na park {parked} %, "
+            "ak má platnú polohu, nie je v alarme a pohyb skončil."
+        ),
+        "understood": "Manual a Auto expanzného ventilu",
+        "question": False,
+        "proposal": None,
+    }
+
+
 def explained_answer(text, values):
 
     """Odpoveď bez návrhu zmeny. None, keď veta ide do modelu alebo je to úprava."""
+
+    stopped = valve_manual_stop_answer(text)
+
+    if stopped:
+        return stopped
+
+    reboot_display = valve_reboot_display_answer(text)
+
+    if reboot_display:
+        return reboot_display
+
+    homing = homing_answer(text)
+
+    if homing:
+        return homing
 
     wired = wiring_answer(text, values)
 
@@ -2363,6 +2872,51 @@ def explained_answer(text, values):
 
     if planned:
         return planned
+
+    auto_percent = valve_auto_percent_answer(text)
+
+    if auto_percent:
+        return auto_percent
+
+    switched = valve_trim_switch_answer(text)
+
+    if switched:
+        return switched
+
+    limited = valve_trim_limit_answer(text)
+
+    if limited:
+        return limited
+
+    band = valve_trim_band_answer(text)
+
+    if band:
+        return band
+
+    setpoint = valve_setpoint_answer(text)
+
+    if setpoint:
+        return setpoint
+
+    parked = valve_park_answer(text, values)
+
+    if parked:
+        return parked
+
+    later = valve_later_move_answer(text)
+
+    if later:
+        return later
+
+    position = valve_position_answer(text)
+
+    if position:
+        return position
+
+    modes = valve_mode_answer(text, values)
+
+    if modes:
+        return modes
 
     cards = hmi_cards_answer(text, values)
 

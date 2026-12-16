@@ -6,6 +6,7 @@ from app import gd20_row_visible
 from iot_core.core.config import load_config
 from iot_core.devices.invt_gd20 import (
     InvtGd20Device,
+    _modbus_write_detail,
     external_stop_active,
     gd20_is_running,
     gd20_run_account,
@@ -661,6 +662,84 @@ class Gd20AliasVisibilityTest(unittest.TestCase):
         self.assertFalse(visible["setpoint"])
         self.assertTrue(visible["setpoint_command"])
         self.assertTrue(visible["frequency"])
+
+
+class _ModbusError:
+
+    def __init__(self, exception_code, function_code):
+
+        self.exception_code = exception_code
+        self.function_code = function_code
+
+
+class Gd20TestPlanSourceOrderTest(unittest.TestCase):
+
+    def setUp(self):
+
+        self.device = InvtGd20Device(slave_id=100, device_cfg=_gd20_cfg())
+        self.rows = {
+            "plan": "pump_test",
+            "mode": "manual",
+            "frequency": "0",
+            "restore": "0",
+            "saved_source": "",
+        }
+
+    def test_write_failure_keeps_the_exception_code(self):
+
+        self.assertEqual(
+            _modbus_write_detail(_ModbusError(3, 134)),
+            "exception_code=3 function_code=134",
+        )
+        self.assertEqual(_modbus_write_detail(None), "")
+
+    def _apply(self, running, frequency_results, source_ok=True):
+
+        calls = []
+        pending = iter(frequency_results)
+
+        def write_frequency(client, hz):
+
+            calls.append(("frequency", hz))
+            return next(pending)
+
+        def write_source(client, source):
+
+            calls.append(("source", source))
+            return source_ok
+
+        with patch.object(self.device, "_test_plan_rows", return_value=self.rows), \
+             patch.object(self.device, "_write_test_frequency", side_effect=write_frequency), \
+             patch.object(self.device, "_write_frequency_source", side_effect=write_source):
+            self.device._apply_test_plan(object(), _Conn(None), running)
+
+        return calls
+
+    def test_stopped_drive_switches_source_and_retries_frequency(self):
+
+        calls = self._apply(0, [False, True])
+
+        self.assertEqual(
+            calls,
+            [("frequency", "0"), ("source", 8), ("frequency", "0"), ("source", 8)],
+        )
+
+    def test_running_drive_keeps_the_source_when_frequency_is_rejected(self):
+
+        calls = self._apply(1, [False])
+
+        self.assertEqual(calls, [("frequency", "0")])
+
+    def test_accepted_frequency_is_written_before_the_source(self):
+
+        self.assertEqual(self._apply(0, [True]), [("frequency", "0"), ("source", 8)])
+        self.assertEqual(self._apply(1, [True]), [("frequency", "0"), ("source", 8)])
+
+    def test_stopped_drive_does_not_retry_frequency_when_the_source_stays(self):
+
+        calls = self._apply(0, [False], source_ok=False)
+
+        self.assertEqual(calls, [("frequency", "0"), ("source", 8)])
 
 
 if __name__ == "__main__":
