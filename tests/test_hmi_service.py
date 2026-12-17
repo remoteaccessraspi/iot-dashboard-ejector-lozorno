@@ -1365,6 +1365,24 @@ class TestPlanApiTests(unittest.TestCase):
         self.assertEqual(conn.values["em2rs_position_pct"], "12")
         self.assertEqual(conn.values["test_plan_valve_restore"], "1")
 
+    def test_the_card_shows_temperature_pressure_and_flow_columns(self):
+
+        page = (Path(dashboard.BASE_DIR) / "templates" / "test_plans.html").read_text(encoding="utf-8")
+        script = (Path(dashboard.BASE_DIR) / "static" / "js" / "test_plans.js").read_text(encoding="utf-8")
+        style = (Path(dashboard.BASE_DIR) / "static" / "css" / "style.css").read_text(encoding="utf-8")
+
+        for title, element in (("Temperatures", "planTemps"), ("Pressures", "planPressures"), ("Flows", "planFlows")):
+            self.assertIn(f"<h2>{title}</h2>", page)
+            self.assertIn(f'id="{element}"', page)
+
+        self.assertIn('fetch("/api/latest"', script)
+        self.assertIn("renderSensors(data)", script)
+        self.assertIn('pressure ? pressures : flows', script)
+        self.assertIn("gd20.ai2_alias", script)
+        self.assertNotIn(" mA", script)
+        self.assertNotIn("data.i", script)
+        self.assertIn("grid-template-columns: repeat(3, minmax(0, 1fr))", style)
+
     def test_the_card_offers_the_valve_position(self):
 
         page = (Path(dashboard.BASE_DIR) / "templates" / "test_plans.html").read_text(encoding="utf-8")

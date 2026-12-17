@@ -2602,11 +2602,53 @@ body.hmi-theme.plan-page #planRing text {
   font: 700 16px system-ui, sans-serif;
 }
 
+body.hmi-theme.plan-page .plan-sensors {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+body.hmi-theme.plan-page .plan-sensors h2 {
+  margin: 0 0 6px;
+  color: #7fd4ef;
+  font-size: 14px;
+}
+
+body.hmi-theme.plan-page .plan-sensor {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  border-top: 1px solid rgba(20, 56, 76, 0.85);
+  font-variant-numeric: tabular-nums;
+}
+
+body.hmi-theme.plan-page .plan-sensor span {
+  min-width: 0;
+  overflow: hidden;
+  color: #a6d8ea;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.hmi-theme.plan-page .plan-sensor span {
+  flex: 0 1 auto;
+}
+
+body.hmi-theme.plan-page .plan-sensor b {
+  color: #edf5fa;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
 @media (max-width: 720px) {
   body.hmi-theme .temp-groups,
   body.hmi-theme .loop-cols,
   body.hmi-theme .gd20-cols,
   body.hmi-theme .em2rs-cols,
+  body.hmi-theme .plan-sensors,
   body.hmi-theme .plan-cols {
     grid-template-columns: 1fr;
   }

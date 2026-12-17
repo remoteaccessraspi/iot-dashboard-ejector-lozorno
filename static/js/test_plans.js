@@ -193,6 +193,68 @@
     statusEl.textContent = "";
   }
 
+  // Sensor columns: the service sees every live reading while a test runs.
+  const sensorEls = {
+    temps: document.getElementById("planTemps"),
+    pressures: document.getElementById("planPressures"),
+    flows: document.getElementById("planFlows"),
+  };
+
+  function unitText(unit) {
+    return String(unit || "").replace(/\s*\(.*\)\s*$/, "").trim();
+  }
+
+  function sensorRow(label, value, unit, digits) {
+    const text = Number.isFinite(Number(value)) && value !== null ? Number(value).toFixed(digits === undefined ? 1 : digits) : "-";
+    const wrap = document.createElement("div");
+    const a = document.createElement("span");
+    const b = document.createElement("b");
+    wrap.className = "plan-sensor";
+    a.textContent = label;
+    b.textContent = unit ? text + " " + unit : text;
+    wrap.append(a, b);
+    return wrap;
+  }
+
+  function usable(name) {
+    const n = String(name === undefined || name === null ? "" : name).trim().toLowerCase();
+    return n !== "" && n !== "na";
+  }
+
+  function fillSensors(root, rows) {
+    if (!root) return;
+    root.replaceChildren(...(rows.length ? rows : [sensorRow("No sensors", null, "")]));
+  }
+
+  function renderSensors(data) {
+    const temps = [];
+    const pressures = [];
+    const flows = [];
+
+    (data.t || []).forEach((value, i) => {
+      const label = data.t_names && data.t_names[i];
+      if (usable(label)) temps.push(sensorRow(label, value, unitText(data.t_units && data.t_units[i])));
+    });
+
+    (data.p || []).forEach((value, i) => {
+      const label = data.p_names && data.p_names[i];
+      if (!usable(label)) return;
+      const unit = unitText(data.p_units && data.p_units[i]);
+      const pressure = unit.toLowerCase() === "kpa";
+      const row = sensorRow(label, value, unit, pressure ? 1 : 2);
+      (pressure ? pressures : flows).push(row);
+    });
+
+    const gd20 = data.gd20;
+    if (gd20 && usable(gd20.ai2_alias)) {
+      pressures.push(sensorRow(gd20.ai2_alias, gd20.ai2_kpa, "kPa"));
+    }
+
+    fillSensors(sensorEls.temps, temps);
+    fillSensors(sensorEls.pressures, pressures);
+    fillSensors(sensorEls.flows, flows);
+  }
+
   async function refresh() {
     try {
       const response = await fetch("/api/test-plans", {cache: "no-store"});
@@ -207,16 +269,18 @@
       lastEl.textContent = new Date().toISOString().slice(0, 19).replace("T", " ");
       render();
       const connection = document.getElementById("connState");
-      if (connection) {
-        try {
-          const latest = await fetch("/api/latest", {cache: "no-store"});
-          if (latest.ok) {
-            const data = await latest.json();
-            const up = data.ssh_connected === true;
-            connection.textContent = up ? "Connected" : "No connection";
-            connection.classList.toggle("ok", up);
-          }
-        } catch (error) {
+      try {
+        const latest = await fetch("/api/latest", {cache: "no-store"});
+        if (!latest.ok) throw new Error("latest");
+        const data = await latest.json();
+        renderSensors(data);
+        if (connection) {
+          const up = data.ssh_connected === true;
+          connection.textContent = up ? "Connected" : "No connection";
+          connection.classList.toggle("ok", up);
+        }
+      } catch (error) {
+        if (connection) {
           connection.textContent = "No connection";
           connection.classList.remove("ok");
         }

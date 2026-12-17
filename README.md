@@ -185,6 +185,13 @@ The service menu includes a card named Test-Plans. It is hidden outside
 service and it stays in the menu on a phone, unlike Setup-Agent. Plans come
 from `config/test_plans.yaml`. The plans are Pump test and Valve test.
 
+Below the settings and the System panel the card shows three live columns,
+Temperatures, Pressures and Flows, so the service sees every sensor while a
+test runs. They read `/api/latest` on the normal refresh. Pressures and flows
+are shown only as scaled values (kPa, l/s from the `a`/`b` range of the channel),
+never as raw mA; a loop below `alarms.loop_low_ma` shows `-`. Pressures include
+the drive AI2 reading. Channels named NA are hidden.
+
 Confirm opens a plan. Switching to the other plan keeps the valve position and
 the pump frequency. Pump test does not command a valve position. Valve test
 stores 0–100 % with SET. That SET, or − / + in this opening, unlocks RUN.
