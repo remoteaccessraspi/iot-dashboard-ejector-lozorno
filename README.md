@@ -152,6 +152,33 @@ are in `config/common.yaml` under `alarms` (`ready_max_age_s`,
 valve stop. `invt_gd20.stability.max_age_s` decides INVT stability, so it also
 moves the `t_cond_in` stop edge. The 0.02 Hz frequency tolerance stays in code.
 
+## HMI look
+
+Every page uses one navy and cyan theme (`body.hmi-theme`, plus `hmi-service`
+in service). The theme is CSS only: `static/css/style.css`, the local
+`static/img/wave.svg`, and `static/js/nav.js` for the menu. It adds no font,
+CDN file or animation, and it does not change an endpoint, register, limit or
+handler. The design notes are in `docs/HMI_DESIGN_SYSTEM.md`.
+
+- The page menu is a left panel. It opens with the handle on the left edge
+  (touch or click), or when a mouse touches the left screen edge. It closes
+  with a tap outside, Escape, or when the mouse leaves the panel. Escape
+  returns focus to the handle. The panel holds Main and Graph, Assistant outside
+  service, and in service Temp, Loop, INVT GD20, Step-Driver, Test-Plans and
+  Setup-Agent (not on a phone). Card names come from `card.*` aliases.
+- The status line (Auto refresh, Last update, DB, Last DB write) sits on the
+  left of the top row. Connected, Close service and the Alt+F4 note sit on the
+  right. Connected is shown on Main, Assistant, Temp, Loop, INVT, Step-Driver,
+  Test-Plans and Setup-Agent, and never on Graph. On a narrow screen the row
+  wraps.
+- Service is marked by an orange line under the status row. Card frames stay
+  cyan on every page.
+- Colours mean one thing: green is a normal state or an available action, red
+  is STOP or a critical state, yellow is a warning, grey is inactive. A
+  disabled control stays disabled.
+- The kiosk is 1024×600. Content must fit the width (1009 px after the
+  scrollbar); only the height may scroll.
+
 ## Test-Plans
 
 The service menu includes a card named Test-Plans. It is hidden outside
@@ -190,12 +217,12 @@ While a plan is open and the service session is still fresh, the master
 raises no new alarm, sends no mail, and does not auto-stop for temperature, a
 closed valve, or cavitation. Open S4 still stops the drive. Alarms that are
 already latched stay latched and are not acknowledged. Pump test shows
-`p_gen_prim_from_frq` under the plan selector, plus drive, frequency and
+`p_gen_prim_from_frq` in the System panel, plus drive, frequency and
 frequency source. That pressure is inverter AI2, not the current-loop channel
-`p_gen_prim`. Valve test keeps the 0–100 % control above a bottom table with the actual position, the set position, and Idle, Active, or Alarm. Frequency and the pressure setpoint stay on Pump test.
+`p_gen_prim`. Valve test keeps the 0–100 % control in the Settings panel. Both plans show the same System panel on the right: the readings table, then a ring with the actual position, the set position, and Idle, Active, or Alarm. Frequency and the pressure setpoint stay on Pump test.
 
-Red alarms stay at the top, under the menu. Yellow warnings sit at the bottom
-of the card. Ack is only on alarms, and only in service.
+Red alarms stay at the top, under the status line. Yellow warnings sit at the
+bottom of the card. Ack is only on alarms, and only in service.
 
 ## Cavitation
 

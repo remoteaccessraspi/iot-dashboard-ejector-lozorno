@@ -3,6 +3,16 @@
 ## Zadanie pre Cursor
 Implementuj jednotný vizuálny štýl existujúceho HMI. Najprv identifikuj frontend, šablóny, CSS, JS, existujúce komponenty a testy. Nevytváraj nový backend ani nový framework. Pred úpravou zaznamenaj git status, existujúce zmeny používateľa neprepisuj. Pracuj lokálne, bez sudo, nasadenia či reštartu služieb bez samostatného schválenia.
 
+## Stav implementácie
+Téma je nasadená na všetkých kartách vrátane Step-Driver a Setup-Agent (`body.hmi-theme`, v servise aj `hmi-service`). Kód je v `static/css/style.css`, `static/img/wave.svg` a `static/js/nav.js`. Obrázky `references/*` a `assets/theme.css` z tohto zadania nie sú v repozitári; sú iba v lokálnom `docs/HMI_Design_Cursor.zip`, ktorý sa necommituje. Odkazy na ne nižšie preto v repozitári nefungujú.
+
+Odchýlky od pôvodného zadania, ktoré si vyžiadal zákazník:
+- Navigácia je ľavý bočný panel, nie horná lišta. Otvára sa úchytkou na ľavom okraji (dotyk alebo klik) alebo dotykom myši na ľavý okraj obrazovky. Zatvorí ho ťuk mimo panela, Escape (fokus sa vráti na úchytku) alebo odchod myši z panela. Poradie a oprávnenia odkazov sa nezmenili.
+- Stavový riadok (Auto refresh, Last update, DB) je vľavo hore a Connected, Close service a Alt+F4 sú vpravo v tom istom riadku. Connected sa nezobrazuje na Graph.
+- Servisný režim je oranžová čiara pod stavovým riadkom. Rámy kariet ostávajú tyrkysové.
+- Slider v Test-Plans sa nepridal.
+- Stránka sa zmestí do šírky 1024 px kiosku (1009 px bez posuvníka); skrolovať smie len výška.
+
 ## 1. Vizuálny štandard
 Primárna referencia: ![Test-Plans – schválená intenzita](references/test-plans.png)
 
@@ -23,7 +33,7 @@ Tmavý námornícky podklad, tyrkysové akcenty, stredné tieňovanie medzi pôv
 Žiadne blikajúce efekty, animované pozadia, externé fonty, CDN ani veľké bitmapové pozadia. Ikony lokálne SVG alebo existujúca knižnica, jednotný obrys 1.8–2 px. Nav: dom, teplomer, slučka, menič, motor, banka, agent, graf, vypínač. Vlnky sú dekorácia, nie dáta. Zachovaj kontrast textu aspoň 4.5:1 a viditeľný focus.
 
 ## 2. Spoločná štruktúra
-Používateľská navigácia: Main, Assistant, Graph. Servisná: Main, Temp, Loop, INVT GD20, Step-Driver, Test-Plans, Setup-Agent, Graph, Close service. Zachovaj pôvodné poradie a oprávnenia. Alt+F4 oznam a existujúci stav DB, refresh a časy zobrazuj iba podľa skutočných dát. Servisný režim označ oranžovo. Zelená = potvrdený normálny stav alebo dostupná akcia; červená = STOP akcia alebo existujúci kritický stav; žltá = warning; sivá = neaktívne. Stav STOP nie je tlačidlo STOP. Disabled musí byť funkčne aj vizuálne zachovaný. Alarm nesmie dostať možnosť zatvorenia, ak ju pôvodne nemal.
+Navigácia sa zobrazuje v bočnom paneli (pozri Stav implementácie). Používateľská navigácia: Main, Assistant, Graph. Servisná: Main, Temp, Loop, INVT GD20, Step-Driver, Test-Plans, Setup-Agent, Graph, Close service. Zachovaj pôvodné poradie a oprávnenia. Alt+F4 oznam a existujúci stav DB, refresh a časy zobrazuj iba podľa skutočných dát. Servisný režim označ oranžovo. Zelená = potvrdený normálny stav alebo dostupná akcia; červená = STOP akcia alebo existujúci kritický stav; žltá = warning; sivá = neaktívne. Stav STOP nie je tlačidlo STOP. Disabled musí byť funkčne aj vizuálne zachovaný. Alarm nesmie dostať možnosť zatvorenia, ak ju pôvodne nemal.
 
 ## 3. Karty
 ### Main – user
