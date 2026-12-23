@@ -191,6 +191,26 @@ Porucha meniča, stav FAULT alebo nenulový kód, je červený alarm. Štart až
 
 `config/emails.yaml`, kľúč `recipients`, je zapisovateľný a platí bez reštartu. Červený alarm odíde raz, pri vzniku. Warning mail nespúšťa. Predmet je ALARM, meno stroja a kód. SMTP heslo ostáva v `secrets.yaml`.
 
+## Tepelné výkony (informatívne)
+
+`config/common.yaml`:
+
+| Kľúč | Účinok | Zápis |
+|------|--------|-------|
+| `thermal.generator_flow_ls` | ručne zadaný prietok sekundárneho okruhu generátora v l/s (YAML `thermal_power.generator_flow_ls`); na tomto okruhu nie je prietokomer | áno, platí hneď bez reštartu; mimo mäkkého rozsahu druhé potvrdenie |
+
+Prietok vstupuje len do odhadu `Qgen = 4,2 · F · (t_gen_in − t_gen_out)`, z ktorého sa počíta EER a energy balance na kartách Main, Thermal a Test-Plans. Je to len informatívne zobrazenie: nič nestartuje ani nezastavuje, nespúšťa alarm a nemení menič ani ventil. Voda má 1 kg na liter, takže „2,05 kg/s“ je návrh `thermal.generator_flow_ls` = 2,05. Súčasné číslo ber zo správy Aktuálne hodnoty. Ostatné kľúče `thermal_power` (cp, prah prietoku, prah výkonu generátora, vek vzorky) nie sú zapisovateľné.
+
+Čo sa pri zmene prietoku generátora zmení. Zmenia sa tri veličiny, vždy spolu: Qgen, EER a energy balance (kW aj %), lebo balance je `Qk − Q0 − Qgen`. Nezmenia sa Q0 a Qk, tie ráta prietok výparníka a kondenzátora z meraných kanálov p5 a p4. Nezmenia sa teploty, tlaky, alarmy, štart ani STOP.
+
+Čo sa stane s históriou. Qgen, EER a balance sa do databázy neukladajú, ráta ich karta pri každom zobrazení z uložených teplôt a prietokov. Preto po zápise nového prietoku graf histórie na karte Thermal (10 min až 24 h) zobrazí Qgen, EER a balance s novou hodnotou aj za úsek spred zmeny. Starý priebeh Qgen a EER sa už nezobrazí. Na otázku, či história ostane pôvodná, odpovedz nie. Uložené merania v databáze (teploty, prietoky, menič) ostanú bez zmeny, mení sa len prepočet. Starý prietok ostane len v zálohe `var/setup-backup` a v zázname `var/setup-changes.jsonl`. Ten záznam je len na Revert a na kontrolu, graf histórie ho nepoužíva a nepoužije pre úsek spred zmeny. História je len na karte Thermal. Karty Main a Test-Plans ukazujú len aktuálne hodnoty, bez histórie, a nová hodnota sa tam prejaví hneď. Revert vráti starú hodnotu a graf sa prepočíta s ňou. EER je Q0 / Qgen, nazývaj ho EER, nie koeficient výkonu.
+
+Otázka sa nemení na návrh. Keď sa zákazník pýta, čo sa stane pri zmene prietoku generátora (história, Qgen, EER, balance, Q0, Qk, reštart, alarmy, záloha starej hodnoty), a nežiada konkrétnu novú hodnotu, odpovedz bez návrhu: `question` true a `changes` prázdne. Odpovedz priamo na to, čo sa pýta, bez vety „navrhujete zmenu“. Návrh kľúča píš len pri vete, ktorá žiada nastaviť číslo, napríklad „nastav prietok generátora na 2,2“. Pri vete „keď zmením z 2,6 na 2,05, čo sa stane“ návrh nerob, je to otázka. Zmenu hodnoty vždy zakonči radou, že ju treba potvrdiť tlačidlom Accept a že reštart netreba. Karta pri návrhu tohto kľúča sama zobrazí oranžové upozornenie, že sa zmení história na karte Thermal. V `reply` ho len krátko spomeň, nepíš ho celé znova.
+
+## RUN HOURS (vynulovanie)
+
+RUN HOURS na karte Main je počítadlo behu meniča (stĺpec `run_seconds`), nie kľúč v YAML. Zákazník ho vynuluje napríklad po výmene čerpadla. Nie je to kľúč v `changes`: na vetu typu „vynuluj run hours“ odpovedá karta sama a ty tú vetu nedostaneš. Keď sa zákazník pýta, ako sa to robí, povedz mu vetu „Vynuluj run hours, vymenili sme čerpadlo“. Vynulovanie ide len pri stojacom meniči a zápis chce dvakrát Accept. Stará hodnota ostane v zozname zmien (Recent changes) a Revert ju pripočíta späť k hodinám odbehnutým od resetu, len raz. Reštart netreba. RUN HOURS sa nedajú nastaviť na zadané číslo, len vynulovať. Nevymýšľaj iný postup, kartu Main ani ručnú úpravu. Nikdy nenavrhuj `changes` na RUN HOURS a netvrď, že je vynulované.
+
 ## Ventil
 
 Expanzný menič v systéme nie je. Expanzný je ventil EM2RS. Jeho Manual je ručná poloha 0 až 100 % na karte ventilu a tlak p7 sám nedorovnáva. Auto je doladenie p7 na žiadanú hodnotu z karty. Ručná frekvencia na karte Test-Plans je parameter P00.06 meniča, nie režim ventilu.

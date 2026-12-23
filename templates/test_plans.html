@@ -20,6 +20,7 @@
   <div class="card hmi-frame plan-card">
     <div class="title plan-title">
       Test-Plans
+      <span id="planActive" class="plan-active idle" role="status" aria-live="polite">No active plan</span>
       <button id="planEnd" class="btn-stop" type="button" hidden>End test</button>
     </div>
     <div class="plan-cols">
@@ -88,6 +89,22 @@
             <tbody id="planPosTable"></tbody>
           </table>
         </div>
+      </section>
+      <section class="hmi-panel plan-energy">
+        <div class="plan-energy-head">
+          <h2>Energy</h2>
+          <span id="enDrive" class="en-pill idle">GD20 ?</span>
+        </div>
+        <table class="plan-table plan-energy-table">
+          <tbody>
+          <tr id="enRowQ0"><td>Cooling power<small id="enSubQ0"></small></td><td><span id="enValQ0">-</span><i>kW</i></td></tr>
+          <tr id="enRowQk"><td>Condenser power<small id="enSubQk"></small></td><td><span id="enValQk">-</span><i>kW</i></td></tr>
+          <tr id="enRowQg"><td>Generator power<small id="enSubQg"></small></td><td><span id="enValQg">-</span><i>kW</i></td></tr>
+          <tr id="enRowEer"><td>EER thermal<small id="enSubEer"></small></td><td><span id="enValEer">-</span><i></i></td></tr>
+          <tr id="enRowBal"><td>Energy balance<small id="enSubBal"></small></td><td><span id="enValBal">-</span><i>kW</i></td></tr>
+          </tbody>
+        </table>
+        <p class="plan-note" id="enNote">estimate &middot; Fgen = - &middot; informative only</p>
       </section>
     </div>
     <div class="plan-sensors">

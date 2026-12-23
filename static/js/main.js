@@ -226,14 +226,6 @@ async function tick(){
 
     setDb(data.db_status);
 
-    const connection = document.getElementById("connState");
-    if (connection) {
-      const up = data.ssh_connected === true;
-      connection.textContent = up ? "Connected" : "No connection";
-      connection.classList.toggle("ok", up);
-    }
-
-
     // --------------------------------------------------
     // LAST DB WRITE TIMES
     // --------------------------------------------------

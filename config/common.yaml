@@ -102,3 +102,18 @@ alarms:
   cavitation_max_age_s: 15
   # Ako ďaleko do histórie hľadať, či AI2 už dosiahlo cavitation.min_kpa.
   cavitation_arm_lookback_s: 10800
+
+# Orientačné tepelné výkony na karte Main (Q0, Qk, Qgen, EER). Len výpočet
+# z posledných hodnôt, nič sa neukladá. generator_flow_ls je ručný prietok
+# sekundárneho okruhu generátora (nie je na ňom prietokomer). Qgen sa ukáže
+# len pri bežiacom meniči. generator_flow_ls sa po zmene súboru (aj cez
+# Setup-Agent) prevezme bez reštartu; ostatné hodnoty chcú reštart HMI.
+thermal_power:
+  generator_flow_ls: 2.05
+  cp_kj_kg_k: 4.2
+  # Prietok pod prahom je šum pri 4 mA, nie prietok.
+  min_flow_ls: 0.05
+  # Pod týmto Qgen sa EER nepočíta.
+  min_generator_kw: 5
+  # Staršia vzorka sa neberie ako aktuálna.
+  max_age_s: 10

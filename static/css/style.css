@@ -777,6 +777,7 @@ button.btn-service {
 }
 
 .setup-proposal tr.setup-confirm td { color: #ef9a9a; }
+.setup-warn { color: #ffd180; }
 
 .setup-form {
   display: flex;
@@ -927,30 +928,19 @@ body.hmi-theme .nav-side {
   gap: 8px;
 }
 
-body.hmi-theme .conn-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: #ffb4b4;
+body.hmi-theme .host-stat {
+  color: #b7ebc6;
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
 }
 
-body.hmi-theme .conn-state::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #d2464d;
+body.hmi-theme .host-stat.warn {
+  color: #ffd98a;
 }
 
-body.hmi-theme .conn-state.ok {
-  color: #b7ebc6;
-}
-
-body.hmi-theme .conn-state.ok::before {
-  background: #39a85c;
+body.hmi-theme .host-stat.hot {
+  color: #ffb4b4;
 }
 
 body.hmi-theme .conn-hint {
@@ -1052,6 +1042,101 @@ body.hmi-theme .home-reading {
   font-size: 48px;
   font-variant-numeric: tabular-nums;
   color: var(--text);
+}
+
+body.hmi-theme .home-power {
+  margin-top: 14px;
+  padding: 12px 12px 10px;
+  border: 1px solid #24627c;
+  border-radius: 12px;
+  background: linear-gradient(165deg, #0d2b3c 0%, #071e2b 100%);
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.27), 0 0 12px rgba(54, 197, 237, 0.12);
+}
+
+body.hmi-theme .home-power-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0 2px 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+body.hmi-theme .home-power-title {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  min-width: 0;
+}
+
+body.hmi-theme .power-balance {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+body.hmi-theme .home-power-head b {
+  color: var(--cyan);
+  font-size: 16px;
+  letter-spacing: 0.02em;
+}
+
+body.hmi-theme .home-power-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+body.hmi-theme .power-tile {
+  min-width: 0;
+  padding: 10px 12px 9px;
+  border: 1px solid #24627c;
+  border-radius: 12px;
+  background: rgba(8, 48, 72, 0.55);
+}
+
+body.hmi-theme .power-label {
+  color: var(--cyan);
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+body.hmi-theme .power-reading {
+  margin-top: 4px;
+  color: var(--text);
+  font-size: 34px;
+  line-height: 1.1;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+body.hmi-theme .power-unit {
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+body.hmi-theme .power-sub {
+  min-height: 16px;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+body.hmi-theme .power-tile.off .power-reading {
+  color: #6f8796;
+}
+
+body.hmi-theme .home-power-note {
+  margin: 8px 2px 0;
+  color: #7f98a6;
+  font-size: 12.5px;
 }
 
 body.hmi-theme .pill {
@@ -1212,6 +1297,10 @@ body.hmi-theme .alarm-item {
 @media (max-width: 640px) {
   body.hmi-theme .home-values {
     grid-template-columns: 1fr;
+  }
+
+  body.hmi-theme .home-power-grid {
+    grid-template-columns: 1fr 1fr;
   }
 }
 
@@ -1508,7 +1597,7 @@ body.hmi-theme .graph-group {
   border: 1px solid #24627c;
   border-radius: 10px;
   background: #071e2b;
-  color: #7fd4ef;
+  color: #9eeaff;
   padding: 8px 10px;
 }
 
@@ -1528,7 +1617,7 @@ body.hmi-theme .graph-group b,
 body.hmi-theme .graph-controls b.device-heading {
   display: block;
   margin: 0 0 6px;
-  color: #7fd4ef;
+  color: #9eeaff;
   font-size: 15px;
 }
 
@@ -1537,7 +1626,7 @@ body.hmi-theme .graph-controls label {
   align-items: flex-start;
   gap: 6px;
   margin: 3px 0;
-  color: #a6d8ea;
+  color: #c9eefa;
   font-size: 12.5px;
   line-height: 1.25;
   overflow-wrap: anywhere;
@@ -1559,7 +1648,7 @@ body.hmi-theme .graph-group select {
   border: 1px solid #67def8;
   border-radius: 9px;
   background: #071422;
-  color: #7fd4ef;
+  color: #9eeaff;
   font-size: 15px;
 }
 
@@ -1852,7 +1941,7 @@ body.hmi-theme .temp-group h2 {
   align-items: center;
   gap: 6px;
   margin: 0 0 6px;
-  color: #7fd4ef;
+  color: #9eeaff;
   font-size: 14px;
 }
 
@@ -1887,7 +1976,7 @@ body.hmi-theme .temp-row {
 }
 
 body.hmi-theme .temp-row span {
-  color: #a6d8ea;
+  color: #c9eefa;
   font-size: 13px;
 }
 
@@ -1920,7 +2009,7 @@ body.hmi-theme .loop-panel h2 {
   align-items: center;
   gap: 6px;
   margin: 0 0 6px;
-  color: #7fd4ef;
+  color: #9eeaff;
   font-size: 14px;
 }
 
@@ -1951,7 +2040,7 @@ body.hmi-theme .loop-row {
 }
 
 body.hmi-theme .loop-row span {
-  color: #a6d8ea;
+  color: #c9eefa;
   font-size: 13px;
 }
 
@@ -2023,7 +2112,7 @@ body.hmi-theme .gd20-value-row {
 body.hmi-theme .gd20-drive h2,
 body.hmi-theme .gd20-live h2 {
   margin: 0 0 8px;
-  color: #7fd4ef;
+  color: #9eeaff;
   font-size: 14px;
 }
 
@@ -2103,7 +2192,7 @@ body.hmi-theme .gd20-value-row {
 }
 
 body.hmi-theme .gd20-value-row span {
-  color: #a6d8ea;
+  color: #c9eefa;
   font-size: 13px;
 }
 
@@ -2175,7 +2264,7 @@ body.hmi-theme .em2rs-value-row {
 body.hmi-theme .em2rs-control h2,
 body.hmi-theme .em2rs-state h2 {
   margin: 0 0 8px;
-  color: #7fd4ef;
+  color: #9eeaff;
   font-size: 14px;
 }
 
@@ -2198,7 +2287,7 @@ body.hmi-theme.em2rs-page .em2rs-line {
 }
 
 body.hmi-theme.em2rs-page .em2rs-field-label {
-  color: #a6d8ea;
+  color: #c9eefa;
   font-size: 13px;
   font-weight: 700;
 }
@@ -2295,7 +2384,7 @@ body.hmi-theme .em2rs-value-row {
 }
 
 body.hmi-theme .em2rs-value-row span {
-  color: #a6d8ea;
+  color: #c9eefa;
   font-size: 13px;
 }
 
@@ -2347,6 +2436,28 @@ body.hmi-theme .plan-title::before {
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237eebff' stroke-width='1.9'%3E%3Cpath d='M8 4h8l2 3v13H6V7l2-3z'/%3E%3Cpath d='M9 11h6M9 15h6'/%3E%3C/svg%3E") center / 20px 20px no-repeat;
 }
 
+body.hmi-theme.plan-page .plan-active {
+  position: relative;
+  z-index: 1;
+  padding: 4px 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+body.hmi-theme.plan-page .plan-active.ok {
+  background: linear-gradient(180deg, #5ee67a 0%, #1f9a42 52%, #0c5e26 100%);
+  border-color: #b6ffc8;
+}
+
+body.hmi-theme.plan-page .plan-active.idle {
+  background: linear-gradient(180deg, #9aafba 0%, #5c7582 52%, #334249 100%);
+  border-color: #d5e2e8;
+}
+
 body.hmi-theme.plan-page #planEnd {
   position: relative;
   z-index: 1;
@@ -2366,7 +2477,7 @@ body.hmi-theme.plan-page #planEnd[hidden] {
 }
 
 body.hmi-theme.plan-page .plan-mark {
-  color: #7fd4ef;
+  color: #9eeaff;
 }
 
 body.hmi-theme .plan-title::after {
@@ -2382,19 +2493,20 @@ body.hmi-theme .plan-title::after {
 
 body.hmi-theme .plan-cols {
   display: grid;
-  grid-template-columns: minmax(0, 0.55fr) minmax(0, 0.45fr);
+  grid-template-columns: minmax(0, 0.36fr) minmax(0, 0.34fr) minmax(0, 0.3fr);
   gap: 10px;
 }
 
 body.hmi-theme .plan-settings h2,
-body.hmi-theme .plan-system h2 {
+body.hmi-theme .plan-system h2,
+body.hmi-theme .plan-energy h2 {
   margin: 0 0 8px;
-  color: #7fd4ef;
+  color: #9eeaff;
   font-size: 14px;
 }
 
 body.hmi-theme.plan-page .plan-label {
-  color: #a6d8ea;
+  color: #c9eefa;
   font-size: 13px;
   font-weight: 700;
 }
@@ -2546,7 +2658,7 @@ body.hmi-theme.plan-page .test-plan-pressure {
   justify-content: space-between;
   gap: 8px;
   margin: 0 0 6px;
-  color: #a6d8ea;
+  color: #c9eefa;
   font-size: 14px;
   font-weight: 700;
 }
@@ -2574,7 +2686,7 @@ body.hmi-theme.plan-page .plan-table td {
 
 body.hmi-theme.plan-page .plan-table td:first-child {
   width: 46%;
-  color: #a9c2d0;
+  color: #c9eefa;
 }
 
 body.hmi-theme.plan-page .plan-table td:last-child {
@@ -2582,6 +2694,80 @@ body.hmi-theme.plan-page .plan-table td:last-child {
   color: #edf5fa;
   font-weight: 700;
   text-align: right;
+}
+
+body.hmi-theme.plan-page .plan-energy-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+body.hmi-theme.plan-page .plan-energy-head h2 {
+  margin: 0 0 8px;
+}
+
+body.hmi-theme.plan-page .en-pill {
+  padding: 2px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+body.hmi-theme.plan-page .en-pill.ok {
+  background: linear-gradient(180deg, #5ee67a 0%, #1f9a42 52%, #0c5e26 100%);
+  border-color: #b6ffc8;
+}
+
+body.hmi-theme.plan-page .en-pill.idle {
+  background: linear-gradient(180deg, #9aafba 0%, #5c7582 52%, #334249 100%);
+  border-color: #d5e2e8;
+}
+
+body.hmi-theme.plan-page .plan-energy-table td:first-child {
+  width: 56%;
+}
+
+body.hmi-theme.plan-page .plan-energy-table td:last-child {
+  width: 44%;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+body.hmi-theme.plan-page .plan-energy-table small {
+  display: block;
+  color: #7f98a6;
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+body.hmi-theme.plan-page .plan-energy-table i {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 3px;
+  color: #a9c2d0;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  text-align: left;
+}
+
+body.hmi-theme.plan-page .plan-energy-table tr.off td:last-child {
+  color: #6f8796;
+}
+
+body.hmi-theme.plan-page .plan-energy-table tr.off i {
+  visibility: hidden;
+}
+
+body.hmi-theme.plan-page .plan-energy .plan-note {
+  margin: 8px 0 0;
+  color: #7f98a6;
+  font-size: 12px;
 }
 
 body.hmi-theme.plan-page .plan-pos {
@@ -2610,7 +2796,7 @@ body.hmi-theme.plan-page .plan-sensors {
 
 body.hmi-theme.plan-page .plan-sensors h2 {
   margin: 0 0 6px;
-  color: #7fd4ef;
+  color: #9eeaff;
   font-size: 14px;
 }
 
@@ -2627,7 +2813,7 @@ body.hmi-theme.plan-page .plan-sensor {
 body.hmi-theme.plan-page .plan-sensor span {
   min-width: 0;
   overflow: hidden;
-  color: #a6d8ea;
+  color: #c9eefa;
   font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2681,7 +2867,7 @@ body.hmi-theme.setup-page .setup-history-card {
 
 body.hmi-theme.setup-page .setup-history-card > .section-title {
   margin-bottom: 8px;
-  color: #7fd4ef;
+  color: #9eeaff;
   font-size: 16px;
   font-weight: 700;
 }
@@ -2801,7 +2987,7 @@ body.hmi-theme.setup-page .setup-costs {
 
 body.hmi-theme.setup-page .setup-cost-label {
   margin-bottom: 2px;
-  color: #7fd4ef;
+  color: #9eeaff;
   font-size: 14px;
 }
 
@@ -2844,12 +3030,19 @@ body.hmi-theme.setup-page .setup-proposal td {
 }
 
 body.hmi-theme.setup-page .setup-proposal th {
-  color: #7fd4ef;
+  color: #9eeaff;
 }
 
 body.hmi-theme.setup-page .setup-proposal .small,
-body.hmi-theme.setup-page .setup-proposal .setup-error {
+body.hmi-theme.setup-page .setup-proposal .setup-error,
+body.hmi-theme.setup-page .setup-proposal .setup-warn {
   font-size: 13px;
+}
+
+body.hmi-theme.setup-page .setup-proposal .setup-warn {
+  color: #ffd180;
+  border-left: 3px solid #ffb74d;
+  padding-left: 8px;
 }
 
 body.hmi-theme.setup-page .setup-proposal .small {
@@ -3062,5 +3255,504 @@ body.hmi-service > .meta {
 
   body.hmi-service > .meta {
     box-shadow: none;
+  }
+}
+
+/* ============================= */
+/* THERMAL DOCK (service mode, not on Main) */
+/* ============================= */
+
+body.hmi-theme .thermal-handle {
+  position: fixed;
+  z-index: 55;
+  right: 0;
+  top: 50%;
+  display: block;
+  width: 18px;
+  height: 96px;
+  min-height: 0;
+  margin: -48px 0 0;
+  padding: 0;
+  border: 1px solid #67def8;
+  border-right: 0;
+  border-radius: 9px 0 0 9px;
+  background:
+    linear-gradient(#7eebff, #7eebff) 4px 62% / 2px 10px no-repeat,
+    linear-gradient(#7eebff, #7eebff) 8px 50% / 2px 22px no-repeat,
+    linear-gradient(#7eebff, #7eebff) 12px 56% / 2px 14px no-repeat,
+    linear-gradient(#14527a, #0b314c);
+  box-shadow: 0 0 12px rgba(54, 197, 237, 0.55);
+}
+
+body.hmi-theme .thermal-handle[hidden],
+body.hmi-theme .thermal-dock[hidden],
+body.hmi-theme .thermal-detail[hidden],
+body.hmi-theme .thermal-note[hidden] {
+  display: none;
+}
+
+/* Dolný okraj = výška docku (meria ju JS), záloha pre prípad bez merania. */
+body.hmi-theme.thermal-strip {
+  padding-bottom: calc(var(--thermal-dock-h, 60px) + 12px);
+}
+
+body.hmi-theme.thermal-expanded {
+  padding-bottom: calc(var(--thermal-dock-h, 236px) + 12px);
+}
+
+body.hmi-theme .thermal-dock {
+  position: fixed;
+  z-index: 55;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 6px 10px;
+  border-top: 1px solid #3ec6ef;
+  background: linear-gradient(165deg, #0e3348 0%, #071e2b 70%);
+  box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.5), 0 0 14px rgba(54, 197, 237, 0.25);
+  font-variant-numeric: tabular-nums;
+}
+
+body.hmi-theme .thermal-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+}
+
+body.hmi-theme .thermal-title {
+  color: var(--cyan);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+body.hmi-theme .thermal-pill {
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+body.hmi-theme .thermal-pill.ok {
+  background: linear-gradient(180deg, #5ee67a 0%, #1f9a42 52%, #0c5e26 100%);
+  border-color: #b6ffc8;
+}
+
+body.hmi-theme .thermal-pill.idle {
+  background: linear-gradient(180deg, #9aafba 0%, #5c7582 52%, #334249 100%);
+  border-color: #d5e2e8;
+}
+
+body.hmi-theme .thermal-note {
+  color: #7f98a6;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+body.hmi-theme .thermal-kv {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  gap: 18px;
+  min-width: 0;
+  color: var(--text);
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+body.hmi-theme.thermal-expanded .thermal-kv {
+  display: none;
+}
+
+body.hmi-theme.thermal-expanded .thermal-note {
+  flex: 1 1 auto;
+}
+
+body.hmi-theme .thermal-kv span {
+  margin-right: 4px;
+  color: #c9eefa;
+  font-size: 13px;
+}
+
+body.hmi-theme .thermal-kv small,
+body.hmi-theme .thermal-tile small {
+  margin-left: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+body.hmi-theme .thermal-kv .na small,
+body.hmi-theme .thermal-tile.off small {
+  display: none;
+}
+
+body.hmi-theme .thermal-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgba(103, 222, 248, 0.45);
+  border-radius: 9px;
+  background: linear-gradient(#12648d, #08405e);
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+}
+
+body.hmi-theme .thermal-btn.thermal-x {
+  margin-left: 0;
+  border-color: #53616a;
+  background: #35434c;
+}
+
+body.hmi-theme .thermal-btn:focus-visible,
+body.hmi-theme .thermal-handle:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+body.hmi-theme .thermal-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 6px;
+}
+
+body.hmi-theme .thermal-tile {
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid #24627c;
+  border-radius: 12px;
+  background: rgba(8, 48, 72, 0.55);
+}
+
+body.hmi-theme .thermal-tile .tl {
+  color: var(--cyan);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+body.hmi-theme .thermal-tile .tv b {
+  font-size: 26px;
+  line-height: 1.15;
+}
+
+body.hmi-theme .thermal-tile .tg {
+  height: 40px;
+}
+
+body.hmi-theme .thermal-tile .tg svg {
+  display: block;
+  width: 100%;
+  height: 40px;
+}
+
+body.hmi-theme .thermal-tile .ts {
+  min-height: 15px;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+body.hmi-theme .thermal-tile.off .tv b {
+  color: #6f8796;
+}
+
+body.hmi-theme .thermal-bal {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  padding: 4px 12px;
+  border: 1px solid #24627c;
+  border-radius: 12px;
+  background: rgba(8, 48, 72, 0.4);
+  color: var(--cyan);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+body.hmi-theme .thermal-bal i {
+  margin-left: 8px;
+  color: #7f98a6;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+}
+
+body.hmi-theme .thermal-bal b {
+  color: var(--text);
+  font-size: 18px;
+}
+
+body.hmi-theme .thermal-bal.off b {
+  color: #6f8796;
+}
+
+@media (max-width: 860px) {
+  body.hmi-theme .thermal-kv {
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    font-size: 14px;
+  }
+
+  body.hmi-theme .thermal-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+}
+
+/* ===== Thermal Performance (service) ===== */
+
+body.hmi-theme.thermal-page .tp-head {
+  gap: 10px;
+}
+
+body.hmi-theme.thermal-page .tp-head::before {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237eebff' stroke-width='1.9'%3E%3Cpath d='M12 3v10'/%3E%3Cpath d='M12 13a3.2 3.2 0 1 0 0 .1'/%3E%3Cpath d='M5 20c2-3 4-3 7-3s5 0 7 3'/%3E%3C/svg%3E") center / 20px 20px no-repeat;
+}
+
+body.hmi-theme.thermal-page .tp-pill {
+  position: relative;
+  z-index: 1;
+  padding: 3px 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+body.hmi-theme.thermal-page .tp-pill.ok {
+  background: linear-gradient(180deg, #5ee67a 0%, #1f9a42 52%, #0c5e26 100%);
+  border-color: #b6ffc8;
+}
+
+body.hmi-theme.thermal-page .tp-pill.idle {
+  background: linear-gradient(180deg, #9aafba 0%, #5c7582 52%, #334249 100%);
+  border-color: #d5e2e8;
+}
+
+body.hmi-theme.thermal-page .tp-right {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: #c9eefa;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+body.hmi-theme.thermal-page .tp-win {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid #67def8;
+  border-radius: 8px;
+}
+
+body.hmi-theme.thermal-page .tp-win button {
+  width: auto;
+  height: 32px;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: #071422;
+  box-shadow: none;
+  color: #c9eefa;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+body.hmi-theme.thermal-page .tp-win button.on {
+  background: #1d6f93;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+body.hmi-theme.thermal-page .tp-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+body.hmi-theme.thermal-page .tp-tile {
+  padding: 8px 12px 34px;
+}
+
+body.hmi-theme.thermal-page .tp-tile .tl {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  color: #c9eefa;
+  font-size: 16px;
+}
+
+body.hmi-theme.thermal-page .tp-tile .tl i {
+  color: #9eeaff;
+  font-size: 13px;
+  font-style: normal;
+}
+
+body.hmi-theme.thermal-page .tp-tile .tv {
+  margin-top: 2px;
+  font-size: 34px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+body.hmi-theme.thermal-page .tp-tile .tv b {
+  font-weight: 700;
+}
+
+body.hmi-theme.thermal-page #tpVQ0 { color: #2fa8ff; }
+body.hmi-theme.thermal-page #tpVQk { color: #ff5a52; }
+body.hmi-theme.thermal-page #tpVQg { color: #ffa21f; }
+body.hmi-theme.thermal-page #tpVEer { color: #2fd39a; }
+
+body.hmi-theme.thermal-page .tp-tile .tv small {
+  margin-left: 5px;
+  color: #c9eefa;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+body.hmi-theme.thermal-page .tp-tile .tg {
+  height: 72px;
+  margin: 4px 0 2px;
+}
+
+body.hmi-theme.thermal-page .tp-tile .tg svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+body.hmi-theme.thermal-page .tp-tile .tx {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 2px;
+  color: #a9c2d0;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+body.hmi-theme.thermal-page .tp-tile .tf {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: #c9eefa;
+  font-size: 13px;
+}
+
+body.hmi-theme.thermal-page .tp-tile .tf span:last-child {
+  color: #a9c2d0;
+  text-align: right;
+}
+
+body.hmi-theme.thermal-page .tp-tile.off .tv b,
+body.hmi-theme.thermal-page .tp-tile.off #tpVQ0,
+body.hmi-theme.thermal-page .tp-tile.off #tpVQk,
+body.hmi-theme.thermal-page .tp-tile.off #tpVQg,
+body.hmi-theme.thermal-page .tp-tile.off #tpVEer {
+  color: #6f8796;
+}
+
+body.hmi-theme.thermal-page .tp-tile.off .tv small {
+  display: none;
+}
+
+body.hmi-theme.thermal-page .tp-tile.off .tf span:first-child {
+  color: #a9c2d0;
+}
+
+body.hmi-theme.thermal-page .tp-sep {
+  margin: 10px 0 8px;
+  border: 0;
+  border-top: 1px solid #24627c;
+}
+
+body.hmi-theme.thermal-page .tp-bal {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 0 4px;
+}
+
+body.hmi-theme.thermal-page .tp-bal > span:first-child {
+  color: #c9eefa;
+  font-size: 16px;
+}
+
+body.hmi-theme.thermal-page .tp-bal > span:first-child i {
+  margin-left: 10px;
+  color: #a9c2d0;
+  font-size: 13px;
+  font-style: normal;
+}
+
+body.hmi-theme.thermal-page .tp-balv {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+body.hmi-theme.thermal-page .tp-balv small {
+  color: #a9c2d0;
+  font-size: 13px;
+}
+
+body.hmi-theme.thermal-page .tp-bal b {
+  color: #edf5fa;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+body.hmi-theme.thermal-page .tp-bal.off b {
+  color: #6f8796;
+}
+
+body.hmi-theme.thermal-page .tp-note {
+  margin: 8px 4px 0;
+  color: #a9c2d0;
+  font-size: 13px;
+}
+
+@media (max-width: 720px) {
+  body.hmi-theme.thermal-page .tp-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body.hmi-theme.thermal-page .tp-head {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 46px;
+  }
+
+  body.hmi-theme.thermal-page .tp-right {
+    flex-wrap: wrap;
+    margin-left: 0;
   }
 }

@@ -124,7 +124,7 @@ q(HMI, "Ktoré akcie vyžadujú servisnú reláciu a ako odpovie server bez nej?
   lambda: all(_with_web(lambda c, p=p: c.post(p, json={}).status_code) == 401 for p in (
       "/api/em2rs/mode", "/api/em2rs/setpoint", "/api/em2rs/homing", "/api/em2rs/position", "/api/em2rs/alarm-reset",
       "/api/alarms/ack", "/api/gd20/setpoint", "/api/test-plans/confirm", "/api/test-plans/end", "/api/setup/chat",
-      "/api/setup/apply", "/api/setup/revert", "/api/setup/restart", "/api/hmi/activity"))
+      "/api/setup/apply", "/api/setup/action", "/api/setup/revert", "/api/setup/restart", "/api/hmi/activity"))
   and _detail("/api/em2rs/mode", {}, service=False) == "service session required")
 
 q(HMI, "Kto môže spustiť čerpadlo a zastaviť ho tlačidlami na hlavnej stránke?",

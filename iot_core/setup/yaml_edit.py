@@ -318,6 +318,20 @@ def apply(changes, request_text="", confirmed=False, root=ROOT, var_dir=None):
     return entry
 
 
+def append_entry(entry, root=ROOT, var_dir=None):
+
+    """Zápis do zoznamu zmien pre akciu, ktorá nemení YAML (napr. vynulovanie RUN HOURS)."""
+
+    var_dir = Path(var_dir) if var_dir else Path(root) / "var"
+    entry = {**entry, "ts": time.time()}
+
+    with _lock(var_dir):
+        with open(var_dir / "setup-changes.jsonl", "a", encoding="utf-8") as handle:
+            handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+    return entry
+
+
 def history(limit=20, root=ROOT, var_dir=None):
 
     var_dir = Path(var_dir) if var_dir else Path(root) / "var"

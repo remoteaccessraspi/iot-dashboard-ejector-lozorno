@@ -104,19 +104,6 @@ function homeSetDb(status) {
 }
 
 
-function homeSetConnection(up) {
-
-  const connection = document.getElementById("connState");
-
-  if (!connection) {
-    return;
-  }
-
-  connection.textContent = up ? "Connected" : "No connection";
-  connection.classList.toggle("ok", Boolean(up));
-}
-
-
 function homeShowChannel(labelId, valueId, channel, stale) {
 
   const label = document.getElementById(labelId);
@@ -136,6 +123,141 @@ function homeShowChannel(labelId, valueId, channel, stale) {
   const unit = channel && text !== null && channel.unit ? " " + channel.unit : "";
   reading.textContent = text === null ? "-" : text + unit;
   reading.classList.toggle("stale", Boolean(stale) && text !== null);
+}
+
+
+const POWER_REASONS = {
+  "no data": "no data",
+  "stale": "stale data",
+  "unpaired": "samples not aligned",
+  "no flow": "no flow",
+  "dT <= 0": "dT <= 0",
+  "drive stopped": "drive stopped",
+  "drive unknown": "drive unknown",
+  "no F_gen": "F_gen not set",
+  "power too low": "generator power too low",
+};
+
+
+function homePowerReason(reason) {
+
+  return POWER_REASONS[reason] || "no data";
+}
+
+
+function homeFixed(value, digits) {
+
+  const number = Number(value);
+
+  return value === null || value === undefined || !Number.isFinite(number)
+    ? null
+    : number.toFixed(digits);
+}
+
+
+function homePowerSub(item, withFlow, manual) {
+
+  const dt = homeFixed(item.dt_k, 1);
+  const flow = homeFixed(item.flow_ls, 2);
+  const parts = [];
+
+  if (dt !== null) {
+    parts.push("\u0394T " + dt + " K");
+  }
+
+  if (withFlow && flow !== null) {
+    parts.push("F " + flow + " l/s" + (manual ? " (manual)" : ""));
+  }
+
+  return parts.join(" \u00b7 ");
+}
+
+
+function homeShowPower(prefix, value, unit, sub, reason) {
+
+  const tile = document.getElementById("power" + prefix);
+  const reading = document.getElementById("power" + prefix + "Value");
+  const note = document.getElementById("power" + prefix + "Sub");
+
+  if (!tile || !reading || !note) {
+    return;
+  }
+
+  const shown = value !== null;
+  tile.classList.toggle("off", !shown);
+  reading.textContent = "";
+
+  if (shown) {
+    reading.append(value);
+    const unitNode = document.createElement("span");
+    unitNode.className = "power-unit";
+    unitNode.textContent = unit.trim();
+    if (unit) {
+      reading.append(unitNode);
+    }
+    note.textContent = sub;
+  } else {
+    reading.textContent = "-";
+    note.textContent = homePowerReason(reason);
+  }
+}
+
+
+function homeShowBalance(balance) {
+
+  const info = document.getElementById("powerBalanceInfo");
+
+  if (!info) {
+    return;
+  }
+
+  const kw = balance ? homeFixed(balance.kw, 1) : null;
+
+  info.textContent = "energy_balance = " + (kw === null ? "-" : kw + " kW");
+  info.title = kw === null
+    ? "energy_balance: " + homePowerReason(balance ? balance.reason : "no data")
+    : "energy_balance = Qk - Q0 - Qgen";
+}
+
+
+function homeRenderPower(power) {
+
+  // Panel sa renderuje len v service mode.
+  if (!document.getElementById("homePower")) {
+    return;
+  }
+
+  const note = document.getElementById("powerNote");
+
+  if (!power) {
+    homeShowPower("Cooling", null, "", "", "no data");
+    homeShowPower("Condenser", null, "", "", "no data");
+    homeShowPower("Generator", null, "", "", "no data");
+    homeShowPower("Eer", null, "", "", "no data");
+    if (note) {
+      note.textContent = "estimate";
+    }
+    homeShowBalance(null);
+    return;
+  }
+
+  const fgen = homeFixed(power.generator_flow_ls, 1);
+
+  if (note) {
+    note.textContent = "estimate \u00b7 Fgen = " + (fgen === null ? "-" : fgen + " l/s manual");
+  }
+
+  homeShowBalance(power.energy_balance || {});
+
+  const cooling = power.cooling || {};
+  const condenser = power.condenser || {};
+  const generator = power.generator || {};
+  const eer = power.eer || {};
+
+  homeShowPower("Cooling", homeFixed(cooling.kw, 1), " kW", homePowerSub(cooling, true, false), cooling.reason);
+  homeShowPower("Condenser", homeFixed(condenser.kw, 1), " kW", homePowerSub(condenser, true, false), condenser.reason);
+  homeShowPower("Generator", homeFixed(generator.kw, 1), " kW", homePowerSub(generator, true, true), generator.reason);
+  homeShowPower("Eer", homeFixed(eer.value, 2), "", "Cooling / Generator", eer.reason);
 }
 
 
@@ -270,6 +392,30 @@ function homeRenderGd20(gd20) {
 }
 
 
+function homeSetHost(host) {
+
+  const element = document.getElementById("hostStat");
+
+  if (!element) {
+    return;
+  }
+
+  const temp = host && Number.isFinite(Number(host.cpu_temp_c)) && host.cpu_temp_c !== null
+    ? Number(host.cpu_temp_c)
+    : null;
+  const load = host && Number.isFinite(Number(host.cpu_load_pct)) && host.cpu_load_pct !== null
+    ? Number(host.cpu_load_pct)
+    : null;
+
+  element.textContent = "CPU "
+    + (temp === null ? "-" : temp.toFixed(1)) + " °C\u2003USE "
+    + (load === null ? "-" : load.toFixed(0)) + " %";
+  element.classList.toggle("hot", (temp !== null && temp >= 80) || (load !== null && load >= 90));
+  element.classList.toggle("warn", !element.classList.contains("hot")
+    && ((temp !== null && temp >= 70) || (load !== null && load >= 75)));
+}
+
+
 async function homeTick() {
 
   if (homeTickInFlight) {
@@ -306,7 +452,7 @@ async function homeTick() {
     }
 
     homeSetDb(data.db_status);
-    homeSetConnection(data.ssh_connected === true);
+    homeSetHost(data.host);
     homeShowChannel(
       "evapInLabel",
       "evapInValue",
@@ -320,10 +466,12 @@ async function homeTick() {
       stale
     );
     homeRenderGd20(data.gd20);
+    homeRenderPower(data.power);
     homeRenderReady(data.ready);
   } catch (error) {
     homeSetDb("ERR");
-    homeSetConnection(false);
+    homeSetHost(null);
+    homeRenderPower(null);
   } finally {
     homeTickInFlight = false;
   }

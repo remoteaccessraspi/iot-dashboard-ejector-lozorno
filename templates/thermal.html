@@ -1,0 +1,79 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>IOT HMI - Thermal</title>
+  <link rel="stylesheet" href="{{ request.url_for('static', path='css/style.css') }}?v={{ static_version('css/style.css') }}">
+  <style>html { background: #061923; }</style>
+</head>
+<body class="plan-page thermal-page hmi-theme{% if service_active(request) %} hmi-service{% endif %}">
+
+{% include "header.html" %}
+
+<div class="meta">
+  Auto refresh: <span id="refreshMs"></span> ms |
+  Last update: <span id="lastUpdate">-</span> |
+  DB: <span id="dbStatus" class="pill bad">?</span>
+</div>
+
+<div class="row">
+  <div class="card hmi-frame plan-card">
+    <div class="title plan-title tp-head">
+      Thermal Performance
+      <span id="tpDrive" class="tp-pill idle">GD20 ?</span>
+      <span class="tp-right">
+        <span id="tpNote">estimate &middot; Fgen = - l/s manual</span>
+        <span class="tp-win" role="group" aria-label="History window">
+          <button type="button" class="on" data-min="10" aria-pressed="true">10 min</button>
+          <button type="button" data-min="30" aria-pressed="false">30 min</button>
+          <button type="button" data-min="60" aria-pressed="false">1 h</button>
+          <button type="button" data-min="720" aria-pressed="false">12 h</button>
+          <button type="button" data-min="1440" aria-pressed="false">24 h</button>
+        </span>
+      </span>
+    </div>
+    <div class="tp-grid">
+      <div class="tp-tile hmi-panel" id="tpTileQ0">
+        <div class="tl"><span>Cooling power</span><i>Q0</i></div>
+        <div class="tv"><b id="tpVQ0">-</b><small>kW</small></div>
+        <div class="tg" id="tpGQ0"></div>
+        <div class="tx"><span></span><span>now</span></div>
+        <div class="tf"><span id="tpCQ0">Calculated value</span><span id="tpSQ0"></span></div>
+      </div>
+      <div class="tp-tile hmi-panel" id="tpTileQk">
+        <div class="tl"><span>Condenser power</span><i>Qk</i></div>
+        <div class="tv"><b id="tpVQk">-</b><small>kW</small></div>
+        <div class="tg" id="tpGQk"></div>
+        <div class="tx"><span></span><span>now</span></div>
+        <div class="tf"><span id="tpCQk">Calculated value</span><span id="tpSQk"></span></div>
+      </div>
+      <div class="tp-tile hmi-panel" id="tpTileQg">
+        <div class="tl"><span>Generator power</span><i>Qgen</i></div>
+        <div class="tv"><b id="tpVQg">-</b><small>kW</small></div>
+        <div class="tg" id="tpGQg"></div>
+        <div class="tx"><span></span><span>now</span></div>
+        <div class="tf"><span id="tpCQg">Estimated &middot; Manual flow</span><span id="tpSQg"></span></div>
+      </div>
+      <div class="tp-tile hmi-panel" id="tpTileEer">
+        <div class="tl"><span>EER thermal</span><i>EER</i></div>
+        <div class="tv"><b id="tpVEer">-</b></div>
+        <div class="tg" id="tpGEer"></div>
+        <div class="tx"><span></span><span>now</span></div>
+        <div class="tf"><span id="tpCEer">Calculated value</span><span id="tpSEer">Cooling / Generator</span></div>
+      </div>
+    </div>
+    <hr class="tp-sep">
+    <div class="tp-bal" id="tpBalRow">
+      <span>Energy balance deviation<i>Qk &minus; Q0 &minus; Qgen &middot; % of (Q0 + Qgen)</i></span>
+      <span class="tp-balv"><small id="tpBalWhy"></small><b id="tpBal">-</b></span>
+    </div>
+    <p class="tp-note" id="tpFoot">Informative estimate from measured flows and temperatures. No alarms, no limits, no control action. Gaps = no valid value; nothing is interpolated.</p>
+  </div>
+</div>
+
+<script>
+const REFRESH_MS = {{ refresh_ms }};
+</script>
+<script src="{{ request.url_for('static', path='js/thermal.js') }}?v={{ static_version('js/thermal.js') }}"></script>
+</body>
+</html>

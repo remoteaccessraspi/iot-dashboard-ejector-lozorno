@@ -27,16 +27,18 @@ class Key:
     hard: tuple = None
     label: str = ""
     step: float = None
+    # Hodnotu si program prečíta zo súboru sám, takže reštart nie je potrebný.
+    live: bool = False
 
     @property
     def restart(self):
 
-        return self.file != EMAILS
+        return self.file != EMAILS and not self.live
 
 
-def _k(key, file, path, type, soft=None, hard=None, label="", step=None):
+def _k(key, file, path, type, soft=None, hard=None, label="", step=None, live=False):
 
-    return Key(key, file, tuple(path.split(".")), type, soft, hard, label, step)
+    return Key(key, file, tuple(path.split(".")), type, soft, hard, label, step, live)
 
 
 KEYS = {k.key: k for k in (
@@ -63,6 +65,7 @@ KEYS = {k.key: k for k in (
     _k("alarms.cavitation_max_age_s", COMMON, "alarms.cavitation_max_age_s", "int", (5, 60), (1, 600), "drive sample age for cavitation, s"),
     _k("alarms.cavitation_arm_lookback_s", COMMON, "alarms.cavitation_arm_lookback_s", "int", (600, 86400), (60, 604800), "AI2 threshold history, s"),
     _k("alarms.comm_fail_cycles", COMMON, "alarms.comm_fail_cycles", "int", (2, 10), (1, 100), "cycles without a reply before alarm"),
+    _k("thermal.generator_flow_ls", COMMON, "thermal_power.generator_flow_ls", "float", (1, 4), (0.1, 10), "generator secondary flow, l/s (manual, water)", live=True),
     _k("hmi.service_idle_min", COMMON, "hmi.service_idle_min", "int", (5, 240), (1, 1440), "service idle, min"),
     _k("valve.park_percent", EM2RS, "em2rs_556.valve.park_percent", "float", (0, 100), (0, 100), "valve park, %"),
     _k("valve.closed_stop_percent", EM2RS, "em2rs_556.valve.closed_stop_percent", "percent_or_na", (0, 10), (0, 100), "STOP with the valve closed, %"),
@@ -316,6 +319,23 @@ def _relations(v, touched):
 def _fmt(value):
 
     return f"{value:g}"
+
+
+HISTORY_WARNING_KEYS = ("thermal.generator_flow_ls",)
+
+HISTORY_WARNING = (
+    "History changes too: Qgen, EER and energy balance on the Thermal card are recalculated "
+    "with the new flow for the whole history (10 min to 24 h), also before the change. "
+    "The old curve is not kept and the old flow is not used for past data. "
+    "Measured values stay unchanged. Revert recalculates it back."
+)
+
+
+def history_warnings(touched):
+
+    """Upozornenia, ktoré sa musia zobraziť pri potvrdení zmeny kľúča."""
+
+    return [HISTORY_WARNING] if any(k in HISTORY_WARNING_KEYS for k in touched) else []
 
 
 def edges(values, touched):

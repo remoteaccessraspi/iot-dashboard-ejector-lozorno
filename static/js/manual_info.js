@@ -32,25 +32,6 @@
     usageLine.classList.toggle("setup-error", Number.isFinite(now) && Number.isFinite(limit) && now >= limit);
   }
 
-  function setConnection(up) {
-    const connection = document.getElementById("connState");
-    if (!connection) return;
-    connection.textContent = up ? "Connected" : "No connection";
-    connection.classList.toggle("ok", Boolean(up));
-  }
-
-  async function refreshConnection() {
-    if (!document.getElementById("connState")) return;
-    try {
-      const response = await fetch("/api/latest", {cache: "no-store"});
-      if (!response.ok) throw new Error("status");
-      const data = await response.json();
-      setConnection(data.ssh_connected === true);
-    } catch (error) {
-      setConnection(false);
-    }
-  }
-
   function scroll() {
     log.scrollTop = log.scrollHeight;
   }
@@ -131,9 +112,7 @@
   }
 
   refresh();
-  refreshConnection();
   window.setInterval(refresh, 10000);
-  window.setInterval(refreshConnection, 2000);
   input.focus();
 
 })();

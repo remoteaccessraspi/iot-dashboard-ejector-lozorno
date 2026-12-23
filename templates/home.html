@@ -31,6 +31,41 @@
       </div>
     </div>
 
+    {% if service_active(request) %}
+    <div class="home-power" id="homePower">
+      <div class="home-power-head">
+        <div class="home-power-title">
+          <b>THERMAL POWER</b>
+          <span id="powerBalanceInfo" class="power-balance"></span>
+        </div>
+        <span id="powerNote">estimate</span>
+      </div>
+      <div class="home-power-grid">
+        <div class="power-tile off" id="powerCooling">
+          <div class="power-label">Cooling power</div>
+          <div class="power-reading" id="powerCoolingValue">-</div>
+          <div class="power-sub" id="powerCoolingSub"></div>
+        </div>
+        <div class="power-tile off" id="powerCondenser">
+          <div class="power-label">Condenser power</div>
+          <div class="power-reading" id="powerCondenserValue">-</div>
+          <div class="power-sub" id="powerCondenserSub"></div>
+        </div>
+        <div class="power-tile off" id="powerGenerator">
+          <div class="power-label">Generator power</div>
+          <div class="power-reading" id="powerGeneratorValue">-</div>
+          <div class="power-sub" id="powerGeneratorSub"></div>
+        </div>
+        <div class="power-tile off" id="powerEer">
+          <div class="power-label">EER thermal</div>
+          <div class="power-reading" id="powerEerValue">-</div>
+          <div class="power-sub" id="powerEerSub"></div>
+        </div>
+      </div>
+      <div class="home-power-note">Informative estimate from measured flow and temperatures. No alarms, no control action.</div>
+    </div>
+    {% endif %}
+
     <div id="homeStatus" class="status-row"></div>
 
     <div class="home-controls">

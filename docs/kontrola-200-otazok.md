@@ -1,6 +1,6 @@
 # Kontrola vlastností systému: otázky a overené odpovede
 
-Stav k 2026-12-17. Otázok: 268, odpovedí potvrdených kódom: 268.
+Stav k 2026-12-23. Otázok: 269, odpovedí potvrdených kódom: 269.
 
 Každá odpoveď má spustiteľnú kontrolu v `tests/system_questions/`. Kontrola číta skutočné YAML,
 volá skutočné funkcie alebo spustí scenár nad skutočnou konfiguráciou (kniha alarmov v pamäti, HTTP
@@ -24,10 +24,10 @@ Obnovenie tohto súboru: `.venv/bin/python -m tests.system_questions.render`.
 | HMI a servisná relácia | 21 | 21 |
 | HTTP rozhranie | 13 | 13 |
 | Testovacie plány | 13 | 13 |
-| Agenti Setup a Assistant | 25 | 25 |
+| Agenti Setup a Assistant | 26 | 26 |
 | Databáza, archív a služby | 14 | 14 |
 | Konfigurácia | 5 | 5 |
-| **Spolu** | **268** | **268** |
+| **Spolu** | **269** | **269** |
 
 ## Zbernica a zariadenia
 
@@ -1459,15 +1459,15 @@ Zdroj: `setup/keys.py KEYS, setup/yaml_edit.py`. Kontrola: potvrdené.
 
 **235. Koľko nastaviteľných kľúčov Setup pozná?**
 
-Odpoveď: 55: 31 základných (časy, teploty, kavitácia, alarmy, ventil, príjemcovia, názvy kariet) a 24 popisov kanálov t1–t8, i1–i8, p1–p8.
+Odpoveď: 56: 32 základných (časy, teploty, kavitácia, alarmy, ventil, príjemcovia, názvy kariet, ručný prietok generátora) a 24 popisov kanálov t1–t8, i1–i8, p1–p8.
 
 Zdroj: `setup/keys.py`. Kontrola: potvrdené.
 
 **236. Ktoré kľúče po zmene nevyžadujú reštart služieb?**
 
-Odpoveď: Iba príjemcovia mailov (emails.yaml). Všetky ostatné kľúče po zápise vyžadujú reštart.
+Odpoveď: Príjemcovia mailov (emails.yaml) a ručný prietok generátora thermal.generator_flow_ls (informatívny odhad výkonu; súbor sa číta znova). Všetky ostatné kľúče po zápise vyžadujú reštart.
 
-Zdroj: `setup/keys.py Key.restart`. Kontrola: potvrdené.
+Zdroj: `setup/keys.py Key.restart, Key.live`. Kontrola: potvrdené.
 
 **237. V akom poradí sa služby reštartujú po zmene?**
 
@@ -1547,87 +1547,93 @@ Odpoveď: Je to poradňa pre obsluhu: vysvetľuje systém, no nenavrhuje a nezap
 
 Zdroj: `config/common.yaml, manual_info/agent.py`. Kontrola: potvrdené.
 
+**250. Dá sa cez Setup vynulovať RUN HOURS, napríklad po výmene čerpadla?**
+
+Odpoveď: Áno, vetou „Vynuluj run hours“. Nie je to kľúč v YAML, ale akcia: počítadlo run_seconds v invt_gd20_state sa nastaví na 0 v RAM databáze aj na karte SD. Ide len pri stojacom meniči a chce dvakrát Accept. Stará hodnota ostane v zozname zmien a Revert ju pripočíta späť (len raz). Reštart netreba.
+
+Zdroj: `setup/actions.py, app.py setup_action`. Kontrola: potvrdené.
+
 ## Databáza, archív a služby
 
-**250. Na akých portoch bežia databázy?**
+**251. Na akých portoch bežia databázy?**
 
 Odpoveď: RAM databáza (rýchla, horúca) na 3307 a archív na SD karte na 3306, obe na 127.0.0.1, schéma ejector.
 
 Zdroj: `config/common.yaml database*`. Kontrola: potvrdené.
 
-**251. Ako často sa synchronizuje RAM s archívom a koľko sa drží?**
+**252. Ako často sa synchronizuje RAM s archívom a koľko sa drží?**
 
 Odpoveď: Každých 200 s po dávkach do 5000 riadkov. V RAM 24 h, v archíve 90 dní; staršie riadky archívu sa mažú.
 
 Zdroj: `common.yaml archive_sync`. Kontrola: potvrdené.
 
-**252. Ktoré tabuľky sa kopírujú ako história a ktoré ako stav?**
+**253. Ktoré tabuľky sa kopírujú ako história a ktoré ako stav?**
 
 Odpoveď: História: temperature, current_loop, conversion_table, invt_gd20, em2rs_556, control, alarm_event. Stav: control_state, invt_gd20_state, em2rs_556_state, alarm_state, device_link.
 
 Zdroj: `runners/archive_sync.py`. Kontrola: potvrdené.
 
-**253. Prečo sa alarm_state na karte nahrádza celý?**
+**254. Prečo sa alarm_state na karte nahrádza celý?**
 
 Odpoveď: Zatvorený alarm z RAM zmizne; keby sa len pridával, po obnove RAM zo SD by sa vrátil a znova zablokoval RUN. Preto je to snapshotová tabuľka.
 
 Zdroj: `runners/archive_sync.py SNAPSHOT_TABLES`. Kontrola: potvrdené.
 
-**254. Aké systémové služby tvoria produkt a kto ich reštartuje?**
+**255. Aké systémové služby tvoria produkt a kto ich reštartuje?**
 
 Odpoveď: iot-master, iot-dashboard, iot-db-archive, iot-db-warm, iot-kiosk-watchdog a mariadb-hot; iot-converter je vypnutý. Dashboard a master majú Restart=always s 5 s odstupom.
 
 Zdroj: `systemd/*.service`. Kontrola: potvrdené.
 
-**255. Od čoho závisí štart dashboardu a mastera?**
+**256. Od čoho závisí štart dashboardu a mastera?**
 
 Odpoveď: Od RAM databázy mariadb-hot a od jej obnovy iot-db-warm; bez nich sa nespustia.
 
 Zdroj: `systemd/iot-dashboard.service, iot-master.service`. Kontrola: potvrdené.
 
-**256. Čo robí iot-kiosk-watchdog?**
+**257. Čo robí iot-kiosk-watchdog?**
 
 Odpoveď: Každých 30 s kontroluje dashboard (HTTP), Modbus master a kiosk Chromium; najprv reštartuje len to, čo nebeží (3 zlyhania HTTP, 2 zlyhania kiosku). Reštart celého počítača je posledný krok: najviac 2 reštarty s 15 min odstupom. Po štarte má 120 s odklad.
 
 Zdroj: `kiosk_watchdog.sh, systemd/iot-kiosk-watchdog.service`. Kontrola: potvrdené.
 
-**257. Kde sa berú prihlasovacie údaje databázy?**
+**258. Kde sa berú prihlasovacie údaje databázy?**
 
 Odpoveď: Z prostredia (EJECTOR_DB_*), potom z config/secrets.yaml, až naposledy zo settings; nie sú vo verzovanom YAML.
 
 Zdroj: `core/config.py`. Kontrola: potvrdené.
 
-**258. Ako sa zloží konfigurácia z viacerých súborov?**
+**259. Ako sa zloží konfigurácia z viacerých súborov?**
 
 Odpoveď: settings.yaml obsahuje len zoznam include (common.yaml a štyri súbory zariadení); súbory sa zlúčia a rovnaký kľúč s odlišnou hodnotou vyvolá chybu „Konflikt nastavenia“. Výsledok sa načíta raz za proces.
 
 Zdroj: `core/config.py load_settings, config/settings.yaml`. Kontrola: potvrdené.
 
-**259. Ako sa počítajú náklady OpenAI?**
+**260. Ako sa počítajú náklady OpenAI?**
 
 Odpoveď: Modul billing číta organizačné náklady po 31-dňových oknách, do 20 strán, 4 pokusy; mena USD, sledovanie od 2026-11-01, kontrola každých 600 s.
 
 Zdroj: `billing/costs.py, common.yaml openai_billing`. Kontrola: potvrdené.
 
-**260. Odkiaľ berie billing kľúč a smie sa uložiť do common.yaml?**
+**261. Odkiaľ berie billing kľúč a smie sa uložiť do common.yaml?**
 
 Odpoveď: Admin kľúč patrí do OPENAI_ADMIN_KEY alebo secrets.yaml (openai.admin_key); do common.yaml nepatrí.
 
 Zdroj: `core/config.py, common.yaml`. Kontrola: potvrdené.
 
-**261. Ako často sa obnovujú informácie o hostiteľovi (Raspberry, Tailscale)?**
+**262. Ako často sa obnovujú informácie o hostiteľovi (Raspberry, Tailscale)?**
 
 Odpoveď: Každých 15 minút; po štarte sa 120 s po boote skúša znova každých 20 s. Súbor var/info.yaml a súbor secrets.yaml sa v ňom nevypisuje.
 
 Zdroj: `hostinfo.py`. Kontrola: potvrdené.
 
-**262. Čo je secrets.yaml.example?**
+**263. Čo je secrets.yaml.example?**
 
 Odpoveď: Vzor tajného súboru bez hesiel: hmi (service_password, session_secret), database, smtp a openai. Skutočný secrets.yaml nie je v gite.
 
 Zdroj: `config/secrets.yaml.example, .gitignore`. Kontrola: potvrdené.
 
-**263. Aké tabuľky vytvára schéma databázy?**
+**264. Aké tabuľky vytvára schéma databázy?**
 
 Odpoveď: control, control_state, conversion_table, current_loop, fault_log, system, system_info, temperature, device_link, alarm_state, alarm_event, em2rs_556 (+_state) a invt_gd20 (+_state).
 
@@ -1635,31 +1641,31 @@ Zdroj: `sql/ schéma a migrácie`. Kontrola: potvrdené.
 
 ## Konfigurácia
 
-**264. Ktoré funkcie systému sa dajú zapnúť alebo vypnúť v YAML?**
+**265. Ktoré funkcie systému sa dajú zapnúť alebo vypnúť v YAML?**
 
 Odpoveď: Converter (vypnutý), AI agenti Setup a Assistant (enabled), kavitačný dohľad (cavitation.enabled), setup meniča (setup.enabled), p7 trim (p7_trim.enabled), billing a externý stop meniča.
 
 Zdroj: `common.yaml, devices/*.yaml`. Kontrola: potvrdené.
 
-**265. Ktoré kľúče sú v YAML označené ako neaktívne?**
+**266. Ktoré kľúče sú v YAML označené ako neaktívne?**
 
 Odpoveď: modbus.method, pressure.feedback_input, pid_defaults, commands.pid_feedback_command, monitoring.ai1 a celý blok valve.pressure_interlock (plán poistky). Python ich nečíta, zmena nemá účinok.
 
 Zdroj: `komentáre NEAKTÍVNE v config`. Kontrola: potvrdené.
 
-**266. Čo sa nedá meniť cez Setup-Agenta?**
+**267. Čo sa nedá meniť cez Setup-Agenta?**
 
 Odpoveď: Modbus parametre, PID konštanty P09.xx, slave ID, periódu poll cyklu, tajomstvá a ľubovoľný kľúč mimo zoznamu KEYS.
 
 Zdroj: `setup/keys.py KEYS`. Kontrola: potvrdené.
 
-**267. Aké prístupové práva má Assistant k súborom?**
+**268. Aké prístupové práva má Assistant k súborom?**
 
 Odpoveď: Rovnaké čítanie kódu ako Setup-Agent, ale bez zápisu a bez návrhu zmien.
 
 Zdroj: `common.yaml manual_info_agent`. Kontrola: potvrdené.
 
-**268. Čo sa stane po zmene YAML bez reštartu služieb?**
+**269. Čo sa stane po zmene YAML bez reštartu služieb?**
 
 Odpoveď: Nič: konfigurácia sa číta raz pri štarte procesu. Zmena sa prejaví až po reštarte iot-master a iot-dashboard.
 

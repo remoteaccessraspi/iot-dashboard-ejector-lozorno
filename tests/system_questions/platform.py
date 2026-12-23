@@ -3,7 +3,7 @@ from pathlib import Path
 
 from iot_core.runners import archive_sync
 from iot_core.setup import agent as setup_agent
-from iot_core.setup import code_lookup, keys, yaml_edit
+from iot_core.setup import actions, code_lookup, keys, yaml_edit
 from iot_core.manual_info import agent as manual_agent
 from iot_core.billing import costs
 from iot_core import hostinfo
@@ -120,14 +120,14 @@ q(AG, "Čo je Setup-Agent a čo smie meniť?",
   and "Setup does not change key 'pid.kp'." in _err(("pid.kp", 2)))
 
 q(AG, "Koľko nastaviteľných kľúčov Setup pozná?",
-  "55: 31 základných (časy, teploty, kavitácia, alarmy, ventil, príjemcovia, názvy kariet) a 24 popisov kanálov t1–t8, i1–i8, p1–p8.",
+  "56: 32 základných (časy, teploty, kavitácia, alarmy, ventil, príjemcovia, názvy kariet, ručný prietok generátora) a 24 popisov kanálov t1–t8, i1–i8, p1–p8.",
   "setup/keys.py",
-  lambda: len(keys.KEYS) == 55 and len([k for k in keys.KEYS if k.endswith(".label")]) == 24 and len(keys.CARD_KEYS) == 4)
+  lambda: len(keys.KEYS) == 56 and len([k for k in keys.KEYS if k.endswith(".label")]) == 24 and len(keys.CARD_KEYS) == 4)
 
 q(AG, "Ktoré kľúče po zmene nevyžadujú reštart služieb?",
-  "Iba príjemcovia mailov (emails.yaml). Všetky ostatné kľúče po zápise vyžadujú reštart.",
-  "setup/keys.py Key.restart",
-  lambda: [k for k, item in keys.KEYS.items() if not item.restart] == ["recipients"])
+  "Príjemcovia mailov (emails.yaml) a ručný prietok generátora thermal.generator_flow_ls (informatívny odhad výkonu; súbor sa číta znova). Všetky ostatné kľúče po zápise vyžadujú reštart.",
+  "setup/keys.py Key.restart, Key.live",
+  lambda: [k for k, item in keys.KEYS.items() if not item.restart] == ["thermal.generator_flow_ls", "recipients"])
 
 q(AG, "V akom poradí sa služby reštartujú po zmene?",
   "Najprv iot-master, potom iot-db-archive a nakoniec iot-dashboard, ktorý sa reštartuje vo vlákne po 1 s, aby stihol odpovedať.",
@@ -214,6 +214,17 @@ q(AG, "Čo odpovie Assistant a v čom sa líši od Setup-Agenta?",
   "config/common.yaml, manual_info/agent.py",
   lambda: has("config/common.yaml", "Len poradňa pre obsluhu, bez zápisu parametrov.") and manual_agent.MANUAL_PATH.name == "manual_info.md"
   and setup_agent.MANUAL_PATH.name == "pravidla.md")
+
+q(AG, "Dá sa cez Setup vynulovať RUN HOURS, napríklad po výmene čerpadla?",
+  "Áno, vetou „Vynuluj run hours“. Nie je to kľúč v YAML, ale akcia: počítadlo run_seconds v invt_gd20_state sa nastaví na 0 v RAM databáze aj na karte SD. Ide len pri stojacom meniči a chce dvakrát Accept. Stará hodnota ostane v zozname zmien a Revert ju pripočíta späť (len raz). Reštart netreba.",
+  "setup/actions.py, app.py setup_action",
+  lambda: actions.intent("Vynuluj run hours, vymenili sme čerpadlo") == "reset" and actions.intent("Ako vynulujem run hours?") == "how"
+  and actions.ACTIONS == ("run_hours_reset", "run_hours_restore")
+  and not any("run_hours" in key for key in keys.KEYS)
+  and actions.reset_proposal(7200)["actions"][0]["old"] == 2.0 and actions.reset_proposal(7200)["actions"][0]["new"] == 0.0
+  and has("app.py", "RUN HOURS can be changed only while the drive is stopped", "The action needs a second confirmation.",
+          "This reset was already undone.")
+  and has("iot_core/setup/actions.py", "updated_ts = updated_ts", "mirror_archive"))
 
 # --------------------------------------------------
 # DATABÁZA, ARCHÍV, SLUŽBY

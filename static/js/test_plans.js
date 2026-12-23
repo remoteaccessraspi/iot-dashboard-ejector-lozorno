@@ -5,6 +5,7 @@
   const selectEl = document.getElementById("planSelect");
   const confirmBtn = document.getElementById("planConfirm");
   const endBtn = document.getElementById("planEnd");
+  const activeEl = document.getElementById("planActive");
   const controls = document.getElementById("planControls");
   const noteEl = document.getElementById("planNote");
   const statusEl = document.getElementById("planStatus");
@@ -82,6 +83,11 @@
     confirmBtn.hidden = false;
     endBtn.hidden = !plan;
     controls.hidden = !plan;
+    if (activeEl) {
+      activeEl.textContent = plan ? "ACTIVE: " + (plan.name || plan.id) : "No active plan";
+      activeEl.classList.toggle("ok", !!plan);
+      activeEl.classList.toggle("idle", !plan);
+    }
 
     const valvePlan = !!(plan && (plan.kind === "valve" || plan.id === "valve_test"));
     const automatic = plan && state.mode === "automatic";
@@ -226,6 +232,92 @@
     root.replaceChildren(...(rows.length ? rows : [sensorRow("No sensors", null, "")]));
   }
 
+  // Energy column: only what /api/latest already returns in "power" (iot_core/thermal_power.py).
+  const ENERGY_REASONS = {
+    "no data": "no data",
+    "stale": "stale data",
+    "unpaired": "samples not aligned",
+    "no flow": "no flow",
+    "dT <= 0": "dT <= 0",
+    "drive stopped": "drive stopped",
+    "drive unknown": "drive unknown",
+    "no F_gen": "F_gen not set",
+    "power too low": "generator power too low",
+  };
+
+  function energyNumber(value) {
+    if (value === null || value === undefined || value === "") return null;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function energyText(value, digits) {
+    const n = energyNumber(value);
+    if (n === null) return null;
+    const text = n.toFixed(digits);
+    return n < 0 && Number(text) !== 0 ? "\u2212" + text.slice(1) : text;
+  }
+
+  function energyFlow(item, manual) {
+    const dt = energyText(item.dt_k, 1);
+    const flow = energyText(item.flow_ls, 2);
+    const parts = [];
+    if (dt !== null) parts.push("\u0394T " + dt + " K");
+    if (flow !== null) parts.push("F " + flow + " l/s" + (manual ? " (manual)" : ""));
+    return parts.join(" \u00b7 ");
+  }
+
+  function energyRow(key, value, sub, reasonCode) {
+    const rowEl = document.getElementById("enRow" + key);
+    const valueEl = document.getElementById("enVal" + key);
+    const subEl = document.getElementById("enSub" + key);
+    if (!rowEl || !valueEl || !subEl) return;
+    const shown = value !== null;
+    valueEl.textContent = shown ? value : "-";
+    subEl.textContent = shown ? sub : (ENERGY_REASONS[reasonCode] || "no data");
+    rowEl.classList.toggle("off", !shown);
+  }
+
+  function renderEnergy(power) {
+    const p = power || {};
+    const cooling = p.cooling || {};
+    const condenser = p.condenser || {};
+    const generator = p.generator || {};
+    const eer = p.eer || {};
+    const balance = p.energy_balance || {};
+
+    energyRow("Q0", energyText(cooling.kw, 1), energyFlow(cooling, false), cooling.reason);
+    energyRow("Qk", energyText(condenser.kw, 1), energyFlow(condenser, false), condenser.reason);
+    energyRow("Qg", energyText(generator.kw, 1), energyFlow(generator, true), generator.reason);
+    energyRow("Eer", energyText(eer.value, 2), "Cooling / Generator", eer.reason);
+
+    const sum = energyNumber(cooling.kw) !== null && energyNumber(generator.kw) !== null
+      ? energyNumber(cooling.kw) + energyNumber(generator.kw)
+      : null;
+    const pct = energyNumber(balance.kw) !== null && sum !== null && sum > 0
+      ? energyText(energyNumber(balance.kw) / sum * 100, 1)
+      : null;
+    energyRow(
+      "Bal",
+      energyText(balance.kw, 1),
+      "Qk \u2212 Q0 \u2212 Qgen" + (pct === null ? "" : " \u00b7 " + pct + " % of (Q0 + Qgen)"),
+      balance.reason,
+    );
+
+    const fgen = energyText(p.generator_flow_ls, 1);
+    const note = document.getElementById("enNote");
+    if (note) {
+      note.textContent = "estimate \u00b7 Fgen = " + (fgen === null ? "-" : fgen + " l/s manual") + " \u00b7 informative only";
+    }
+
+    const pill = document.getElementById("enDrive");
+    const running = energyNumber(p.gd20_running);
+    if (pill) {
+      pill.textContent = running === null ? "GD20 ?" : (running ? "GD20 RUN" : "GD20 STOP");
+      pill.className = "en-pill " + (running ? "ok" : "idle");
+    }
+  }
+
   function renderSensors(data) {
     const temps = [];
     const pressures = [];
@@ -244,6 +336,10 @@
       const row = sensorRow(label, value, unit, pressure ? 1 : 2);
       (pressure ? pressures : flows).push(row);
     });
+
+    const energy = data.power ? Object.assign({}, data.power) : null;
+    if (energy) energy.gd20_running = data.gd20 ? data.gd20.running : null;
+    renderEnergy(energy);
 
     const gd20 = data.gd20;
     if (gd20 && usable(gd20.ai2_alias)) {
@@ -268,22 +364,12 @@
       dbEl.className = "pill ok";
       lastEl.textContent = new Date().toISOString().slice(0, 19).replace("T", " ");
       render();
-      const connection = document.getElementById("connState");
       try {
         const latest = await fetch("/api/latest", {cache: "no-store"});
         if (!latest.ok) throw new Error("latest");
-        const data = await latest.json();
-        renderSensors(data);
-        if (connection) {
-          const up = data.ssh_connected === true;
-          connection.textContent = up ? "Connected" : "No connection";
-          connection.classList.toggle("ok", up);
-        }
+        renderSensors(await latest.json());
       } catch (error) {
-        if (connection) {
-          connection.textContent = "No connection";
-          connection.classList.remove("ok");
-        }
+        // The sensor columns keep their last values until the next refresh.
       }
     } catch (error) {
       dbEl.textContent = "ERROR";

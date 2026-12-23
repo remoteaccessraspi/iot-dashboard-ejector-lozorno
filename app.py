@@ -17,11 +17,13 @@ import pymysql
 from iot_core.alarms.book import AlarmBook, SqlRepo
 from iot_core.billing import costs as openai_costs
 from iot_core import hostinfo
+from iot_core import thermal_power
 from iot_core.core.config import load_config, load_hmi_secrets
 from iot_core.ready import start_allowed
 from iot_core.service_mode import RUN_SOURCE
 from iot_core.devices.em2rs_556 import settle_remaining_s
 from iot_core.manual_info import agent as manual_info_agent
+from iot_core.setup import actions as setup_actions
 from iot_core.setup import agent as setup_agent
 from iot_core.setup import services as setup_services
 from iot_core.setup import yaml_edit
@@ -589,6 +591,21 @@ def test_plans_page(request: Request):
     )
 
 
+@app.get("/thermal", response_class=HTMLResponse)
+def thermal_page(request: Request):
+
+    denied = _service_page(request)
+
+    if denied:
+        return denied
+
+    return templates.TemplateResponse(
+        request,
+        "thermal.html",
+        {"refresh_ms": _refresh_ms},
+    )
+
+
 @app.get("/api/test-plans")
 def test_plans_status(request: Request):
 
@@ -998,7 +1015,7 @@ def gd20_page(request: Request):
 # --------------------------------------------------
 
 @app.get("/api/latest")
-def api_latest():
+def api_latest(request: Request):
 
     cfg = current_cfg()
     db_ok = True
@@ -1115,12 +1132,26 @@ def api_latest():
         gd20["recovering"] = gd20_recovering
         gd20["recovery"] = gd20_recovery_kind
 
+    # Tepelné výkony sa zobrazujú len v service mode, mimo neho sa nevracajú.
+    power = None
+
+    if service_active(request):
+        power = thermal_power.compute(
+            trow,
+            prow,
+            datetime.now(),
+            None if gd20 is None else gd20.get("running"),
+            thermal_power.with_live_settings(cfg),
+            float((cfg.get("modbus") or {}).get("poll_period_s", 5)),
+        )
+
     return {
 
         "server_time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "refresh_ms": _refresh_ms,
         "db_status": "OK" if db_ok else "ERR",
         "ssh_connected": hostinfo.ssh_connected(),
+        "host": hostinfo.cpu_stats(),
 
         "t": pick(trow, "t"),
         "i": pick(irow, "i"),
@@ -1141,6 +1172,7 @@ def api_latest():
         "i_last_db": i_last.strftime("%Y-%m-%d %H:%M:%S") if i_last else None,
 
         "gd20": gd20,
+        "power": power,
         "em2rs": _em2rs_with_gd20(
             em2rs_payload(em2rs_row, em2rs_sample_ts, em2rs_setpoint_command, cfg),
             gd20_row,
@@ -1851,6 +1883,134 @@ def _gd20_device_id():
     return int((current_cfg().get("invt_gd20") or {}).get("slave_id", 100))
 
 
+# --------------------------------------------------
+# THERMAL HISTORY (len čítanie, service mode)
+# --------------------------------------------------
+
+THERMAL_HISTORY_SQL = """
+SELECT
+    t.ts,
+    t.t1,t.t2,t.t3,t.t4,t.t5,t.t6,t.t7,t.t8,
+    p.ts AS p_ts,
+    p.p1,p.p2,p.p3,p.p4,p.p5,p.p6,p.p7,p.p8
+FROM temperature t
+LEFT JOIN (
+    SELECT c.ts, c.p1, c.p2, c.p3, c.p4, c.p5, c.p6, c.p7, c.p8
+    FROM conversion_table c
+    INNER JOIN (
+        SELECT ts, MAX(id) AS id
+        FROM conversion_table
+        WHERE ts >= %s
+        GROUP BY ts
+    ) latest ON latest.id = c.id
+) p ON p.ts = t.ts
+WHERE t.ts >= %s
+ORDER BY t.ts
+"""
+
+THERMAL_DRIVE_SQL = """
+SELECT ts, status_code
+FROM invt_gd20
+WHERE device_id = %s AND ts >= %s
+ORDER BY ts
+"""
+
+# Krátka medzipamäť: viac otvorených kariet nemá násobiť dotazy na DB.
+_THERMAL_HISTORY_TTL_S = 5.0
+_THERMAL_HISTORY_LONG_TTL_S = 30.0
+# Živá DB drží 24 h (archive_sync.hot_retention_hours), viac sa odtiaľ nečíta.
+_THERMAL_HISTORY_MAX_MIN = 24 * 60
+_thermal_history_cache = {}
+
+
+def _thermal_history(minutes):
+
+    cfg = current_cfg()
+    gd20_cfg = cfg.get("invt_gd20") or {}
+    max_age_s = (gd20_cfg.get("stability") or {}).get("max_age_s", 10)
+    running_values = (
+        ((gd20_cfg.get("monitoring") or {}).get("status_word") or {}).get("running_values")
+        or (1, 2)
+    )
+    poll_s = float((cfg.get("modbus") or {}).get("poll_period_s", 5))
+    start = datetime.now() - timedelta(minutes=minutes)
+    # Záznam meniča tesne pred oknom, aby prvé vzorky nemali neznámy stav.
+    drive_start = start - timedelta(seconds=float(max_age_s))
+    conn = None
+
+    try:
+
+        conn = db_connect(cfg)
+
+        with conn.cursor() as cur:
+
+            cur.execute(THERMAL_HISTORY_SQL, (start, start))
+            rows = cur.fetchall()
+
+            cur.execute(THERMAL_DRIVE_SQL, (_gd20_device_id(), drive_start))
+            drive_rows = [(r["ts"], r["status_code"]) for r in cur.fetchall()]
+
+    finally:
+
+        if conn:
+            conn.close()
+
+    flags = thermal_power.drive_flags(
+        [r["ts"] for r in rows],
+        drive_rows,
+        max_age_s,
+        lambda status: gd20_is_running(status, running_values),
+    )
+    samples = []
+
+    for row, running in zip(rows, flags):
+
+        trow = {"ts": row["ts"], **{f"t{i}": row.get(f"t{i}") for i in range(1, 9)}}
+        prow = None
+
+        if row.get("p_ts") is not None:
+            prow = {"ts": row["p_ts"], **{f"p{i}": row.get(f"p{i}") for i in range(1, 9)}}
+
+        samples.append((row["ts"], trow, prow, running))
+
+    live_cfg = thermal_power.with_live_settings(cfg)
+    payload = thermal_power.series(samples, live_cfg, poll_s)
+    payload["window_minutes"] = minutes
+    payload["now"] = int(time.time())
+    payload["generator_flow_ls"] = thermal_power.settings(live_cfg)["generator_flow_ls"]
+    payload["estimate"] = True
+    return payload
+
+
+@app.get("/api/thermal/history")
+def api_thermal_history(request: Request, minutes: int = 10):
+
+    _service_api(request)
+
+    if minutes < 1 or minutes > _THERMAL_HISTORY_MAX_MIN:
+        raise HTTPException(
+            status_code=400,
+            detail=f"minutes must be 1..{_THERMAL_HISTORY_MAX_MIN}",
+        )
+
+    now = time.monotonic()
+    cached = _thermal_history_cache.get(minutes)
+    ttl = _THERMAL_HISTORY_LONG_TTL_S if minutes > 60 else _THERMAL_HISTORY_TTL_S
+
+    if cached and now - cached[0] < ttl:
+        return cached[1]
+
+    try:
+        payload = _thermal_history(minutes)
+    except Exception as e:
+        print("thermal history:", e)
+        raise HTTPException(status_code=503, detail="history unavailable")
+
+    _thermal_history_cache.clear()
+    _thermal_history_cache[minutes] = (now, payload)
+    return payload
+
+
 def _history_limit_hours():
 
     try:
@@ -2315,8 +2475,114 @@ def setup_revert(request: Request, body: dict = Body(...)):
     if entry is None:
         raise HTTPException(status_code=404, detail="The change was not found.")
 
+    if entry.get("action") == setup_actions.RESET:
+        if _run_hours_restored(entry["ts"]):
+            raise HTTPException(status_code=409, detail="This reset was already undone.")
+
+        seconds = _run_hours_seconds()
+
+        if seconds is None:
+            raise HTTPException(status_code=503, detail="The RUN HOURS value could not be read.")
+
+        return {"proposal": setup_actions.restore_proposal(entry, seconds)}
+
+    if entry.get("action"):
+        raise HTTPException(status_code=400, detail="This entry cannot be reverted.")
+
     changes = [{"key": c["key"], "new": c["old"]} for c in entry.get("changes") or []]
     return {"proposal": setup_agent.proposal(changes, setup_values())}
+
+
+def _drive_device_id():
+
+    return int((current_cfg().get("invt_gd20") or {}).get("slave_id", 100))
+
+
+def _run_hours_seconds():
+
+    conn = None
+
+    try:
+        conn = db_connect()
+        return setup_actions.read_seconds(conn, _drive_device_id())
+    except Exception as e:
+        print("setup run hours read:", e)
+        return None
+    finally:
+        if conn:
+            conn.close()
+
+
+def _run_hours_restored(ts):
+
+    return any(
+        e.get("action") == setup_actions.RESTORE and e.get("reverts") == ts
+        for e in yaml_edit.history(limit=500)
+    )
+
+
+@app.post("/api/setup/action")
+def setup_action(request: Request, body: dict = Body(...)):
+
+    """Vynulovanie RUN HOURS a jeho vrátenie. Len servis, len stojaci menič, vždy potvrdené."""
+
+    _setup_api(request)
+    action = body.get("action")
+
+    if action not in setup_actions.ACTIONS:
+        raise HTTPException(status_code=400, detail="Unknown action.")
+
+    if body.get("confirmed") is not True:
+        raise HTTPException(status_code=400, detail="The action needs a second confirmation.")
+
+    if _drive_running() is not False:
+        raise HTTPException(status_code=409, detail="RUN HOURS can be changed only while the drive is stopped.")
+
+    add = 0
+    reverts = None
+
+    if action == setup_actions.RESTORE:
+        reverts = body.get("ts")
+        source = next((e for e in yaml_edit.history(limit=500) if e.get("ts") == reverts), None)
+
+        if source is None or source.get("action") != setup_actions.RESET:
+            raise HTTPException(status_code=404, detail="The reset was not found.")
+
+        if _run_hours_restored(reverts):
+            raise HTTPException(status_code=409, detail="This reset was already undone.")
+
+        add = int(source.get("old_seconds") or 0)
+
+    device = _drive_device_id()
+    conn = None
+
+    try:
+        conn = db_connect()
+        old, new = setup_actions.change_hot(conn, device, action, add)
+    except setup_actions.ActionError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from None
+    except Exception as e:
+        print("setup run hours write:", e)
+        raise HTTPException(status_code=500, detail="The database write failed. Nothing was changed.") from None
+    finally:
+        if conn:
+            conn.close()
+
+    mirrored = setup_actions.mirror_archive(_archive_connect, device, new)
+    entry = setup_actions.log_entry(
+        action, str(body.get("request") or "")[:setup_agent.MAX_TEXT], device, old, new, mirrored, reverts
+    )
+
+    try:
+        entry = yaml_edit.append_entry(entry)
+    except Exception as e:
+        print("setup run hours log:", e)
+        raise HTTPException(
+            status_code=500,
+            detail=f"The counter was changed, but the log failed. The previous value was {setup_actions.hours(old)} h.",
+        ) from None
+
+    return {"status": "ok", "entry": entry, "archive": mirrored}
 
 
 @app.post("/api/setup/restart")

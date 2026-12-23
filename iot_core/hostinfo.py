@@ -38,6 +38,67 @@ def ssh_connected(run=None):
     return ssh_established(text)
 
 
+_CPU_MIN_S = 1.0
+_cpu_last = {"at": 0.0, "total": 0, "idle": 0, "temp": None, "load": None}
+
+
+def cpu_temp_c(path="/sys/class/thermal/thermal_zone0/temp"):
+
+    text = _read(path).strip()
+
+    if not text.lstrip("-").isdigit():
+        return None
+
+    return round(int(text) / 1000.0, 1)
+
+
+def _cpu_times(text):
+
+    for line in str(text or "").splitlines():
+        if not line.startswith("cpu "):
+            continue
+
+        parts = line.split()[1:]
+
+        if len(parts) < 5 or not all(part.isdigit() for part in parts):
+            return None
+
+        values = [int(part) for part in parts]
+        idle = values[3] + values[4]
+
+        return sum(values[:8]), idle
+
+    return None
+
+
+def cpu_stats(now=None, stat_text=None, temp=None):
+    """Teplota CPU a záťaž CPU v % od posledného čítania. Čítania bližšie ako 1 s zdieľajú výsledok."""
+
+    now = time.monotonic() if now is None else now
+    state = _cpu_last
+
+    if state["at"] and now - state["at"] < _CPU_MIN_S:
+        return {"cpu_temp_c": state["temp"], "cpu_load_pct": state["load"]}
+
+    times = _cpu_times(_read("/proc/stat") if stat_text is None else stat_text)
+    load = state["load"]
+
+    if times:
+        total, idle = times
+        span = total - state["total"]
+
+        if state["total"] and span > 0:
+            load = round(max(0.0, min(100.0, 100.0 * (span - (idle - state["idle"])) / span)), 1)
+
+        state["total"], state["idle"] = total, idle
+
+    state["at"] = now
+    state["temp"] = cpu_temp_c() if temp is None else temp
+    state["load"] = load
+
+    return {"cpu_temp_c": state["temp"], "cpu_load_pct": state["load"]}
+
+
 def wait_seconds(record, started, now):
 
     online = bool((record.get("tailscale") or {}).get("online"))

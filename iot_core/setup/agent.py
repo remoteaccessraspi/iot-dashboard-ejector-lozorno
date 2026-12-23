@@ -6,8 +6,8 @@ from pathlib import Path
 import yaml
 
 from iot_core.core.config import load_openai_secrets
-from iot_core.setup import code_lookup
-from iot_core.setup.keys import CHANNEL_LABELS, CK, CK7082, EM2RS, GD20, KEYS, ROOT, check, edges
+from iot_core.setup import actions, code_lookup
+from iot_core.setup.keys import CHANNEL_LABELS, CK, CK7082, EM2RS, GD20, KEYS, ROOT, check, edges, history_warnings
 from iot_core.setup.manuals import excerpts as manual_excerpts, wiring_section
 from iot_core.setup.manual_pdf import excerpts as pdf_excerpts
 from iot_core.setup.program import program_sheet
@@ -175,7 +175,88 @@ def proposal(changes, values):
         ],
         "errors": errors,
         "edges": edges(merged, accepted),
+        "warnings": history_warnings(accepted),
+        "actions": [],
         "restart": any(KEYS[k].restart for k in accepted),
+    }
+
+
+def _read_run_seconds(cfg):
+
+    device = int(((cfg or {}).get("invt_gd20") or {}).get("slave_id", 100))
+    conn = _connect("database")
+
+    try:
+        return actions.read_seconds(conn, device)
+    finally:
+        conn.close()
+
+
+def run_hours_answer(text, drive, cfg, read=None):
+
+    """Vynulovanie RUN HOURS. Povel dá návrh akcie, otázka len postup. None, keď veta nie je o tom."""
+
+    kind = actions.intent(text)
+
+    if kind is None:
+        return None
+
+    if kind == "how":
+        return {
+            "reply": actions.how_answer(text),
+            "understood": "",
+            "question": True,
+            "proposal": None,
+        }
+
+    if kind == "set":
+        return {
+            "reply": actions.SET_ANSWER,
+            "understood": "",
+            "question": True,
+            "proposal": None,
+        }
+
+    if drive is not False:
+        state = "beží" if drive is True else "má neznámy stav"
+        return {
+            "reply": f"Menič {state}. RUN HOURS sa dajú vynulovať len pri stojacom meniči. Zastavte ho a skúste to znova.",
+            "understood": "vynulovať RUN HOURS",
+            "question": False,
+            "proposal": None,
+        }
+
+    try:
+        seconds = (read or _read_run_seconds)(cfg)
+    except Exception as error:
+        print("setup run hours read:", error)
+        seconds = None
+
+    if seconds is None:
+        return {
+            "reply": "Aktuálnu hodnotu RUN HOURS sa nepodarilo prečítať z databázy, preto nič nenavrhujem.",
+            "understood": "vynulovať RUN HOURS",
+            "question": False,
+            "proposal": None,
+        }
+
+    if int(seconds) <= 0:
+        return {
+            "reply": "RUN HOURS sú už 0 h, takže nie je čo vynulovať.",
+            "understood": "vynulovať RUN HOURS",
+            "question": False,
+            "proposal": None,
+        }
+
+    return {
+        "reply": (
+            f"Navrhujem vynulovať RUN HOURS z {_number_sk(actions.hours(seconds))} h na 0 h. "
+            "Počítadlo behu meniča sa začne od nuly, napríklad po výmene čerpadla. "
+            "Zápis treba potvrdiť dvakrát tlačidlom Accept. Reštart netreba."
+        ),
+        "understood": "vynulovať RUN HOURS",
+        "question": False,
+        "proposal": actions.reset_proposal(seconds),
     }
 
 
@@ -3138,6 +3219,11 @@ def ask(text, history, values, drive, cfg, var_dir=None, client_factory=_client)
 
     if cards:
         return cards
+
+    hours = run_hours_answer(text, drive, cfg)
+
+    if hours:
+        return hours
 
     explained = explained_answer(text, values)
 

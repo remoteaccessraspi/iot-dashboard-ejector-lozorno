@@ -74,20 +74,6 @@
     costsBox.appendChild(note);
   }
 
-  async function refreshConnection() {
-    const connection = document.getElementById("connState");
-    if (!connection) return;
-    let up = false;
-    try {
-      const response = await fetch("/api/latest", {cache: "no-store"});
-      if (response.ok) up = (await response.json()).ssh_connected === true;
-    } catch (error) {
-      up = false;
-    }
-    connection.textContent = up ? "Connected" : "No connection";
-    connection.classList.toggle("ok", up);
-  }
-
   async function loadCosts() {
     try {
       const response = await fetch("/api/openai/costs", {cache: "no-store"});
@@ -135,6 +121,24 @@
 
   function proposalCard(proposal, requestText) {
     const box = el("div", "setup-proposal");
+    const actionItems = proposal.actions || [];
+    const action = actionItems[0] || null;
+
+    if (action) {
+      const table = el("table");
+      const head = el("tr");
+      ["Action", "Now", "New"].forEach((t) => head.appendChild(el("th", "", t)));
+      table.appendChild(head);
+      const row = el("tr", "setup-confirm");
+      const name = el("td");
+      name.appendChild(el("div", "", action.label));
+      name.appendChild(el("div", "small", action.id));
+      row.appendChild(name);
+      row.appendChild(el("td", "", show(action.old) + " " + (action.unit || "")));
+      row.appendChild(el("td", "", show(action.new) + " " + (action.unit || "")));
+      table.appendChild(row);
+      box.appendChild(table);
+    }
 
     if (proposal.changes.length) {
       const table = el("table");
@@ -164,16 +168,21 @@
         : "Applies at once. No restart."));
     }
 
+    (proposal.warnings || []).forEach((line) => box.appendChild(el("div", "setup-warn", "Warning: " + line)));
+
     proposal.errors.forEach((line) => box.appendChild(el("div", "setup-error", line)));
 
-    const needConfirm = proposal.changes.some((c) => c.confirm);
+    const needConfirm = Boolean(action) || proposal.changes.some((c) => c.confirm);
 
-    if (needConfirm) {
+    if (action) {
+      box.appendChild(el("div", "setup-error",
+        "This action changes a counter. Accept once more to write it. The drive must be stopped."));
+    } else if (needConfirm) {
       box.appendChild(el("div", "setup-error",
         "The value is outside the reasonable range. Accept once more to write it."));
     }
 
-    if (!proposal.changes.length) {
+    if (!proposal.changes.length && !action) {
       log.appendChild(box);
       scroll();
       return;
@@ -201,12 +210,24 @@
       yes.disabled = no.disabled = true;
 
       try {
-        await post("/api/setup/apply", {
-          changes: proposal.changes.map((c) => ({key: c.key, old: c.old, new: c.new})),
-          request: requestText,
-          confirmed: needConfirm,
-        });
-        close("Written.");
+        if (action) {
+          const result = await post("/api/setup/action", {
+            action: action.id,
+            ts: action.ts,
+            request: requestText,
+            confirmed: true,
+          });
+          close(result.archive
+            ? "Written. The SD copy is updated too."
+            : "Written. The SD copy follows with the next sync (up to 200 s).");
+        } else {
+          await post("/api/setup/apply", {
+            changes: proposal.changes.map((c) => ({key: c.key, old: c.old, new: c.new})),
+            request: requestText,
+            confirmed: needConfirm,
+          });
+          close("Written.");
+        }
         history.push({role: "assistant", content: "The change was written."});
       } catch (error) {
         box.appendChild(el("div", "setup-error", error.message));
@@ -298,15 +319,20 @@
       row.appendChild(el("td", "", stamp(entry.ts)));
       const what = el("td");
       entry.changes.forEach((c) => {
-        what.appendChild(el("div", "", `${c.key}: ${show(c.old)} → ${show(c.new)}`));
+        const unit = c.key === "run_hours" ? " h" : "";
+        what.appendChild(el("div", "", `${c.key}: ${show(c.old)}${unit} → ${show(c.new)}${unit}`));
       });
       if (entry.request) what.appendChild(el("div", "small", entry.request));
       row.appendChild(what);
       const cell = el("td");
-      const button = el("button", "", "Revert");
-      button.type = "button";
-      button.addEventListener("click", () => revert(entry));
-      cell.appendChild(button);
+
+      if (entry.action !== "run_hours_restore") {
+        const button = el("button", "", "Revert");
+        button.type = "button";
+        button.addEventListener("click", () => revert(entry));
+        cell.appendChild(button);
+      }
+
       row.appendChild(cell);
       historyTable.appendChild(row);
     });
@@ -324,7 +350,6 @@
       renderHistory(data.history || []);
       renderUsage(data.usage);
       loadCosts();
-      refreshConnection();
       agentNote.textContent = data.agent ? "" : "The agent is disabled in common.yaml. The change list and Revert still work.";
       restartBox.hidden = !data.restart_pending;
       restartBtn.disabled = data.drive_running !== false;

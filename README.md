@@ -167,10 +167,10 @@ handler. The design notes are in `docs/HMI_DESIGN_SYSTEM.md`.
   service, and in service Temp, Loop, INVT GD20, Step-Driver, Test-Plans and
   Setup-Agent (not on a phone). Card names come from `card.*` aliases.
 - The status line (Auto refresh, Last update, DB, Last DB write) sits on the
-  left of the top row. Connected, Close service and the Alt+F4 note sit on the
-  right. Connected is shown on Main, Assistant, Temp, Loop, INVT, Step-Driver,
-  Test-Plans and Setup-Agent, and never on Graph. On a narrow screen the row
-  wraps.
+  left of the top row. Close service and the Alt+F4 note sit on the right. No
+  card shows a connection indicator. Main shows the Pi CPU temperature and CPU
+  load (`CPU 48.0 °C USE 5 %`) on the right of the top row, from `host` in
+  `/api/latest`. On a narrow screen the row wraps.
 - Service is marked by an orange line under the status row. Card frames stay
   cyan on every page.
 - Colours mean one thing: green is a normal state or an available action, red

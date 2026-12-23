@@ -9,6 +9,7 @@
   <a href="/ck-7082e" {% if request.url.path == '/ck-7082e' %}class="active"{% endif %}>{{ card_alias("ck_7082e_8ch") }}</a>
   <a href="/gd20" {% if request.url.path == '/gd20' %}class="active"{% endif %}>{{ card_alias("invt_gd20") }}</a>
   <a href="/em2rs" {% if request.url.path == '/em2rs' %}class="active"{% endif %}>{{ card_alias("em2rs_556") }}</a>
+  <a href="/thermal" {% if request.url.path == '/thermal' %}class="active"{% endif %}>Thermal</a>
   <a href="/test-plans" {% if request.url.path == '/test-plans' %}class="active"{% endif %}>Test-Plans</a>
   {% if not mobile_client(request) %}
   <a href="/setup" {% if request.url.path == '/setup' %}class="active"{% endif %}>Setup-Agent</a>
@@ -19,8 +20,8 @@
   <a href="/graph" {% if request.url.path == '/graph' %}class="active"{% endif %}>Graph</a>
   </div>
   <div class="nav-side">
-    {% if request.url.path == '/' or request.url.path == '/manual-info' or request.url.path == '/ck-3083es' or request.url.path == '/ck-7082e' or request.url.path == '/gd20' or request.url.path == '/em2rs' or request.url.path == '/test-plans' or request.url.path == '/setup' %}
-    <div id="connState" class="conn-state">No connection</div>
+    {% if request.url.path == '/' %}
+    <div id="hostStat" class="host-stat">CPU - °C&emsp;USE - %</div>
     {% endif %}
     {% if service %}
     <button type="button" id="serviceClose" class="btn-service">Close service</button>
@@ -29,6 +30,34 @@
   </div>
 </div>
 <div id="alarmBar" class="alarm-bar" data-show-ack="{{ 1 if service else 0 }}" hidden></div>
+{% if service and request.url.path not in ['/', '/test-plans', '/thermal'] %}
+<button type="button" id="thermalHandle" class="thermal-handle" aria-label="Thermal power" aria-controls="thermalDock" aria-expanded="false" hidden></button>
+<div id="thermalDock" class="thermal-dock" role="region" aria-label="Thermal power" hidden>
+  <div class="thermal-bar">
+    <span class="thermal-title">THERMAL</span>
+    <span id="thermalDrive" class="thermal-pill idle">GD20 -</span>
+    <span id="thermalNote" class="thermal-note" hidden></span>
+    <div id="thermalKv" class="thermal-kv">
+      <div><span>Q0</span><b id="tdQ0">-</b><small>kW</small></div>
+      <div><span>Qk</span><b id="tdQk">-</b><small>kW</small></div>
+      <div><span>Qgen</span><b id="tdQg">-</b><small>kW</small></div>
+      <div><span>EER</span><b id="tdEer">-</b></div>
+      <div><span>balance</span><b id="tdBal">-</b><small>kW</small></div>
+    </div>
+    <button type="button" id="thermalToggle" class="thermal-btn" aria-label="Expand Thermal power" aria-expanded="false">&#9650;</button>
+    <button type="button" id="thermalHide" class="thermal-btn thermal-x" aria-label="Hide Thermal power">&#10005;</button>
+  </div>
+  <div id="thermalDetail" class="thermal-detail" hidden>
+    <div class="thermal-grid">
+      <div class="thermal-tile" id="tdTileQ0"><div class="tl">Cooling power</div><div class="tv"><b id="tdVQ0">-</b><small>kW</small></div><div class="tg" id="tdGQ0"></div><div class="ts" id="tdSQ0"></div></div>
+      <div class="thermal-tile" id="tdTileQk"><div class="tl">Condenser power</div><div class="tv"><b id="tdVQk">-</b><small>kW</small></div><div class="tg" id="tdGQk"></div><div class="ts" id="tdSQk"></div></div>
+      <div class="thermal-tile" id="tdTileQg"><div class="tl">Generator power</div><div class="tv"><b id="tdVQg">-</b><small>kW</small></div><div class="tg" id="tdGQg"></div><div class="ts" id="tdSQg"></div></div>
+      <div class="thermal-tile" id="tdTileEer"><div class="tl">EER thermal</div><div class="tv"><b id="tdVEer">-</b></div><div class="tg" id="tdGEer"></div><div class="ts" id="tdSEer"></div></div>
+    </div>
+    <div class="thermal-bal" id="tdBalRow"><span>Energy balance<i>Qk &minus; Q0 &minus; Qgen &middot; % of (Q0 + Qgen)</i></span><b id="tdBalV">-</b></div>
+  </div>
+</div>
+{% endif %}
 <script>
 window.HMI_SERVICE = {{ 1 if service else 0 }};
 window.HMI_IDLE_MIN = {{ idle_min }};
@@ -36,3 +65,8 @@ window.HMI_IDLE_MIN = {{ idle_min }};
 <script src="{{ request.url_for('static', path='js/alarms.js') }}?v={{ static_version('js/alarms.js') }}"></script>
 <script src="{{ request.url_for('static', path='js/hmi.js') }}?v={{ static_version('js/hmi.js') }}"></script>
 <script src="{{ request.url_for('static', path='js/nav.js') }}?v={{ static_version('js/nav.js') }}"></script>
+{% if service and request.url.path not in ['/', '/test-plans', '/thermal'] %}
+<script src="{{ request.url_for('static', path='js/thermal_dock.js') }}?v={{ static_version('js/thermal_dock.js') }}"></script>
+{% elif not service %}
+<script>try { sessionStorage.removeItem("hmi_thermal_dock"); sessionStorage.removeItem("hmi_thermal_hist"); } catch (error) {}</script>
+{% endif %}

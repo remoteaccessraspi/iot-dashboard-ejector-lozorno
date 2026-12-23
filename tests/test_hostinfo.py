@@ -152,3 +152,35 @@ class HostinfoTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CpuStatsTest(unittest.TestCase):
+
+    def setUp(self):
+
+        from iot_core import hostinfo
+
+        self.hostinfo = hostinfo
+        hostinfo._cpu_last.update({"at": 0.0, "total": 0, "idle": 0, "temp": None, "load": None})
+
+    def test_load_from_two_readings(self):
+
+        first = self.hostinfo.cpu_stats(now=10.0, stat_text="cpu  100 0 100 800 0 0 0 0\n", temp=48.0)
+        second = self.hostinfo.cpu_stats(now=12.0, stat_text="cpu  200 0 200 1600 0 0 0 0\n", temp=49.5)
+
+        self.assertIsNone(first["cpu_load_pct"])
+        self.assertEqual(second["cpu_load_pct"], 20.0)
+        self.assertEqual(second["cpu_temp_c"], 49.5)
+
+    def test_quick_second_read_reuses_result(self):
+
+        self.hostinfo.cpu_stats(now=10.0, stat_text="cpu  100 0 100 800 0 0 0 0\n", temp=48.0)
+        again = self.hostinfo.cpu_stats(now=10.2, stat_text="cpu  900 0 900 800 0 0 0 0\n", temp=60.0)
+
+        self.assertEqual(again["cpu_temp_c"], 48.0)
+
+    def test_bad_input_gives_none(self):
+
+        result = self.hostinfo.cpu_stats(now=10.0, stat_text="garbage", temp=None)
+
+        self.assertIsNone(result["cpu_load_pct"])
